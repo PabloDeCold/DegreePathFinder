@@ -1,0 +1,77 @@
+import { GraduationCap, BookOpen, FileText, ClipboardList, Settings, Home } from "lucide-react";
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+} from "@/components/ui/sidebar";
+import { useLocation } from "wouter";
+
+const menuItems = [
+  {
+    title: "Dashboard",
+    url: "/",
+    icon: Home,
+  },
+  {
+    title: "Degree Requirements",
+    url: "/requirements",
+    icon: GraduationCap,
+  },
+  {
+    title: "Course Catalog",
+    url: "/courses",
+    icon: BookOpen,
+  },
+  {
+    title: "Transcript",
+    url: "/transcript",
+    icon: FileText,
+  },
+  {
+    title: "Audit Report",
+    url: "/audit",
+    icon: ClipboardList,
+  },
+  {
+    title: "Settings",
+    url: "/settings",
+    icon: Settings,
+  },
+];
+
+export function AppSidebar() {
+  const [location] = useLocation();
+
+  return (
+    <Sidebar data-testid="sidebar-main">
+      <SidebarContent>
+        <SidebarGroup>
+          <SidebarGroupLabel>DegreeTracker</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {menuItems.map((item) => (
+                <SidebarMenuItem key={item.title}>
+                  <SidebarMenuButton 
+                    asChild
+                    isActive={location === item.url}
+                    data-testid={`sidebar-link-${item.title.toLowerCase().replace(' ', '-')}`}
+                  >
+                    <a href={item.url}>
+                      <item.icon />
+                      <span>{item.title}</span>
+                    </a>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              ))}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+      </SidebarContent>
+    </Sidebar>
+  );
+}
