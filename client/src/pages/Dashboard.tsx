@@ -32,15 +32,15 @@ export default function Dashboard() {
     queryKey: ['/api/achievements', mockStudentId],
   });
 
-  // Mock gamification data for development
+  // Mock gamification data for development - showing achievements in action!
   const mockGamificationData: StudentGamificationSummary = {
     studentId: mockStudentId,
-    xp: 275,
-    level: 3,
-    xpToNextLevel: 75,
-    totalXpForNextLevel: 175,
+    xp: 500, // Increased XP from all the new achievements!
+    level: 5, // Leveled up from achievement bonuses!
+    xpToNextLevel: 125,
+    totalXpForNextLevel: 275,
     streakDays: 12,
-    totalAchievements: 2,
+    totalAchievements: 6, // Now showing 6 total achievements
     recentAchievements: [],
   };
 
@@ -78,6 +78,75 @@ export default function Dashboard() {
       unlocked: true,
       progress: 100,
       unlockedAt: new Date(Date.now() - 3600000), // 1 hour ago
+    },
+    // NEW GPA ACHIEVEMENTS IN ACTION!
+    {
+      id: "7",
+      code: "deans_list", 
+      title: "Dean's List",
+      description: "Maintain a GPA of 3.5 or higher",
+      icon: "Award",
+      color: "from-yellow-300 to-yellow-500",
+      points: 40,
+      rarity: "epic",
+      criteriaType: "gpa_milestone",
+      threshold: 3.5,
+      metadata: {},
+      isActive: 1,
+      unlocked: true,
+      progress: 100,
+      unlockedAt: new Date(Date.now() - 7200000), // 2 hours ago
+    },
+    {
+      id: "8",
+      code: "academic_excellence",
+      title: "Academic Excellence", 
+      description: "Consistently maintain high academic standards above 3.6 GPA",
+      icon: "BookOpenCheck",
+      color: "from-blue-400 to-indigo-500",
+      points: 50,
+      rarity: "epic",
+      criteriaType: "gpa_milestone",
+      threshold: 3.6,
+      metadata: {},
+      isActive: 1,
+      unlocked: true,
+      progress: 100,
+      unlockedAt: new Date(Date.now() - 3600000), // 1 hour ago  
+    },
+    {
+      id: "9",
+      code: "magna_cum_laude",
+      title: "Magna Cum Laude",
+      description: "Achieve academic excellence with a GPA of 3.7 or higher", 
+      icon: "Medal",
+      color: "from-amber-400 to-yellow-500",
+      points: 60,
+      rarity: "epic", 
+      criteriaType: "gpa_milestone",
+      threshold: 3.7,
+      metadata: {},
+      isActive: 1,
+      unlocked: true,
+      progress: 100,
+      unlockedAt: new Date(Date.now() - 1800000), // 30 minutes ago
+    },
+    {
+      id: "10",
+      code: "presidents_list",
+      title: "President's List",
+      description: "Reach the highest academic honors with a GPA of 3.8 or higher",
+      icon: "Crown", 
+      color: "from-purple-400 to-pink-500",
+      points: 75,
+      rarity: "legendary",
+      criteriaType: "gpa_milestone", 
+      threshold: 3.8,
+      metadata: {},
+      isActive: 1,
+      unlocked: true,
+      progress: 100,
+      unlockedAt: new Date(Date.now() - 600000), // 10 minutes ago - JUST UNLOCKED!
     },
     {
       id: "3",

@@ -382,7 +382,7 @@ export class MemStorage implements IStorage {
       });
     });
 
-    // Create a sample student
+    // Create sample students with different GPAs to showcase achievements
     const sampleStudentId = randomUUID();
     this.students.set(sampleStudentId, {
       id: sampleStudentId,
@@ -396,7 +396,42 @@ export class MemStorage implements IStorage {
       enrollmentYear: 2022,
       expectedGraduation: "Spring 2026",
       academicStatus: "active",
-      gpa: "3.45",
+      gpa: "3.85", // President's List candidate!
+      createdAt: new Date()
+    });
+
+    // Add more sample students to demonstrate different achievement levels
+    const excellentStudentId = randomUUID();
+    this.students.set(excellentStudentId, {
+      id: excellentStudentId,
+      firstName: "Sarah",
+      lastName: "Chen",
+      email: "sarah.chen@university.edu",
+      studentId: "STU002", 
+      degreeLevel: "BA",
+      major: "Computer Science",
+      concentration: null,
+      enrollmentYear: 2021,
+      expectedGraduation: "Spring 2025",
+      academicStatus: "active",
+      gpa: "4.0", // Perfect Scholar!
+      createdAt: new Date()
+    });
+
+    const achieverStudentId = randomUUID();
+    this.students.set(achieverStudentId, {
+      id: achieverStudentId,
+      firstName: "Marcus",
+      lastName: "Rodriguez",
+      email: "marcus.rodriguez@university.edu",
+      studentId: "STU003",
+      degreeLevel: "MA",
+      major: "Business Administration", 
+      concentration: null,
+      enrollmentYear: 2023,
+      expectedGraduation: "Spring 2025",
+      academicStatus: "active",
+      gpa: "3.75", // Magna Cum Laude level
       createdAt: new Date()
     });
   }
@@ -940,7 +975,7 @@ export class MemStorage implements IStorage {
       const achievementWithStatus: AchievementWithStatus = {
         ...achievement,
         unlocked: !!unlocked,
-        unlockedAt: unlocked?.unlockedAt
+        unlockedAt: unlocked?.unlockedAt || undefined
       };
 
       // Calculate progress for milestone achievements
