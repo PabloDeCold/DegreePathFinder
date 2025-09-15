@@ -48,10 +48,10 @@ export function AppSidebar() {
   const [location] = useLocation();
 
   return (
-    <Sidebar data-testid="sidebar-main">
+    <Sidebar data-testid="sidebar-main" className="slide-up">
       <SidebarContent>
         <SidebarGroup>
-          <SidebarGroupLabel>DegreeTracker</SidebarGroupLabel>
+          <SidebarGroupLabel className="gradient-text text-lg font-bold">DegreeTracker</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
               {menuItems.map((item) => (

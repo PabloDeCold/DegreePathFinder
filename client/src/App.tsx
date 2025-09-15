@@ -44,12 +44,12 @@ function App() {
             <div className="flex h-screen w-full" data-testid="app-container">
               <AppSidebar />
               <div className="flex flex-col flex-1">
-                <header className="flex items-center justify-between p-4 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+                <header className="flex items-center justify-between p-4 border-b glass-effect">
                   <div className="flex items-center gap-4">
-                    <SidebarTrigger data-testid="button-sidebar-toggle" />
+                    <SidebarTrigger data-testid="button-sidebar-toggle" className="hover-elevate" />
                     <div>
-                      <h2 className="text-lg font-semibold">DegreeTracker</h2>
-                      <p className="text-sm text-muted-foreground">Universal Degree Audit System</p>
+                      <h2 className="text-lg font-bold gradient-text">DegreeTracker</h2>
+                      <p className="text-sm text-muted-foreground font-medium">Universal Degree Audit System</p>
                     </div>
                   </div>
                   <ThemeToggle />
