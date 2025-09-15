@@ -639,3 +639,135 @@ export const insertCourseOfferingSchema = createInsertSchema(courseOfferings).om
 
 export type InsertCourseOffering = z.infer<typeof insertCourseOfferingSchema>;
 export type CourseOffering = typeof courseOfferings.$inferSelect;
+
+// Worksheet uploads table - tracks uploaded advisor worksheets
+export const worksheetUploads = pgTable("worksheet_uploads", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  studentId: varchar("student_id").notNull().references(() => students.id),
+  fileName: text("file_name").notNull(),
+  fileSize: integer("file_size").notNull(),
+  mimeType: text("mime_type").notNull(),
+  uploadedAt: timestamp("uploaded_at").defaultNow(),
+  extractedText: text("extracted_text"), // Raw extracted text from PDF/image
+  worksheetType: text("worksheet_type"), // Detected worksheet type (e.g., "BBA_SPSI", "BSN_Clinical")
+  catalogYear: text("catalog_year"), // Extracted catalog year (e.g., "2025")
+  institutionName: text("institution_name"), // Detected institution if available
+  processingStatus: text("processing_status").notNull().default("pending"), // pending, processing, completed, failed
+  processingError: text("processing_error"), // Error message if processing failed
+  metadata: jsonb("metadata"), // Additional metadata from parsing
+});
+
+// Worksheet analyses table - stores parsed analysis results
+export const worksheetAnalyses = pgTable("worksheet_analyses", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  worksheetUploadId: varchar("worksheet_upload_id").notNull().references(() => worksheetUploads.id),
+  studentId: varchar("student_id").notNull().references(() => students.id),
+  parsedStudentInfo: jsonb("parsed_student_info"), // Extracted student information
+  parsedRequirements: jsonb("parsed_requirements"), // Requirement sections and courses
+  parsedCourses: jsonb("parsed_courses"), // Individual course enrollments found
+  parsedProgress: jsonb("parsed_progress"), // Progress/completion status
+  creditAnalysis: jsonb("credit_analysis"), // Credit hour analysis and conversions
+  transferCredits: jsonb("transfer_credits"), // Transfer credit information
+  waiversSubstitutions: jsonb("waivers_substitutions"), // Approved alterations/substitutions
+  validationResults: jsonb("validation_results"), // Validation against current catalog
+  mappingResults: jsonb("mapping_results"), // Course code mappings and equivalencies
+  confidenceScore: decimal("confidence_score", { precision: 3, scale: 2 }), // 0.00-1.00 confidence in parsing
+  reviewRequired: integer("review_required").notNull().default(0), // 0 or 1, indicates human review needed
+  reviewNotes: text("review_notes"), // Notes for human reviewers
+  analyzedAt: timestamp("analyzed_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Requirement overrides table - tracks waivers, substitutions, and exceptions
+export const requirementOverrides = pgTable("requirement_overrides", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  studentId: varchar("student_id").notNull().references(() => students.id),
+  worksheetAnalysisId: varchar("worksheet_analysis_id").references(() => worksheetAnalyses.id),
+  requirementType: text("requirement_type").notNull(), // The type of requirement being overridden
+  originalRequirement: text("original_requirement").notNull(), // Original course/requirement code
+  substituteRequirement: text("substitute_requirement"), // What it was substituted with (if applicable)
+  overrideType: text("override_type").notNull(), // waiver, substitution, transfer_credit, alteration
+  overrideReason: text("override_reason"), // Reason for the override
+  approvedBy: text("approved_by"), // Who approved this override
+  approvalDate: timestamp("approval_date"),
+  effectiveDate: timestamp("effective_date"),
+  expirationDate: timestamp("expiration_date"), // If override has expiration
+  creditValue: decimal("credit_value", { precision: 3, scale: 1 }), // Credit value if applicable
+  isActive: integer("is_active").notNull().default(1), // 0 or 1
+  notes: text("notes"), // Additional notes about the override
+  sourceDocument: text("source_document"), // Reference to source (worksheet filename, etc.)
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Create insert schemas for worksheet tables
+export const insertWorksheetUploadSchema = createInsertSchema(worksheetUploads).omit({
+  id: true,
+  uploadedAt: true,
+});
+
+export const insertWorksheetAnalysisSchema = createInsertSchema(worksheetAnalyses).omit({
+  id: true,
+  analyzedAt: true,
+  updatedAt: true,
+});
+
+export const insertRequirementOverrideSchema = createInsertSchema(requirementOverrides).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// Define types for worksheet operations
+export type InsertWorksheetUpload = z.infer<typeof insertWorksheetUploadSchema>;
+export type WorksheetUpload = typeof worksheetUploads.$inferSelect;
+
+export type InsertWorksheetAnalysis = z.infer<typeof insertWorksheetAnalysisSchema>;
+export type WorksheetAnalysis = typeof worksheetAnalyses.$inferSelect;
+
+export type InsertRequirementOverride = z.infer<typeof insertRequirementOverrideSchema>;
+export type RequirementOverride = typeof requirementOverrides.$inferSelect;
+
+// Worksheet processing request schema
+export const worksheetUploadRequestSchema = z.object({
+  studentId: z.string(),
+  autoMapCourses: z.boolean().default(true),
+  autoCreateOverrides: z.boolean().default(false),
+  validateAgainstCatalog: z.boolean().default(true),
+  forceReprocessing: z.boolean().default(false),
+});
+
+export type WorksheetUploadRequest = z.infer<typeof worksheetUploadRequestSchema>;
+
+// Worksheet analysis result for API responses
+export interface WorksheetAnalysisResult {
+  worksheetUpload: WorksheetUpload;
+  analysis: WorksheetAnalysis;
+  mappedCourses: Array<{
+    originalCode: string;
+    mappedCode?: string;
+    course?: Course;
+    transferCredit: boolean;
+    creditValue: number;
+    status: "completed" | "in_progress" | "planned" | "not_found";
+  }>;
+  identifiedOverrides: RequirementOverride[];
+  validationIssues: Array<{
+    type: "warning" | "error" | "info";
+    message: string;
+    courseCode?: string;
+    requirementType?: string;
+  }>;
+  recommendations: Array<{
+    type: "course_mapping" | "requirement_override" | "credit_evaluation";
+    message: string;
+    actionRequired: boolean;
+  }>;
+  integrationSummary: {
+    coursesIdentified: number;
+    coursesMatched: number;
+    transferCreditsFound: number;
+    overridesDetected: number;
+    requiresReview: boolean;
+  };
+}

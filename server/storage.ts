@@ -44,8 +44,17 @@ import {
   type PlannedCourse,
   type PrerequisiteNode,
   type TermPacking,
-  type PlanningScenario
+  type PlanningScenario,
+  type WorksheetUpload,
+  type InsertWorksheetUpload,
+  type WorksheetAnalysis,
+  type InsertWorksheetAnalysis,
+  type RequirementOverride,
+  type InsertRequirementOverride,
+  type WorksheetUploadRequest,
+  type WorksheetAnalysisResult
 } from "@shared/schema";
+import type { ParsedWorksheetData } from "./worksheetParsers";
 import { 
   normalizeCredits, 
   calculateTotalCredits, 
@@ -151,6 +160,28 @@ export interface IStorage {
   topologicalSort(graph: Map<string, PrerequisiteNode>): Promise<string[]>;
   packTerms(availableCourses: string[], terms: AcademicTerm[], maxCreditsPerTerm: number, minCreditsPerTerm: number): Promise<TermPacking[]>;
   getNextAvailableTerms(courseId: string, fromTerm: string): Promise<string[]>;
+  
+  // Worksheet Analysis System
+  // Worksheet Uploads
+  createWorksheetUpload(upload: InsertWorksheetUpload): Promise<WorksheetUpload>;
+  getWorksheetUpload(id: string): Promise<WorksheetUpload | undefined>;
+  getWorksheetUploads(studentId: string): Promise<WorksheetUpload[]>;
+  updateWorksheetUpload(id: string, updates: Partial<InsertWorksheetUpload>): Promise<WorksheetUpload | undefined>;
+  
+  // Worksheet Analyses
+  createWorksheetAnalysis(analysis: InsertWorksheetAnalysis): Promise<WorksheetAnalysis>;
+  getWorksheetAnalysis(id: string): Promise<WorksheetAnalysis | undefined>;
+  getWorksheetAnalysesByStudent(studentId: string): Promise<WorksheetAnalysis[]>;
+  updateWorksheetAnalysis(id: string, updates: Partial<InsertWorksheetAnalysis>): Promise<WorksheetAnalysis | undefined>;
+  processWorksheetAnalysis(upload: WorksheetUpload, parsedData: ParsedWorksheetData, request: WorksheetUploadRequest): Promise<WorksheetAnalysisResult>;
+  
+  // Requirement Overrides
+  createRequirementOverride(override: InsertRequirementOverride): Promise<RequirementOverride>;
+  getRequirementOverride(id: string): Promise<RequirementOverride | undefined>;
+  getRequirementOverridesByStudent(studentId: string): Promise<RequirementOverride[]>;
+  getRequirementOverridesByWorksheet(worksheetAnalysisId: string): Promise<RequirementOverride[]>;
+  updateRequirementOverride(id: string, updates: Partial<InsertRequirementOverride>): Promise<RequirementOverride | undefined>;
+  approveRequirementOverrides(overrideIds: string[], approvedBy: string): Promise<RequirementOverride[]>;
 }
 
 export class MemStorage implements IStorage {
@@ -162,6 +193,9 @@ export class MemStorage implements IStorage {
   private studentGamification: Map<string, StudentGamification>;
   private studentAchievements: Map<string, StudentAchievement>;
   private courseOfferings: Map<string, CourseOffering>;
+  private worksheetUploads: Map<string, WorksheetUpload>;
+  private worksheetAnalyses: Map<string, WorksheetAnalysis>;
+  private requirementOverrides: Map<string, RequirementOverride>;
 
   constructor() {
     this.students = new Map();
@@ -172,6 +206,9 @@ export class MemStorage implements IStorage {
     this.studentGamification = new Map();
     this.studentAchievements = new Map();
     this.courseOfferings = new Map();
+    this.worksheetUploads = new Map();
+    this.worksheetAnalyses = new Map();
+    this.requirementOverrides = new Map();
     
     // Initialize with mock data for business degree requirements
     this.initializeMockData();
@@ -5583,6 +5620,378 @@ export class MemStorage implements IStorage {
   private isSeasonAfter(season1: string, season2: string): boolean {
     const seasonOrder = ["Spring", "Summer", "Fall", "Winter"];
     return seasonOrder.indexOf(season1) > seasonOrder.indexOf(season2);
+  }
+
+  // ==============================
+  // WORKSHEET ANALYSIS METHODS
+  // ==============================
+
+  // Worksheet Uploads
+  async createWorksheetUpload(upload: InsertWorksheetUpload): Promise<WorksheetUpload> {
+    const id = randomUUID();
+    const worksheetUpload: WorksheetUpload = {
+      ...upload,
+      id,
+      uploadedAt: new Date(),
+      extractedText: upload.extractedText || null,
+      worksheetType: upload.worksheetType || null,
+      catalogYear: upload.catalogYear || null,
+      institutionName: upload.institutionName || null,
+      processingStatus: upload.processingStatus || "pending",
+      processingError: upload.processingError || null,
+      metadata: upload.metadata || null
+    };
+    this.worksheetUploads.set(id, worksheetUpload);
+    return worksheetUpload;
+  }
+
+  async getWorksheetUpload(id: string): Promise<WorksheetUpload | undefined> {
+    return this.worksheetUploads.get(id);
+  }
+
+  async getWorksheetUploads(studentId: string): Promise<WorksheetUpload[]> {
+    return Array.from(this.worksheetUploads.values()).filter(
+      upload => upload.studentId === studentId
+    );
+  }
+
+  async updateWorksheetUpload(id: string, updates: Partial<InsertWorksheetUpload>): Promise<WorksheetUpload | undefined> {
+    const existing = this.worksheetUploads.get(id);
+    if (!existing) return undefined;
+
+    const updated: WorksheetUpload = { ...existing, ...updates };
+    this.worksheetUploads.set(id, updated);
+    return updated;
+  }
+
+  // Worksheet Analyses
+  async createWorksheetAnalysis(analysis: InsertWorksheetAnalysis): Promise<WorksheetAnalysis> {
+    const id = randomUUID();
+    const worksheetAnalysis: WorksheetAnalysis = {
+      ...analysis,
+      id,
+      analyzedAt: new Date(),
+      updatedAt: new Date(),
+      parsedStudentInfo: analysis.parsedStudentInfo || null,
+      parsedRequirements: analysis.parsedRequirements || null,
+      parsedCourses: analysis.parsedCourses || null,
+      parsedProgress: analysis.parsedProgress || null,
+      creditAnalysis: analysis.creditAnalysis || null,
+      transferCredits: analysis.transferCredits || null,
+      waiversSubstitutions: analysis.waiversSubstitutions || null,
+      validationResults: analysis.validationResults || null,
+      mappingResults: analysis.mappingResults || null,
+      confidenceScore: analysis.confidenceScore || "0",
+      reviewRequired: analysis.reviewRequired || 0,
+      reviewNotes: analysis.reviewNotes || null
+    };
+    this.worksheetAnalyses.set(id, worksheetAnalysis);
+    return worksheetAnalysis;
+  }
+
+  async getWorksheetAnalysis(id: string): Promise<WorksheetAnalysis | undefined> {
+    return this.worksheetAnalyses.get(id);
+  }
+
+  async getWorksheetAnalysesByStudent(studentId: string): Promise<WorksheetAnalysis[]> {
+    return Array.from(this.worksheetAnalyses.values()).filter(
+      analysis => analysis.studentId === studentId
+    );
+  }
+
+  async updateWorksheetAnalysis(id: string, updates: Partial<InsertWorksheetAnalysis>): Promise<WorksheetAnalysis | undefined> {
+    const existing = this.worksheetAnalyses.get(id);
+    if (!existing) return undefined;
+
+    const updated: WorksheetAnalysis = { 
+      ...existing, 
+      ...updates, 
+      updatedAt: new Date() 
+    };
+    this.worksheetAnalyses.set(id, updated);
+    return updated;
+  }
+
+  async processWorksheetAnalysis(
+    upload: WorksheetUpload, 
+    parsedData: ParsedWorksheetData, 
+    request: WorksheetUploadRequest
+  ): Promise<WorksheetAnalysisResult> {
+    // Create analysis record
+    const analysis = await this.createWorksheetAnalysis({
+      worksheetUploadId: upload.id,
+      studentId: request.studentId,
+      parsedStudentInfo: parsedData.studentInfo,
+      parsedRequirements: parsedData.requirements,
+      parsedCourses: parsedData.courses,
+      parsedProgress: parsedData.progressSummary,
+      creditAnalysis: this.analyzeCreditHours(parsedData),
+      transferCredits: parsedData.transferCredits,
+      waiversSubstitutions: parsedData.overrides,
+      validationResults: await this.validateParsedData(parsedData, request),
+      mappingResults: await this.mapCoursesToCatalog(parsedData.courses),
+      confidenceScore: upload.metadata?.confidence?.toString() || "0.5",
+      reviewRequired: this.requiresReview(parsedData) ? 1 : 0
+    });
+
+    // Map courses to catalog
+    const mappedCourses = await this.mapCoursesToCatalogDetailed(parsedData.courses);
+
+    // Create requirement overrides
+    const identifiedOverrides: RequirementOverride[] = [];
+    for (const override of parsedData.overrides) {
+      const createdOverride = await this.createRequirementOverride({
+        studentId: request.studentId,
+        worksheetAnalysisId: analysis.id,
+        requirementType: "course_substitution",
+        originalRequirement: override.originalRequirement,
+        substituteRequirement: override.substituteRequirement,
+        overrideType: override.type,
+        overrideReason: override.reason,
+        approvedBy: override.approved ? "System Import" : null,
+        approvalDate: override.approved ? new Date() : null,
+        effectiveDate: new Date(),
+        isActive: override.approved ? 1 : 0,
+        notes: override.notes,
+        sourceDocument: upload.fileName
+      });
+      identifiedOverrides.push(createdOverride);
+    }
+
+    // Generate validation issues and recommendations
+    const validationIssues = this.generateValidationIssues(parsedData, mappedCourses);
+    const recommendations = this.generateRecommendations(parsedData, mappedCourses);
+
+    // Calculate integration summary
+    const integrationSummary = {
+      coursesIdentified: parsedData.courses.length,
+      coursesMatched: mappedCourses.filter(c => c.course).length,
+      transferCreditsFound: parsedData.transferCredits.length,
+      overridesDetected: parsedData.overrides.length,
+      requiresReview: analysis.reviewRequired === 1
+    };
+
+    return {
+      worksheetUpload: upload,
+      analysis,
+      mappedCourses,
+      identifiedOverrides,
+      validationIssues,
+      recommendations,
+      integrationSummary
+    };
+  }
+
+  // Requirement Overrides
+  async createRequirementOverride(override: InsertRequirementOverride): Promise<RequirementOverride> {
+    const id = randomUUID();
+    const requirementOverride: RequirementOverride = {
+      ...override,
+      id,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      worksheetAnalysisId: override.worksheetAnalysisId || null,
+      substituteRequirement: override.substituteRequirement || null,
+      overrideReason: override.overrideReason || null,
+      approvedBy: override.approvedBy || null,
+      approvalDate: override.approvalDate || null,
+      effectiveDate: override.effectiveDate || null,
+      expirationDate: override.expirationDate || null,
+      creditValue: override.creditValue || null,
+      isActive: override.isActive || 1,
+      notes: override.notes || null,
+      sourceDocument: override.sourceDocument || null
+    };
+    this.requirementOverrides.set(id, requirementOverride);
+    return requirementOverride;
+  }
+
+  async getRequirementOverride(id: string): Promise<RequirementOverride | undefined> {
+    return this.requirementOverrides.get(id);
+  }
+
+  async getRequirementOverridesByStudent(studentId: string): Promise<RequirementOverride[]> {
+    return Array.from(this.requirementOverrides.values()).filter(
+      override => override.studentId === studentId
+    );
+  }
+
+  async getRequirementOverridesByWorksheet(worksheetAnalysisId: string): Promise<RequirementOverride[]> {
+    return Array.from(this.requirementOverrides.values()).filter(
+      override => override.worksheetAnalysisId === worksheetAnalysisId
+    );
+  }
+
+  async updateRequirementOverride(id: string, updates: Partial<InsertRequirementOverride>): Promise<RequirementOverride | undefined> {
+    const existing = this.requirementOverrides.get(id);
+    if (!existing) return undefined;
+
+    const updated: RequirementOverride = { 
+      ...existing, 
+      ...updates, 
+      updatedAt: new Date() 
+    };
+    this.requirementOverrides.set(id, updated);
+    return updated;
+  }
+
+  async approveRequirementOverrides(overrideIds: string[], approvedBy: string): Promise<RequirementOverride[]> {
+    const approved: RequirementOverride[] = [];
+    const approvalDate = new Date();
+
+    for (const overrideId of overrideIds) {
+      const updated = await this.updateRequirementOverride(overrideId, {
+        approvedBy,
+        approvalDate,
+        effectiveDate: approvalDate,
+        isActive: 1
+      });
+      if (updated) {
+        approved.push(updated);
+      }
+    }
+
+    return approved;
+  }
+
+  // Helper methods for worksheet analysis
+  private analyzeCreditHours(parsedData: ParsedWorksheetData): any {
+    return {
+      totalCreditsParsed: parsedData.courses.reduce((sum, course) => sum + course.creditHours, 0),
+      transferCredits: parsedData.transferCredits.reduce((sum, credit) => sum + credit.creditHours, 0),
+      completedCredits: parsedData.courses.filter(c => c.status === "completed").reduce((sum, c) => sum + c.creditHours, 0),
+      inProgressCredits: parsedData.courses.filter(c => c.status === "in_progress").reduce((sum, c) => sum + c.creditHours, 0),
+      progressSummary: parsedData.progressSummary
+    };
+  }
+
+  private async validateParsedData(parsedData: ParsedWorksheetData, request: WorksheetUploadRequest): Promise<any> {
+    const issues = [];
+
+    // Validate student info
+    if (!parsedData.studentInfo.name) issues.push("Student name missing");
+    if (!parsedData.studentInfo.studentId) issues.push("Student ID missing");
+
+    // Validate degree info
+    if (!parsedData.degreeInfo.major) issues.push("Major missing");
+    if (!parsedData.degreeInfo.catalogYear) issues.push("Catalog year missing");
+
+    // Validate requirements
+    if (parsedData.requirements.length === 0) issues.push("No requirements found");
+
+    return {
+      issues,
+      isValid: issues.length === 0,
+      timestamp: new Date()
+    };
+  }
+
+  private async mapCoursesToCatalog(courses: any[]): Promise<any> {
+    const mappings = [];
+
+    for (const course of courses) {
+      const catalogCourse = await this.getCourseByCode(course.originalCode);
+      mappings.push({
+        originalCode: course.originalCode,
+        catalogCourse: catalogCourse || null,
+        found: !!catalogCourse,
+        confidence: catalogCourse ? 1.0 : 0.0
+      });
+    }
+
+    return { mappings, mappedCount: mappings.filter(m => m.found).length };
+  }
+
+  private async mapCoursesToCatalogDetailed(courses: any[]): Promise<WorksheetAnalysisResult["mappedCourses"]> {
+    const mappedCourses: WorksheetAnalysisResult["mappedCourses"] = [];
+
+    for (const course of courses) {
+      const catalogCourse = await this.getCourseByCode(course.originalCode);
+      mappedCourses.push({
+        originalCode: course.originalCode,
+        mappedCode: catalogCourse?.courseCode,
+        course: catalogCourse,
+        transferCredit: course.isTransfer || false,
+        creditValue: course.creditHours,
+        status: course.status as any
+      });
+    }
+
+    return mappedCourses;
+  }
+
+  private requiresReview(parsedData: ParsedWorksheetData): boolean {
+    // Requires review if there are overrides, transfer credits, or validation issues
+    return parsedData.overrides.length > 0 || 
+           parsedData.transferCredits.length > 0 || 
+           !parsedData.studentInfo.name ||
+           !parsedData.degreeInfo.major;
+  }
+
+  private generateValidationIssues(parsedData: ParsedWorksheetData, mappedCourses: any[]): WorksheetAnalysisResult["validationIssues"] {
+    const issues: WorksheetAnalysisResult["validationIssues"] = [];
+
+    // Check for unmapped courses
+    const unmappedCourses = mappedCourses.filter(c => !c.course);
+    for (const unmapped of unmappedCourses) {
+      issues.push({
+        type: "warning",
+        message: `Course ${unmapped.originalCode} not found in catalog`,
+        courseCode: unmapped.originalCode
+      });
+    }
+
+    // Check for missing student info
+    if (!parsedData.studentInfo.name) {
+      issues.push({
+        type: "error",
+        message: "Student name not found in worksheet"
+      });
+    }
+
+    // Check for missing degree info
+    if (!parsedData.degreeInfo.major) {
+      issues.push({
+        type: "error",
+        message: "Degree major not found in worksheet"
+      });
+    }
+
+    return issues;
+  }
+
+  private generateRecommendations(parsedData: ParsedWorksheetData, mappedCourses: any[]): WorksheetAnalysisResult["recommendations"] {
+    const recommendations: WorksheetAnalysisResult["recommendations"] = [];
+
+    // Recommend manual review for unmapped courses
+    const unmappedCount = mappedCourses.filter(c => !c.course).length;
+    if (unmappedCount > 0) {
+      recommendations.push({
+        type: "course_mapping",
+        message: `${unmappedCount} courses need manual mapping to catalog`,
+        actionRequired: true
+      });
+    }
+
+    // Recommend approval for overrides
+    if (parsedData.overrides.length > 0) {
+      recommendations.push({
+        type: "requirement_override",
+        message: `${parsedData.overrides.length} requirement overrides detected and need approval`,
+        actionRequired: true
+      });
+    }
+
+    // Recommend credit evaluation for transfers
+    if (parsedData.transferCredits.length > 0) {
+      recommendations.push({
+        type: "credit_evaluation",
+        message: `${parsedData.transferCredits.length} transfer credits need evaluation`,
+        actionRequired: true
+      });
+    }
+
+    return recommendations;
   }
 }
 

@@ -1,4 +1,4 @@
-import { GraduationCap, BookOpen, FileText, ClipboardList, Settings, Home, Calendar, Clock, Calculator, Upload } from "lucide-react";
+import { GraduationCap, BookOpen, FileText, ClipboardList, Settings, Home, Calendar, Clock, Calculator, Upload, FileUp } from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
@@ -41,6 +41,11 @@ const menuItems = [
     title: "Upload Transcript",
     url: "/transcript-upload",
     icon: Upload,
+  },
+  {
+    title: "Upload Worksheet",
+    url: "/worksheet-upload",
+    icon: FileUp,
   },
   {
     title: "Transcript",

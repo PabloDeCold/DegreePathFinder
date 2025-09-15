@@ -10,10 +10,14 @@ import {
   creditConversionRequestSchema,
   generateTermsRequestSchema,
   planRequestSchema,
+  worksheetUploadRequestSchema,
   type GamificationEvent,
   type PlanRequest,
   type CourseOfferingFilters 
 } from "@shared/schema";
+import { PDFProcessor } from "./pdfProcessor";
+import { WorksheetDetector } from "./worksheetDetector";
+import { WorksheetParserRegistry } from "./worksheetParsers";
 import { z } from "zod";
 
 // Gamification validation schemas
@@ -46,6 +50,79 @@ function validateStudentId(studentId: string): boolean {
   // Additional checks for suspicious patterns
   if (studentId.includes('..') || studentId.includes('/') || studentId.includes('\\')) return false;
   return true;
+}
+
+// Basic authentication middleware check
+function requireAuthentication(req: any, res: any, next: any) {
+  try {
+    // Check for authentication token in headers or session
+    const authToken = req.headers['authorization'] || req.headers['x-auth-token'];
+    const sessionId = req.session?.userId || req.cookies?.sessionId;
+    
+    // For development/demo purposes, we'll be more lenient with authentication
+    // In production, this should be much more strict
+    if (!authToken && !sessionId) {
+      return res.status(401).json({ error: "Authentication required. Please provide valid credentials." });
+    }
+    
+    // Basic token validation
+    if (authToken && typeof authToken === 'string' && authToken.length < 10) {
+      return res.status(401).json({ error: "Invalid authentication token format" });
+    }
+    
+    // Store authenticated user info for authorization checks
+    // In development, we'll extract info from token or use session
+    let userId = 'demo-user';
+    let studentId = null;
+    
+    if (authToken && typeof authToken === 'string') {
+      const tokenParts = authToken.split('|');
+      userId = tokenParts[0] || 'demo-user';
+      studentId = tokenParts[1] || null;
+    } else if (sessionId) {
+      userId = sessionId;
+    }
+    
+    req.authenticatedUser = {
+      id: userId,
+      studentId: studentId
+    };
+    
+    next();
+  } catch (error) {
+    console.error('Authentication middleware error:', error);
+    return res.status(500).json({ error: "Authentication system error" });
+  }
+}
+
+// Authorization check to ensure studentId belongs to authenticated user
+function requireStudentAccess(req: any, res: any, next: any) {
+  try {
+    const { studentId } = req.params;
+    const authenticatedStudentId = req.authenticatedUser?.studentId;
+    
+    // For development/demo purposes, we'll be lenient with student access
+    // In production, this should enforce strict ownership
+    if (!authenticatedStudentId) {
+      // Allow access if no specific student is tied to the auth token
+      // This enables demo/development usage
+      next();
+      return;
+    }
+    
+    if (studentId !== authenticatedStudentId) {
+      return res.status(403).json({ 
+        error: "Access denied. You can only access your own data.",
+        requestedStudentId: studentId,
+        authenticatedStudentId: authenticatedStudentId
+      });
+    }
+    
+    next();
+  } catch (error) {
+    console.error('Authorization middleware error:', error);
+    return res.status(500).json({ error: "Authorization system error" });
+  }
 }
 
 function checkRateLimit(identifier: string, maxRequests = 100, windowMs = 900000): boolean { // 15 minutes window
@@ -208,6 +285,385 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       res.status(500).json({ error: "Failed to analyze transcript" });
+    }
+  });
+
+  // Worksheet Analysis Routes
+  
+  // POST /api/upload-worksheet - Upload and analyze advisor worksheet
+  app.post("/api/upload-worksheet", requireAuthentication, upload.single('worksheet'), async (req, res) => {
+    let filePath: string | null = null;
+    try {
+      // Rate limiting for worksheet uploads
+      if (!checkRateLimit(`worksheet-upload-${req.authenticatedUser?.id || 'anonymous'}`, 10, 900000)) {
+        return res.status(429).json({ error: "Too many worksheet uploads. Please try again later." });
+      }
+      
+      const requestData = {
+        ...req.body,
+        autoMapCourses: req.body.autoMapCourses === 'true',
+        autoCreateOverrides: req.body.autoCreateOverrides === 'true',
+        validateAgainstCatalog: req.body.validateAgainstCatalog === 'true',
+        forceReprocessing: req.body.forceReprocessing === 'true'
+      };
+
+      // Validate request body
+      const validatedRequest = worksheetUploadRequestSchema.parse(requestData);
+      
+      // Security check: validate studentId format
+      if (!validateStudentId(validatedRequest.studentId)) {
+        return res.status(400).json({ error: "Invalid student ID format" });
+      }
+      
+      // Authorization check: ensure user can access this studentId
+      const authenticatedStudentId = req.authenticatedUser?.studentId;
+      if (authenticatedStudentId && validatedRequest.studentId !== authenticatedStudentId) {
+        return res.status(403).json({ 
+          error: "Access denied. You can only upload worksheets for your own student ID."
+        });
+      }
+      
+      if (!req.file) {
+        return res.status(400).json({ 
+          error: "Worksheet file is required" 
+        });
+      }
+
+      filePath = req.file.path;
+      const fileName = req.file.originalname;
+      const mimeType = req.file.mimetype;
+      const fileSize = req.file.size;
+      
+      // Additional security checks on uploaded file
+      if (fileSize > 10 * 1024 * 1024) { // 10MB limit already enforced by multer, but double-check
+        return res.status(400).json({ error: "File size exceeds 10MB limit" });
+      }
+      
+      if (!fileName || fileName.length > 255) {
+        return res.status(400).json({ error: "Invalid filename" });
+      }
+
+      try {
+        let extractedText = '';
+        
+        if (mimeType === 'application/pdf') {
+          // Process PDF file
+          const validation = PDFProcessor.validatePDFFile(filePath);
+          if (!validation.valid) {
+            return res.status(400).json({ 
+              error: `Invalid PDF: ${validation.error}` 
+            });
+          }
+
+          const pdfResult = await PDFProcessor.extractTextFromPDF(filePath);
+          if (!pdfResult.success) {
+            return res.status(400).json({ 
+              error: `PDF processing failed: ${pdfResult.error}` 
+            });
+          }
+
+          extractedText = pdfResult.text || '';
+        } else if (mimeType.startsWith('image/')) {
+          // Process image file using existing image analysis
+          extractedText = ""; // Image processing would be handled by Gemini if needed
+          return res.status(400).json({ 
+            error: "Image processing for worksheets not yet implemented. Please upload PDF files." 
+          });
+        } else if (mimeType === 'text/plain') {
+          // Process text file
+          extractedText = fs.readFileSync(filePath, 'utf-8');
+        } else {
+          return res.status(400).json({ 
+            error: "Unsupported file type. Please upload PDF or text files." 
+          });
+        }
+
+        // Detect worksheet type
+        const detection = WorksheetDetector.detectWorksheetType(extractedText);
+        
+        if (!WorksheetDetector.validateDetection(detection)) {
+          return res.status(400).json({ 
+            error: "Unable to detect worksheet type or format. Please ensure this is a valid advisor worksheet." 
+          });
+        }
+
+        // Create worksheet upload record
+        const worksheetUpload = await storage.createWorksheetUpload({
+          studentId: validatedRequest.studentId,
+          fileName,
+          fileSize,
+          mimeType,
+          extractedText,
+          worksheetType: detection.worksheetType,
+          catalogYear: detection.indicators.catalogYear,
+          institutionName: detection.indicators.institution,
+          processingStatus: "processing",
+          metadata: {
+            detection,
+            confidence: detection.confidence
+          }
+        });
+
+        // Parse worksheet content
+        const parser = WorksheetParserRegistry.getParser(detection.worksheetType);
+        if (!parser) {
+          await storage.updateWorksheetUpload(worksheetUpload.id, {
+            processingStatus: "failed",
+            processingError: `No parser available for worksheet type: ${detection.worksheetType}`
+          });
+          return res.status(400).json({ 
+            error: `Worksheet type '${detection.worksheetType}' is not yet supported` 
+          });
+        }
+
+        // Parse the worksheet
+        const parsedData = await parser.parse(extractedText, detection);
+        const validationResult = await parser.validate(parsedData);
+
+        if (!validationResult.isValid && validationResult.errors.length > 0) {
+          await storage.updateWorksheetUpload(worksheetUpload.id, {
+            processingStatus: "failed",
+            processingError: `Parsing validation failed: ${validationResult.errors.join(', ')}`
+          });
+          return res.status(400).json({ 
+            error: "Worksheet parsing failed",
+            details: validationResult.errors 
+          });
+        }
+
+        // Create analysis record
+        const analysisResult = await storage.processWorksheetAnalysis(
+          worksheetUpload,
+          parsedData,
+          validatedRequest
+        );
+
+        // Update upload status
+        await storage.updateWorksheetUpload(worksheetUpload.id, {
+          processingStatus: "completed"
+        });
+
+        res.json(analysisResult);
+      } catch (processingError) {
+        console.error("Worksheet processing error:", processingError);
+        
+        // Update upload status to failed
+        if (req.file) {
+          await storage.updateWorksheetUpload(worksheetUpload?.id || '', {
+            processingStatus: "failed",
+            processingError: processingError instanceof Error ? processingError.message : 'Unknown processing error'
+          }).catch(console.error);
+        }
+
+        if (processingError instanceof Error) {
+          return res.status(500).json({ 
+            error: "Failed to process worksheet", 
+            message: processingError.message 
+          });
+        }
+        
+        res.status(500).json({ error: "Failed to process worksheet" });
+      } finally {
+        // Enhanced file cleanup - ensure temp files are always deleted
+        if (filePath) {
+          try {
+            PDFProcessor.cleanupFile(filePath);
+            // Fallback cleanup in case PDFProcessor fails
+            if (fs.existsSync(filePath)) {
+              fs.unlinkSync(filePath);
+            }
+          } catch (cleanupError) {
+            console.error("File cleanup error:", cleanupError);
+            // Don't throw - we don't want cleanup failures to break the response
+          }
+        }
+      }
+    } catch (error) {
+      console.error("Error processing worksheet:", error);
+      
+      // Emergency file cleanup in outer catch block
+      if (filePath) {
+        try {
+          if (fs.existsSync(filePath)) {
+            fs.unlinkSync(filePath);
+          }
+        } catch (emergencyCleanupError) {
+          console.error("Emergency file cleanup failed:", emergencyCleanupError);
+        }
+      }
+      
+      if (error instanceof ZodError) {
+        return res.status(400).json({ 
+          error: "Invalid request data",
+          details: error.errors 
+        });
+      }
+      
+      if (error instanceof Error) {
+        return res.status(500).json({ 
+          error: "Failed to process worksheet", 
+          message: error.message 
+        });
+      }
+      
+      res.status(500).json({ error: "Failed to process worksheet" });
+    }
+  });
+
+  // GET /api/worksheets/:studentId - Get all worksheets for a student
+  app.get("/api/worksheets/:studentId", async (req, res) => {
+    try {
+      console.log("Worksheet endpoint reached for studentId:", req.params.studentId);
+      const { studentId } = req.params;
+      
+      // Rate limiting for worksheet access (using simple identifier for testing)
+      if (!checkRateLimit(`worksheets-anonymous-${studentId}`, 30, 900000)) {
+        return res.status(429).json({ error: "Too many worksheet requests. Please try again later." });
+      }
+      
+      if (!validateStudentId(studentId)) {
+        return res.status(400).json({ error: "Invalid student ID format" });
+      }
+
+      console.log("About to call storage.getWorksheetUploads");
+      const worksheets = await storage.getWorksheetUploads(studentId);
+      console.log("Got worksheets:", worksheets.length);
+      res.json(worksheets);
+    } catch (error) {
+      console.error("Error fetching worksheets:", error);
+      res.status(500).json({ error: "Failed to fetch worksheets" });
+    }
+  });
+
+  // GET /api/worksheets/:studentId/:worksheetId - Get specific worksheet analysis
+  app.get("/api/worksheets/:studentId/:worksheetId", requireAuthentication, requireStudentAccess, async (req, res) => {
+    try {
+      const { studentId, worksheetId } = req.params;
+      
+      // Rate limiting for worksheet analysis access
+      if (!checkRateLimit(`worksheet-analysis-${req.authenticatedUser?.id || 'anonymous'}-${studentId}`, 20, 900000)) {
+        return res.status(429).json({ error: "Too many worksheet analysis requests. Please try again later." });
+      }
+      
+      if (!validateStudentId(studentId)) {
+        return res.status(400).json({ error: "Invalid student ID format" });
+      }
+      
+      // Validate worksheetId format to prevent injection attacks
+      if (!worksheetId || typeof worksheetId !== 'string' || worksheetId.length > 100) {
+        return res.status(400).json({ error: "Invalid worksheet ID format" });
+      }
+
+      const analysis = await storage.getWorksheetAnalysis(worksheetId);
+      if (!analysis) {
+        return res.status(404).json({ error: "Worksheet analysis not found" });
+      }
+
+      // Verify student ownership (double-check)
+      if (analysis.studentId !== studentId) {
+        return res.status(403).json({ error: "Access denied - worksheet does not belong to specified student" });
+      }
+
+      res.json(analysis);
+    } catch (error) {
+      console.error("Error fetching worksheet analysis:", error);
+      res.status(500).json({ error: "Failed to fetch worksheet analysis" });
+    }
+  });
+
+  // GET /api/worksheets/:studentId/:worksheetId/overrides - Get requirement overrides for worksheet
+  app.get("/api/worksheets/:studentId/:worksheetId/overrides", requireAuthentication, requireStudentAccess, async (req, res) => {
+    try {
+      const { studentId, worksheetId } = req.params;
+      
+      // Rate limiting for override access
+      if (!checkRateLimit(`worksheet-overrides-${req.authenticatedUser?.id || 'anonymous'}-${studentId}`, 15, 900000)) {
+        return res.status(429).json({ error: "Too many override requests. Please try again later." });
+      }
+      
+      if (!validateStudentId(studentId)) {
+        return res.status(400).json({ error: "Invalid student ID format" });
+      }
+      
+      // Validate worksheetId format
+      if (!worksheetId || typeof worksheetId !== 'string' || worksheetId.length > 100) {
+        return res.status(400).json({ error: "Invalid worksheet ID format" });
+      }
+      
+      // Verify worksheet belongs to the student before fetching overrides
+      const analysis = await storage.getWorksheetAnalysis(worksheetId);
+      if (!analysis) {
+        return res.status(404).json({ error: "Worksheet not found" });
+      }
+      
+      if (analysis.studentId !== studentId) {
+        return res.status(403).json({ error: "Access denied - worksheet does not belong to specified student" });
+      }
+
+      const overrides = await storage.getRequirementOverridesByWorksheet(worksheetId);
+      res.json(overrides);
+    } catch (error) {
+      console.error("Error fetching requirement overrides:", error);
+      res.status(500).json({ error: "Failed to fetch requirement overrides" });
+    }
+  });
+
+  // POST /api/worksheets/:studentId/:worksheetId/approve-overrides - Approve requirement overrides
+  app.post("/api/worksheets/:studentId/:worksheetId/approve-overrides", requireAuthentication, requireStudentAccess, async (req, res) => {
+    try {
+      const { studentId, worksheetId } = req.params;
+      const { overrideIds, approvedBy } = req.body;
+      
+      // Rate limiting for override approvals (more restrictive)
+      if (!checkRateLimit(`approve-overrides-${req.authenticatedUser?.id || 'anonymous'}-${studentId}`, 5, 900000)) {
+        return res.status(429).json({ error: "Too many override approval requests. Please try again later." });
+      }
+      
+      if (!validateStudentId(studentId)) {
+        return res.status(400).json({ error: "Invalid student ID format" });
+      }
+      
+      // Validate worksheetId format
+      if (!worksheetId || typeof worksheetId !== 'string' || worksheetId.length > 100) {
+        return res.status(400).json({ error: "Invalid worksheet ID format" });
+      }
+
+      if (!Array.isArray(overrideIds) || !approvedBy) {
+        return res.status(400).json({ error: "overrideIds (array) and approvedBy (string) are required" });
+      }
+      
+      // Validate approvedBy field
+      if (typeof approvedBy !== 'string' || approvedBy.length < 1 || approvedBy.length > 100) {
+        return res.status(400).json({ error: "approvedBy must be a valid string (1-100 characters)" });
+      }
+      
+      // Validate overrideIds array
+      if (overrideIds.length === 0 || overrideIds.length > 50) {
+        return res.status(400).json({ error: "overrideIds must contain 1-50 valid IDs" });
+      }
+      
+      // Verify all overrideIds are valid strings
+      for (const id of overrideIds) {
+        if (typeof id !== 'string' || id.length > 100) {
+          return res.status(400).json({ error: "All override IDs must be valid strings" });
+        }
+      }
+      
+      // Verify worksheet belongs to the student before approving overrides
+      const analysis = await storage.getWorksheetAnalysis(worksheetId);
+      if (!analysis) {
+        return res.status(404).json({ error: "Worksheet not found" });
+      }
+      
+      if (analysis.studentId !== studentId) {
+        return res.status(403).json({ error: "Access denied - worksheet does not belong to specified student" });
+      }
+
+      const result = await storage.approveRequirementOverrides(overrideIds, approvedBy);
+      res.json({ success: true, approvedCount: result.length });
+    } catch (error) {
+      console.error("Error approving overrides:", error);
+      res.status(500).json({ error: "Failed to approve overrides" });
     }
   });
 

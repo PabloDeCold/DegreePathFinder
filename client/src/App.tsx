@@ -16,6 +16,7 @@ import Courses from "@/pages/Courses";
 import Planning from "@/pages/Planning";
 import Timeline from "@/pages/Timeline";
 import TranscriptUpload from "@/pages/TranscriptUpload";
+import WorksheetUpload from "@/pages/WorksheetUpload";
 import Transcript from "@/pages/Transcript";
 import Audit from "@/pages/Audit";
 import WhatIf from "@/pages/WhatIf";
@@ -31,6 +32,7 @@ function Router() {
       <Route path="/planning" component={Planning} />
       <Route path="/timeline" component={Timeline} />
       <Route path="/transcript-upload" component={TranscriptUpload} />
+      <Route path="/worksheet-upload" component={WorksheetUpload} />
       <Route path="/transcript" component={Transcript} />
       <Route path="/audit" component={Audit} />
       <Route path="/what-if" component={WhatIf} />
