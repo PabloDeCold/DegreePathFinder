@@ -16,6 +16,7 @@ import {
   closestCenter,
   KeyboardSensor,
   PointerSensor,
+  TouchSensor,
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
@@ -188,10 +189,17 @@ export default function Planning() {
     { id: "spring-2028", title: "Spring 2028", year: 2028, season: "Spring", courses: [], maxCredits: 18 },
   ]);
 
+  // Enhanced sensors for mobile touch interaction
   const sensors = useSensors(
     useSensor(PointerSensor, {
       activationConstraint: {
-        distance: 8,
+        distance: 8, // Minimum distance before drag starts
+      },
+    }),
+    useSensor(TouchSensor, {
+      activationConstraint: {
+        delay: 250, // Long press activation for mobile
+        tolerance: 5,
       },
     }),
     useSensor(KeyboardSensor)
@@ -219,11 +227,21 @@ export default function Planning() {
 
   const handleDragStart = (event: DragStartEvent) => {
     setActiveId(event.active.id as string);
+    
+    // Haptic feedback for mobile devices
+    if ('vibrate' in navigator) {
+      navigator.vibrate(100);
+    }
   };
 
   const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event;
     setActiveId(null);
+    
+    // Haptic feedback for mobile devices
+    if ('vibrate' in navigator) {
+      navigator.vibrate(over ? 200 : 100); // Different feedback for success vs cancel
+    }
     
     if (!over) return;
     

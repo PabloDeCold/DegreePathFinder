@@ -114,6 +114,12 @@
   --font-serif: 'Outfit', Georgia, serif;
   --font-mono: JetBrains Mono, monospace;
   --radius: .5rem; /* 8px */
+
+  /* Mobile-specific safe area insets */
+  --safe-area-inset-top: env(safe-area-inset-top);
+  --safe-area-inset-right: env(safe-area-inset-right);
+  --safe-area-inset-bottom: env(safe-area-inset-bottom);
+  --safe-area-inset-left: env(safe-area-inset-left);
   --shadow-2xs: 0px 1px 2px 0px hsl(220 43% 11% / 0.05);
   --shadow-xs: 0px 1px 3px 0px hsl(220 43% 11% / 0.10);
   --shadow-sm: 0px 1px 2px 0px hsl(220 43% 11% / 0.05), 0px 2px 4px 0px hsl(220 43% 11% / 0.10);
@@ -448,5 +454,79 @@
 
   .progress-glow {
     filter: drop-shadow(0 0 8px hsl(var(--chart-2) / 0.6));
+  }
+
+  /* Mobile-specific utility classes */
+  .h-safe-area-inset-bottom {
+    height: var(--safe-area-inset-bottom);
+  }
+
+  .pb-safe-area-inset-bottom {
+    padding-bottom: var(--safe-area-inset-bottom);
+  }
+
+  .pt-safe-area-inset-top {
+    padding-top: var(--safe-area-inset-top);
+  }
+
+  /* Touch-friendly interactions */
+  .touch-target {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  /* Enhanced tap targets for mobile */
+  @media (max-width: 768px) {
+    button, [role="button"] {
+      min-height: 44px;
+      min-width: 44px;
+    }
+    
+    .btn-touch {
+      padding: 12px 16px;
+      font-size: 16px; /* Prevents zoom on iOS */
+    }
+  }
+
+  /* Long press indication */
+  .long-press-hint::after {
+    content: '';
+    position: absolute;
+    top: -4px;
+    right: -4px;
+    width: 8px;
+    height: 8px;
+    background: hsl(var(--primary));
+    border-radius: 50%;
+    opacity: 0.6;
+    animation: pulse 2s infinite;
+  }
+
+  /* Mobile drag overlay enhancements */
+  .mobile-drag-overlay {
+    filter: drop-shadow(0 10px 15px rgba(0, 0, 0, 0.2));
+  }
+
+  /* Haptic feedback visual indicator */
+  .haptic-feedback {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .haptic-feedback::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: radial-gradient(circle, hsl(var(--primary) / 0.1) 0%, transparent 70%);
+    opacity: 0;
+    transition: opacity 0.1s ease;
+    pointer-events: none;
+  }
+
+  .haptic-feedback:active::after {
+    opacity: 1;
   }
 }

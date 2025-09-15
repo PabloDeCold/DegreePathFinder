@@ -1231,6 +1231,61 @@ export class MemStorage implements IStorage {
         threshold: 3.5
       },
       {
+        code: 'magna_cum_laude',
+        title: 'Magna Cum Laude',
+        description: 'Achieve academic excellence with a GPA of 3.7 or higher',
+        icon: 'Medal',
+        color: 'from-amber-400 to-yellow-500',
+        points: 60,
+        rarity: 'epic',
+        criteriaType: 'gpa_milestone',
+        threshold: 3.7
+      },
+      {
+        code: 'presidents_list',
+        title: "President's List",
+        description: 'Reach the highest academic honors with a GPA of 3.8 or higher',
+        icon: 'Crown',
+        color: 'from-purple-400 to-pink-500',
+        points: 75,
+        rarity: 'legendary',
+        criteriaType: 'gpa_milestone',
+        threshold: 3.8
+      },
+      {
+        code: 'summa_cum_laude',
+        title: 'Summa Cum Laude',
+        description: 'Demonstrate exceptional academic achievement with a GPA of 3.9 or higher',
+        icon: 'Gem',
+        color: 'from-pink-500 to-rose-500',
+        points: 90,
+        rarity: 'legendary',
+        criteriaType: 'gpa_milestone',
+        threshold: 3.9
+      },
+      {
+        code: 'perfect_scholar',
+        title: 'Perfect Scholar',
+        description: 'Achieve academic perfection with a flawless 4.0 GPA',
+        icon: 'Sparkles',
+        color: 'from-violet-500 via-purple-500 to-pink-500',
+        points: 125,
+        rarity: 'legendary',
+        criteriaType: 'gpa_milestone',
+        threshold: 4.0
+      },
+      {
+        code: 'academic_excellence',
+        title: 'Academic Excellence',
+        description: 'Consistently maintain high academic standards above 3.6 GPA',
+        icon: 'BookOpenCheck',
+        color: 'from-blue-400 to-indigo-500',
+        points: 50,
+        rarity: 'epic',
+        criteriaType: 'gpa_milestone',
+        threshold: 3.6
+      },
+      {
         code: 'marathoner',
         title: 'Marathoner',
         description: 'Complete courses for 7 consecutive days',

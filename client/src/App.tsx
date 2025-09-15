@@ -7,6 +7,9 @@ import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/AppSidebar";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { CommandMenu, useCommandMenu } from "@/components/CommandMenu";
+import { QuickFab } from "@/components/QuickFab";
+import { useHotkeys } from "@/hooks/use-hotkeys";
 import Dashboard from "@/pages/Dashboard";
 import Requirements from "@/pages/Requirements";
 import Courses from "@/pages/Courses";
@@ -37,7 +40,9 @@ function Router() {
   );
 }
 
-function App() {
+// Inner App component with hooks that need QueryClient
+function AppWithProviders() {
+
   // Custom sidebar width for degree audit application
   const style = {
     "--sidebar-width": "16rem",       // 256px for navigation
@@ -45,33 +50,103 @@ function App() {
   };
 
   return (
-    <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        <ThemeProvider defaultTheme="system" storageKey="degree-tracker-theme">
+    <TooltipProvider>
+      <ThemeProvider defaultTheme="system" storageKey="degree-tracker-theme">
           <SidebarProvider style={style as React.CSSProperties}>
             <div className="flex h-screen w-full" data-testid="app-container">
               <AppSidebar />
               <div className="flex flex-col flex-1">
-                <header className="flex items-center justify-between p-4 border-b glass-effect">
+                <header className="flex items-center justify-between p-4 border-b glass-effect sticky top-0 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 z-40">
                   <div className="flex items-center gap-4">
                     <SidebarTrigger data-testid="button-sidebar-toggle" className="hover-elevate" />
-                    <div>
+                    <div className="hidden sm:block">
                       <h2 className="text-lg font-bold gradient-text">DegreeTracker</h2>
-                      <p className="text-sm text-muted-foreground font-medium">Universal Degree Audit System</p>
+                      <p className="text-sm text-muted-foreground font-medium hidden md:block">Universal Degree Audit System</p>
+                    </div>
+                    <div className="block sm:hidden">
+                      <h2 className="text-base font-bold gradient-text">DegreeTracker</h2>
                     </div>
                   </div>
-                  <ThemeToggle />
+                  <div className="flex items-center gap-2">
+                    <ThemeToggle />
+                    {/* Command palette trigger button for touch devices - will be handled by GlobalHotkeysAndCommandPalette */}
+                  </div>
                 </header>
-                <main className="flex-1 overflow-auto bg-background">
+                <main className="flex-1 overflow-auto bg-background relative">
                   <Router />
+                  {/* Mobile-only bottom safe area */}
+                  <div className="h-safe-area-inset-bottom sm:hidden" />
                 </main>
               </div>
             </div>
+            
+            {/* Command Palette with hooks inside providers */}
+            <GlobalHotkeysAndCommandPalette />
+            
+            {/* Mobile Quick Actions FAB */}
+            <QuickFab />
           </SidebarProvider>
           <Toaster />
+          
+          {/* Bottom navigation for mobile */}
+          <div className="fixed bottom-0 left-0 right-0 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 border-t z-30 sm:hidden">
+            <div className="grid grid-cols-5 gap-1 p-2 pb-safe-area-inset-bottom">
+              <a href="/" className="flex flex-col items-center gap-1 p-2 rounded-lg hover:bg-accent transition-colors" data-testid="bottom-nav-dashboard">
+                <div className="w-5 h-5 rounded bg-primary opacity-60" />
+                <span className="text-xs">Home</span>
+              </a>
+              <a href="/requirements" className="flex flex-col items-center gap-1 p-2 rounded-lg hover:bg-accent transition-colors" data-testid="bottom-nav-requirements">
+                <div className="w-5 h-5 rounded bg-primary opacity-60" />
+                <span className="text-xs">Progress</span>
+              </a>
+              <a href="/courses" className="flex flex-col items-center gap-1 p-2 rounded-lg hover:bg-accent transition-colors" data-testid="bottom-nav-courses">
+                <div className="w-5 h-5 rounded bg-primary opacity-60" />
+                <span className="text-xs">Catalog</span>
+              </a>
+              <a href="/planning" className="flex flex-col items-center gap-1 p-2 rounded-lg hover:bg-accent transition-colors" data-testid="bottom-nav-planning">
+                <div className="w-5 h-5 rounded bg-primary opacity-60" />
+                <span className="text-xs">Plan</span>
+              </a>
+              <a href="/timeline" className="flex flex-col items-center gap-1 p-2 rounded-lg hover:bg-accent transition-colors" data-testid="bottom-nav-timeline">
+                <div className="w-5 h-5 rounded bg-primary opacity-60" />
+                <span className="text-xs">Timeline</span>
+              </a>
+            </div>
+          </div>
         </ThemeProvider>
       </TooltipProvider>
+  );
+}
+
+function App() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <AppWithProviders />
     </QueryClientProvider>
+  );
+}
+
+// Component that initializes hooks requiring QueryClient
+function GlobalHotkeysAndCommandPalette() {
+  // Command palette integration
+  const { open, setOpen } = useCommandMenu();
+  
+  // Global hotkeys integration  
+  useHotkeys();
+
+  return (
+    <>
+      <CommandMenu open={open} onOpenChange={setOpen} />
+      {/* Mobile command palette trigger */}
+      <button
+        onClick={() => setOpen(true)}
+        className="fixed top-4 right-14 sm:hidden p-2 rounded-lg hover:bg-accent transition-colors z-50 bg-background border shadow-md"
+        data-testid="button-command-trigger"
+        title="Open command palette"
+      >
+        <span className="text-xs font-mono bg-muted px-2 py-1 rounded border">⌘K</span>
+      </button>
+    </>
   );
 }
 
