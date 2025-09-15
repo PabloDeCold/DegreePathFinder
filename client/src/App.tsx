@@ -11,6 +11,7 @@ import Dashboard from "@/pages/Dashboard";
 import Requirements from "@/pages/Requirements";
 import Courses from "@/pages/Courses";
 import Planning from "@/pages/Planning";
+import Timeline from "@/pages/Timeline";
 import Transcript from "@/pages/Transcript";
 import Audit from "@/pages/Audit";
 import Settings from "@/pages/Settings";
@@ -23,6 +24,7 @@ function Router() {
       <Route path="/requirements" component={Requirements} />
       <Route path="/courses" component={Courses} />
       <Route path="/planning" component={Planning} />
+      <Route path="/timeline" component={Timeline} />
       <Route path="/transcript" component={Transcript} />
       <Route path="/audit" component={Audit} />
       <Route path="/settings" component={Settings} />

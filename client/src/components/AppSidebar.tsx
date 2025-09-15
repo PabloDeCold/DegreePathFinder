@@ -1,4 +1,4 @@
-import { GraduationCap, BookOpen, FileText, ClipboardList, Settings, Home, Calendar } from "lucide-react";
+import { GraduationCap, BookOpen, FileText, ClipboardList, Settings, Home, Calendar, Clock } from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
@@ -31,6 +31,11 @@ const menuItems = [
     title: "Course Planning",
     url: "/planning",
     icon: Calendar,
+  },
+  {
+    title: "Academic Timeline",
+    url: "/timeline",
+    icon: Clock,
   },
   {
     title: "Transcript",
