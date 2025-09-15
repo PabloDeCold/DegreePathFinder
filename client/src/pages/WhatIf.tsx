@@ -75,12 +75,13 @@ export default function WhatIf() {
   });
 
   // Filter programs by selected criteria
-  const filteredMajors = selectedDegreeLevel 
-    ? Array.from(new Set(programs.filter(p => p.degreeLevel === selectedDegreeLevel).map(p => p.major)))
+  const filteredMajors = selectedDegreeLevel && programs && programs.length > 0
+    ? Array.from(new Set(programs.filter(p => p && p.degreeLevel === selectedDegreeLevel).map(p => p.major).filter(Boolean)))
     : [];
 
-  const filteredConcentrations = selectedDegreeLevel && selectedMajor
+  const filteredConcentrations = selectedDegreeLevel && selectedMajor && programs && programs.length > 0
     ? Array.from(new Set(programs.filter(p => 
+        p && 
         p.degreeLevel === selectedDegreeLevel && 
         p.major === selectedMajor && 
         p.concentration
@@ -196,9 +197,13 @@ export default function WhatIf() {
                   <SelectValue placeholder="Select major" />
                 </SelectTrigger>
                 <SelectContent>
-                  {filteredMajors.map(major => (
-                    <SelectItem key={major} value={major}>{major}</SelectItem>
-                  ))}
+                  {filteredMajors.length > 0 ? (
+                    filteredMajors.map(major => (
+                      <SelectItem key={major} value={major}>{major}</SelectItem>
+                    ))
+                  ) : (
+                    <SelectItem value="" disabled>No majors available for this degree level</SelectItem>
+                  )}
                 </SelectContent>
               </Select>
             </div>
@@ -217,9 +222,13 @@ export default function WhatIf() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="none">None</SelectItem>
-                  {filteredConcentrations.map(concentration => (
-                    <SelectItem key={concentration} value={concentration}>{concentration}</SelectItem>
-                  ))}
+                  {filteredConcentrations.length > 0 ? (
+                    filteredConcentrations.map(concentration => (
+                      <SelectItem key={concentration} value={concentration}>{concentration}</SelectItem>
+                    ))
+                  ) : (
+                    <SelectItem value="" disabled>No concentrations available</SelectItem>
+                  )}
                 </SelectContent>
               </Select>
             </div>
