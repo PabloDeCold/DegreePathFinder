@@ -224,6 +224,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // GET /api/courses - List all courses in catalog
+  app.get("/api/courses", async (req, res) => {
+    try {
+      const department = req.query.department as string;
+      const level = req.query.level as string;
+      
+      let courses;
+      if (department) {
+        courses = await storage.getCoursesByDepartment(department);
+      } else {
+        courses = await storage.getAllCourses();
+      }
+      
+      // Filter by level if specified
+      if (level) {
+        courses = courses.filter(course => course.level === level);
+      }
+      
+      res.json(courses);
+    } catch (error) {
+      console.error("Error fetching courses:", error);
+      res.status(500).json({ error: "Failed to fetch courses" });
+    }
+  });
+
   // POST /api/what-if - Run What-If analysis
   app.post("/api/what-if", async (req, res) => {
     try {

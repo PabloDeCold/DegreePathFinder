@@ -33,8 +33,14 @@ export const courses = pgTable("courses", {
   creditValue: decimal("credit_value", { precision: 3, scale: 1 }).notNull(), // New flexible credit value (can be fractional)
   creditSystem: text("credit_system").notNull().default("credit_hours"), // credit_hours, units
   prerequisites: text("prerequisites").array(), // Array of course codes
+  corequisites: text("corequisites").array(), // Courses that must be taken together
+  clinicalHours: integer("clinical_hours").default(0), // Clinical hours for nursing/healthcare courses
+  labHours: integer("lab_hours").default(0), // Laboratory hours
+  practicum: integer("practicum").default(0), // 0 or 1, indicates if course includes clinical practicum
   department: text("department").notNull(),
   level: text("level").notNull(), // undergraduate, graduate
+  courseType: text("course_type").default("standard"), // standard, clinical, lab, practicum, thesis
+  specialRequirements: text("special_requirements").array(), // Special requirements like "Nursing majors only"
   isActive: integer("is_active").notNull().default(1), // 0 or 1
 });
 
@@ -45,13 +51,18 @@ export const degreeRequirements = pgTable("degree_requirements", {
   major: text("major").notNull(),
   concentration: text("concentration"),
   academicSystem: text("academic_system").notNull().default("semester"), // semester, quarter
-  requirementType: text("requirement_type").notNull(), // core, elective, major, general_ed
+  requirementType: text("requirement_type").notNull(), // core, elective, major, general_ed, clinical, practicum
   requiredCourses: text("required_courses").array(), // Specific course codes required
+  alternativeCourses: text("alternative_courses").array(), // Alternative courses that can satisfy requirement
   creditHoursRequired: integer("credit_hours_required"), // Legacy field
   creditValueRequired: decimal("credit_value_required", { precision: 4, scale: 1 }), // New flexible requirement
+  clinicalHoursRequired: integer("clinical_hours_required").default(0), // Required clinical hours
   creditSystem: text("credit_system").notNull().default("credit_hours"), // credit_hours, units
   description: text("description"),
   category: text("category"), // For grouping requirements
+  sequenceOrder: integer("sequence_order"), // Order in which requirements should be completed
+  minGradeRequired: text("min_grade_required"), // Minimum grade required (C, B, etc.)
+  specialNotes: text("special_notes"), // Special notes for nursing programs
 });
 
 // Student course enrollments and grades
@@ -68,6 +79,11 @@ export const studentEnrollments = pgTable("student_enrollments", {
   transferCredit: integer("transfer_credit").notNull().default(0), // 0 or 1
   originalCreditValue: decimal("original_credit_value", { precision: 3, scale: 1 }), // Credit value as originally earned
   originalCreditSystem: text("original_credit_system"), // Original credit system for transfers
+  clinicalHoursCompleted: integer("clinical_hours_completed").default(0), // Clinical hours completed
+  clinicalSite: text("clinical_site"), // Clinical placement site
+  preceptor: text("preceptor"), // Clinical preceptor/supervisor
+  clinicalEvaluation: text("clinical_evaluation"), // Clinical performance evaluation (Pass/Fail/Satisfactory/etc)
+  practiceHours: integer("practice_hours").default(0), // Additional practice hours
 });
 
 // Achievement catalog
@@ -121,6 +137,9 @@ export const insertCourseSchema = createInsertSchema(courses).omit({
 }).extend({
   creditSystem: creditSystemSchema.optional(),
   creditValue: z.number().min(0.5).max(20).optional(),
+  clinicalHours: z.number().min(0).max(500).optional(),
+  labHours: z.number().min(0).max(100).optional(),
+  practicum: z.number().min(0).max(1).optional(),
 });
 
 export const insertDegreeRequirementSchema = createInsertSchema(degreeRequirements).omit({
@@ -129,6 +148,8 @@ export const insertDegreeRequirementSchema = createInsertSchema(degreeRequiremen
   academicSystem: academicSystemSchema.optional(),
   creditSystem: creditSystemSchema.optional(),
   creditValueRequired: z.number().min(0).max(200).optional(),
+  clinicalHoursRequired: z.number().min(0).max(2000).optional(),
+  sequenceOrder: z.number().min(1).max(20).optional(),
 });
 
 export const insertStudentEnrollmentSchema = createInsertSchema(studentEnrollments).omit({
@@ -137,6 +158,8 @@ export const insertStudentEnrollmentSchema = createInsertSchema(studentEnrollmen
   academicSystem: academicSystemSchema.optional(),
   originalCreditValue: z.number().min(0).max(20).optional(),
   originalCreditSystem: creditSystemSchema.optional(),
+  clinicalHoursCompleted: z.number().min(0).max(500).optional(),
+  practiceHours: z.number().min(0).max(200).optional(),
 });
 
 export const insertAchievementSchema = createInsertSchema(achievements).omit({
@@ -177,10 +200,10 @@ export type StudentAchievement = typeof studentAchievements.$inferSelect;
 export type InsertStudentAchievement = z.infer<typeof insertStudentAchievementSchema>;
 
 // Additional types for frontend
-export type DegreeLevel = "AA" | "BA" | "MA" | "PhD";
+export type DegreeLevel = "AA" | "BA" | "BSN" | "MA" | "PhD";
 export type AcademicStatus = "active" | "inactive" | "graduated";
 export type EnrollmentStatus = "enrolled" | "completed" | "dropped" | "in_progress";
-export type RequirementType = "core" | "elective" | "major" | "general_ed";
+export type RequirementType = "core" | "elective" | "major" | "general_ed" | "clinical" | "practicum" | "prerequisites" | "science_foundation";
 
 // Academic and credit system types (re-exported for convenience)
 export type { AcademicSystem, CreditSystem } from "./creditConversion";
@@ -263,7 +286,7 @@ export const transcriptAnalysisSchema = z.object({
   institutionName: z.string(),
   studentName: z.string(),
   studentId: z.string(),
-  degreeLevel: z.enum(["AA", "BA", "MA", "PhD", "unknown"]),
+  degreeLevel: z.enum(["AA", "BA", "BSN", "MA", "PhD", "unknown"]),
   major: z.string(),
   concentration: z.string().optional(),
   academicSystem: academicSystemSchema.optional(),
@@ -407,7 +430,7 @@ export interface ActionableInsight {
 // What-If analysis request
 export const whatIfRequestSchema = z.object({
   studentId: z.string(),
-  targetDegreeLevel: z.enum(["AA", "BA", "MA", "PhD"]),
+  targetDegreeLevel: z.enum(["AA", "BA", "MA", "PhD", "BSN"]),
   targetMajor: z.string(),
   targetConcentration: z.string().optional(),
   avgCreditsPerTerm: z.number().min(6).max(21).default(15),

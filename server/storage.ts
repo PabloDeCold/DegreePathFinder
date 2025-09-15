@@ -400,13 +400,52 @@ export class MemStorage implements IStorage {
       { courseCode: "BIO101", title: "General Biology", creditHours: 3, department: "Biology", level: "undergraduate", description: "Fundamentals of biological sciences" }
     ];
 
-    businessCourses.forEach(course => {
+    // Moravian University BSN Program - Science Prerequisites
+    const nursingPrerequisites = [
+      { courseCode: "BIOL103", title: "Anatomy & Physiology I", creditHours: 4, department: "Biology", level: "undergraduate", description: "Human body structure and function - Part I", labHours: 2, courseType: "lab" },
+      { courseCode: "BIOL104", title: "Anatomy & Physiology II", creditHours: 4, department: "Biology", level: "undergraduate", description: "Human body structure and function - Part II", prerequisites: ["BIOL103"], labHours: 2, courseType: "lab" },
+      { courseCode: "BIOL205", title: "Microbiology", creditHours: 4, department: "Biology", level: "undergraduate", description: "Study of microorganisms and their applications", prerequisites: ["BIOL103"], labHours: 2, courseType: "lab" },
+      { courseCode: "BIOL206", title: "Advanced Microbiology", creditHours: 4, department: "Biology", level: "undergraduate", description: "Advanced study of pathogenic microorganisms", prerequisites: ["BIOL205"], labHours: 2, courseType: "lab" },
+      { courseCode: "CHEM108", title: "General Chemistry", creditHours: 4, department: "Chemistry", level: "undergraduate", description: "Fundamental principles of chemistry for health sciences", labHours: 2, courseType: "lab" },
+      { courseCode: "PSYC201", title: "Developmental Psychology", creditHours: 3, department: "Psychology", level: "undergraduate", description: "Human development across the lifespan", prerequisites: ["PSYC101"] },
+      { courseCode: "STAT101", title: "Statistics", creditHours: 3, department: "Statistics", level: "undergraduate", description: "Statistical methods for health sciences" }
+    ];
+
+    // Moravian University Core Nursing Courses
+    const nursingCourses = [
+      { courseCode: "NURS115", title: "Foundations of Nursing and Healthcare", creditHours: 4, department: "Nursing", level: "undergraduate", description: "Introduction to professional nursing practice", clinicalHours: 72, courseType: "clinical", practicum: 1, specialRequirements: ["Nursing majors only", "Clinical background check required"] },
+      { courseCode: "NURS212", title: "Holistic Assessment", creditHours: 4, department: "Nursing", level: "undergraduate", description: "Comprehensive health assessment across lifespan", prerequisites: ["NURS115"], clinicalHours: 96, courseType: "clinical", practicum: 1 },
+      { courseCode: "NURS205", title: "Pathophysiology", creditHours: 3, department: "Nursing", level: "undergraduate", description: "Disease processes and physiological alterations", prerequisites: ["BIOL103", "BIOL104"], courseType: "standard" },
+      { courseCode: "NURS311", title: "Quest toward Individual Well-Being", creditHours: 4, department: "Nursing", level: "undergraduate", description: "Adult health nursing care principles", prerequisites: ["NURS212", "NURS205"], clinicalHours: 120, courseType: "clinical", practicum: 1 },
+      { courseCode: "NURS310", title: "Quest into Phenomenology of Nursing", creditHours: 3, department: "Nursing", level: "undergraduate", description: "Nursing theory and philosophical foundations", prerequisites: ["NURS115"], courseType: "standard" },
+      { courseCode: "NURS312", title: "Embracing the Dynamic Family", creditHours: 4, department: "Nursing", level: "undergraduate", description: "Family-centered care and pediatric nursing", prerequisites: ["NURS311"], clinicalHours: 144, courseType: "clinical", practicum: 1 },
+      { courseCode: "NURS339", title: "Individual Health Challenges", creditHours: 4, department: "Nursing", level: "undergraduate", description: "Complex medical-surgical nursing care", prerequisites: ["NURS311"], clinicalHours: 144, courseType: "clinical", practicum: 1 },
+      { courseCode: "NURS314", title: "Embracing the Dynamic Community", creditHours: 4, department: "Nursing", level: "undergraduate", description: "Community health and population-focused care", prerequisites: ["NURS312"], clinicalHours: 120, courseType: "clinical", practicum: 1 },
+      { courseCode: "NURS331.2", title: "Pharmacology I", creditHours: 2, department: "Nursing", level: "undergraduate", description: "Pharmacological principles and drug classifications", prerequisites: ["CHEM108", "BIOL103"], courseType: "standard" },
+      { courseCode: "NURS332.2", title: "Pharmacology II", creditHours: 2, department: "Nursing", level: "undergraduate", description: "Advanced pharmacology for nursing practice", prerequisites: ["NURS331.2"], courseType: "standard" },
+      { courseCode: "NURS316", title: "Exploration into Nursing Inquiry", creditHours: 3, department: "Nursing", level: "undergraduate", description: "Evidence-based practice and nursing research", prerequisites: ["NURS310", "STAT101"], courseType: "standard" },
+      { courseCode: "NURS230", title: "Global Disaster Preparedness and Management", creditHours: 3, department: "Nursing", level: "undergraduate", description: "Emergency preparedness and disaster response nursing", prerequisites: ["NURS115"], courseType: "standard" },
+      { courseCode: "NURS400", title: "Leadership and Management in Nursing", creditHours: 3, department: "Nursing", level: "undergraduate", description: "Nursing leadership principles and healthcare management", prerequisites: ["NURS314"], courseType: "standard" },
+      { courseCode: "NURS410", title: "Precepted Clinical Internship", creditHours: 4, department: "Nursing", level: "undergraduate", description: "One-on-one precepted experience in acute care", prerequisites: ["NURS339", "NURS314"], clinicalHours: 180, courseType: "clinical", practicum: 1, specialRequirements: ["Senior standing", "NCLEX preparation course"] },
+      { courseCode: "NURS420", title: "Nursing Capstone and NCLEX Preparation", creditHours: 3, department: "Nursing", level: "undergraduate", description: "Comprehensive review and professional transition", prerequisites: ["NURS410"], courseType: "standard", specialRequirements: ["Senior standing", "All clinical hours completed"] }
+    ];
+
+    // Combine all courses
+    const allCourses = [...businessCourses, ...nursingPrerequisites, ...nursingCourses];
+
+    allCourses.forEach(course => {
       const id = randomUUID();
       this.courses.set(id, {
         ...course,
         id,
         description: course.description || null,
         prerequisites: course.prerequisites || null,
+        corequisites: course.corequisites || null,
+        clinicalHours: course.clinicalHours || 0,
+        labHours: course.labHours || 0,
+        practicum: course.practicum || 0,
+        courseType: course.courseType || "standard",
+        specialRequirements: course.specialRequirements || null,
         creditValue: course.creditHours.toString(),
         creditSystem: "credit_hours",
         isActive: 1
@@ -444,7 +483,203 @@ export class MemStorage implements IStorage {
       { degreeLevel: "BA", major: "Psychology", requirementType: "elective", category: "Free Electives", creditHoursRequired: 42, description: "Additional courses of student's choice" }
     ];
 
-    [...baBusinessRequirements, ...mbaRequirements, ...csRequirements, ...psychRequirements].forEach(req => {
+    // Moravian University BSN Program Requirements
+    const bsnRequirements = [
+      // Science Prerequisites - Must be completed before nursing courses
+      { 
+        degreeLevel: "BSN", 
+        major: "Nursing", 
+        requirementType: "prerequisites", 
+        category: "Science Foundation", 
+        creditHoursRequired: 26, 
+        clinicalHoursRequired: 0,
+        sequenceOrder: 1,
+        description: "Science prerequisites for nursing program", 
+        requiredCourses: ["BIOL103", "BIOL104", "BIOL205", "BIOL206", "CHEM108", "PSYC201", "STAT101"],
+        minGradeRequired: "C",
+        specialNotes: "All science courses must be completed within 5 years of program start"
+      },
+      
+      // Foundation Nursing Courses
+      { 
+        degreeLevel: "BSN", 
+        major: "Nursing", 
+        requirementType: "core", 
+        category: "Nursing Foundation", 
+        creditHoursRequired: 11, 
+        clinicalHoursRequired: 168,
+        sequenceOrder: 2,
+        description: "Foundational nursing theory and practice", 
+        requiredCourses: ["NURS115", "NURS212", "NURS205"],
+        minGradeRequired: "C",
+        specialNotes: "Clinical background check and drug screening required"
+      },
+      
+      // Advanced Nursing Practice
+      { 
+        degreeLevel: "BSN", 
+        major: "Nursing", 
+        requirementType: "major", 
+        category: "Advanced Nursing Practice", 
+        creditHoursRequired: 15, 
+        clinicalHoursRequired: 408,
+        sequenceOrder: 3,
+        description: "Advanced clinical nursing practice across populations", 
+        requiredCourses: ["NURS311", "NURS312", "NURS339", "NURS314"],
+        minGradeRequired: "C",
+        specialNotes: "Minimum 2.0 GPA required to progress"
+      },
+      
+      // Nursing Theory and Research
+      { 
+        degreeLevel: "BSN", 
+        major: "Nursing", 
+        requirementType: "major", 
+        category: "Nursing Theory and Research", 
+        creditHoursRequired: 9, 
+        clinicalHoursRequired: 0,
+        sequenceOrder: 2,
+        description: "Nursing theory, research, and professional development", 
+        requiredCourses: ["NURS310", "NURS316", "NURS230"],
+        minGradeRequired: "C",
+        specialNotes: "Research project required for completion"
+      },
+      
+      // Pharmacology Requirements
+      { 
+        degreeLevel: "BSN", 
+        major: "Nursing", 
+        requirementType: "major", 
+        category: "Pharmacology", 
+        creditHoursRequired: 4, 
+        clinicalHoursRequired: 0,
+        sequenceOrder: 3,
+        description: "Pharmacological principles for nursing practice", 
+        requiredCourses: ["NURS331.2", "NURS332.2"],
+        minGradeRequired: "C",
+        specialNotes: "Must pass comprehensive pharmacology examination"
+      },
+      
+      // Senior Capstone and Leadership
+      { 
+        degreeLevel: "BSN", 
+        major: "Nursing", 
+        requirementType: "core", 
+        category: "Senior Capstone", 
+        creditHoursRequired: 10, 
+        clinicalHoursRequired: 180,
+        sequenceOrder: 4,
+        description: "Leadership, management, and precepted clinical internship", 
+        requiredCourses: ["NURS400", "NURS410", "NURS420"],
+        minGradeRequired: "C",
+        specialNotes: "One-on-one precepted experience in acute care hospital setting required"
+      },
+      
+      // General Education (LinC Program)
+      { 
+        degreeLevel: "BSN", 
+        major: "Nursing", 
+        requirementType: "general_ed", 
+        category: "Liberal Arts Core (LinC)", 
+        creditHoursRequired: 44, 
+        clinicalHoursRequired: 0,
+        sequenceOrder: 1,
+        description: "Liberal arts and sciences foundation", 
+        minGradeRequired: "D",
+        specialNotes: "Moravian University's LinC program requirements"
+      },
+      
+      // Clinical Practice Hours Requirement
+      { 
+        degreeLevel: "BSN", 
+        major: "Nursing", 
+        requirementType: "clinical", 
+        category: "Clinical Practice Hours", 
+        creditHoursRequired: 0, 
+        clinicalHoursRequired: 1000,
+        sequenceOrder: 4,
+        description: "Total clinical practice hours across all nursing courses", 
+        specialNotes: "Clinical hours embedded in nursing courses. Maximum 8 students per clinical group"
+      },
+      
+      // Free Electives
+      { 
+        degreeLevel: "BSN", 
+        major: "Nursing", 
+        requirementType: "elective", 
+        category: "General Electives", 
+        creditHoursRequired: 9, 
+        clinicalHoursRequired: 0,
+        sequenceOrder: 1,
+        description: "Additional courses to complete 128 total credits", 
+        specialNotes: "Can be taken throughout the program"
+      }
+    ];
+
+    // BSN Accelerated Program (16-month pathway for degree holders)
+    const bsnAcceleratedRequirements = [
+      { 
+        degreeLevel: "BSN", 
+        major: "Nursing", 
+        concentration: "Accelerated",
+        requirementType: "prerequisites", 
+        category: "Science Prerequisites", 
+        creditHoursRequired: 26, 
+        clinicalHoursRequired: 0,
+        sequenceOrder: 1,
+        description: "Science prerequisites (may be completed prior to program)", 
+        requiredCourses: ["BIOL103", "BIOL104", "BIOL205", "BIOL206", "CHEM108", "PSYC201", "STAT101"],
+        minGradeRequired: "C",
+        specialNotes: "Bachelor's degree required for admission"
+      },
+      { 
+        degreeLevel: "BSN", 
+        major: "Nursing", 
+        concentration: "Accelerated",
+        requirementType: "core", 
+        category: "Intensive Nursing Core", 
+        creditHoursRequired: 49, 
+        clinicalHoursRequired: 756,
+        sequenceOrder: 2,
+        description: "Intensive nursing courses over 16 months", 
+        minGradeRequired: "C",
+        specialNotes: "Full-time accelerated program - no other commitments recommended"
+      }
+    ];
+
+    // RN-to-BSN Pathway (for licensed RNs)
+    const rnToBsnRequirements = [
+      { 
+        degreeLevel: "BSN", 
+        major: "Nursing", 
+        concentration: "RN-to-BSN",
+        requirementType: "core", 
+        category: "RN Bridge Courses", 
+        creditHoursRequired: 30, 
+        clinicalHoursRequired: 120,
+        sequenceOrder: 1,
+        description: "Bridge courses for licensed RNs to complete BSN", 
+        minGradeRequired: "C",
+        specialNotes: "Current RN license required. ADN or diploma nursing graduates eligible"
+      },
+      { 
+        degreeLevel: "BSN", 
+        major: "Nursing", 
+        concentration: "RN-to-BSN",
+        requirementType: "general_ed", 
+        category: "General Education Completion", 
+        creditHoursRequired: 30, 
+        clinicalHoursRequired: 0,
+        sequenceOrder: 1,
+        description: "Complete general education requirements not met in prior program", 
+        specialNotes: "Credit transfer evaluation determines specific requirements"
+      }
+    ];
+
+    // Combine all requirements
+    const allRequirements = [...baBusinessRequirements, ...mbaRequirements, ...csRequirements, ...psychRequirements, ...bsnRequirements, ...bsnAcceleratedRequirements, ...rnToBsnRequirements];
+
+    allRequirements.forEach(req => {
       const id = randomUUID();
       this.degreeRequirements.set(id, {
         ...req,
@@ -452,10 +687,15 @@ export class MemStorage implements IStorage {
         academicSystem: "semester",
         creditSystem: "credit_hours",
         description: req.description || null,
-        concentration: null,
+        concentration: req.concentration || null,
         category: req.category || null,
         creditHoursRequired: req.creditHoursRequired || null,
         creditValueRequired: req.creditHoursRequired ? req.creditHoursRequired.toString() : null,
+        clinicalHoursRequired: req.clinicalHoursRequired || 0,
+        sequenceOrder: req.sequenceOrder || null,
+        minGradeRequired: req.minGradeRequired || null,
+        specialNotes: req.specialNotes || null,
+        alternativeCourses: req.alternativeCourses || null,
         requiredCourses: req.requiredCourses || null
       });
     });
@@ -539,6 +779,66 @@ export class MemStorage implements IStorage {
       createdAt: new Date()
     });
 
+    // Add BSN Nursing Student for testing
+    const nursingStudentId = randomUUID();
+    this.students.set(nursingStudentId, {
+      id: nursingStudentId,
+      firstName: "Jessica",
+      lastName: "Martinez",
+      email: "jessica.martinez@moravian.edu",
+      studentId: "STU004",
+      degreeLevel: "BSN",
+      major: "Nursing", 
+      concentration: null,
+      enrollmentYear: 2022,
+      expectedGraduation: "Spring 2026",
+      academicStatus: "active",
+      academicSystem: "semester",
+      preferredCreditSystem: "credit_hours",
+      gpa: "3.45", // Strong nursing student
+      createdAt: new Date()
+    });
+
+    // Add Accelerated BSN Student for testing
+    const acceleratedStudentId = randomUUID();
+    this.students.set(acceleratedStudentId, {
+      id: acceleratedStudentId,
+      firstName: "David",
+      lastName: "Kim",
+      email: "david.kim@moravian.edu",
+      studentId: "STU005",
+      degreeLevel: "BSN",
+      major: "Nursing", 
+      concentration: "Accelerated",
+      enrollmentYear: 2024,
+      expectedGraduation: "Spring 2025",
+      academicStatus: "active",
+      academicSystem: "semester",
+      preferredCreditSystem: "credit_hours",
+      gpa: "3.60", // Accelerated program student
+      createdAt: new Date()
+    });
+
+    // Add RN-to-BSN Student for testing
+    const rnToBsnStudentId = randomUUID();
+    this.students.set(rnToBsnStudentId, {
+      id: rnToBsnStudentId,
+      firstName: "Patricia",
+      lastName: "Johnson",
+      email: "patricia.johnson@moravian.edu",
+      studentId: "STU006",
+      degreeLevel: "BSN",
+      major: "Nursing", 
+      concentration: "RN-to-BSN",
+      enrollmentYear: 2024,
+      expectedGraduation: "Fall 2025",
+      academicStatus: "active",
+      academicSystem: "semester",
+      preferredCreditSystem: "credit_hours",
+      gpa: "3.85", // Experienced RN returning for BSN
+      createdAt: new Date()
+    });
+
     // Add sample course enrollments for the expected student to test progress calculation
     const businessCourseIds = Array.from(this.courses.values()).filter(c => 
       ['BUS101', 'ACCT201', 'ENG101', 'MATH201', 'ECON201', 'STAT201'].includes(c.courseCode)
@@ -593,7 +893,141 @@ export class MemStorage implements IStorage {
           status: "in_progress",
           transferCredit: 0,
           originalCreditValue: course.creditValue,
-          originalCreditSystem: "credit_hours"
+          originalCreditSystem: "credit_hours",
+          clinicalHoursCompleted: 0,
+          practiceHours: 0
+        });
+      }
+    }
+
+    // Add nursing student completed prerequisite courses with clinical hours
+    const nursingPrereqCourses = [
+      { courseCode: 'BIOL103', grade: 'A-', gradePoints: 3.7, semester: 'Fall 2022', clinicalHours: 0 },
+      { courseCode: 'BIOL104', grade: 'B+', gradePoints: 3.3, semester: 'Spring 2023', clinicalHours: 0 },
+      { courseCode: 'BIOL205', grade: 'A', gradePoints: 4.0, semester: 'Fall 2023', clinicalHours: 0 },
+      { courseCode: 'CHEM108', grade: 'B+', gradePoints: 3.3, semester: 'Summer 2023', clinicalHours: 0 },
+      { courseCode: 'PSYC201', grade: 'A', gradePoints: 4.0, semester: 'Spring 2023', clinicalHours: 0 },
+      { courseCode: 'STAT101', grade: 'B', gradePoints: 3.0, semester: 'Fall 2023', clinicalHours: 0 },
+      { courseCode: 'NURS115', grade: 'A-', gradePoints: 3.7, semester: 'Spring 2024', clinicalHours: 72, site: 'Moravian Hospital', preceptor: 'Jane Smith, RN' },
+      { courseCode: 'NURS212', grade: 'B+', gradePoints: 3.3, semester: 'Fall 2024', clinicalHours: 96, site: 'St. Luke Hospital', preceptor: 'Maria Lopez, RN' }
+    ];
+
+    // Add completed nursing courses for nursing student
+    for (const courseEnrollment of nursingPrereqCourses) {
+      const course = Array.from(this.courses.values()).find(c => c.courseCode === courseEnrollment.courseCode);
+      if (course) {
+        const enrollmentId = randomUUID();
+        this.studentEnrollments.set(enrollmentId, {
+          id: enrollmentId,
+          studentId: nursingStudentId,
+          courseId: course.id,
+          semester: courseEnrollment.semester,
+          year: parseInt(courseEnrollment.semester.split(' ')[1]),
+          academicSystem: "semester",
+          grade: courseEnrollment.grade,
+          gradePoints: courseEnrollment.gradePoints.toString(),
+          status: "completed",
+          transferCredit: 0,
+          originalCreditValue: course.creditValue,
+          originalCreditSystem: "credit_hours",
+          clinicalHoursCompleted: courseEnrollment.clinicalHours || 0,
+          clinicalSite: courseEnrollment.site || null,
+          preceptor: courseEnrollment.preceptor || null,
+          clinicalEvaluation: courseEnrollment.clinicalHours > 0 ? "Satisfactory" : null,
+          practiceHours: 0
+        });
+      }
+    }
+
+    // Add current nursing courses in progress
+    const nursingInProgress = [
+      { courseCode: 'NURS205', semester: 'Spring 2025' },
+      { courseCode: 'NURS311', semester: 'Spring 2025', clinicalHours: 0, expectedClinicalHours: 120 }
+    ];
+
+    for (const courseEnrollment of nursingInProgress) {
+      const course = Array.from(this.courses.values()).find(c => c.courseCode === courseEnrollment.courseCode);
+      if (course) {
+        const enrollmentId = randomUUID();
+        this.studentEnrollments.set(enrollmentId, {
+          id: enrollmentId,
+          studentId: nursingStudentId,
+          courseId: course.id,
+          semester: courseEnrollment.semester,
+          year: parseInt(courseEnrollment.semester.split(' ')[1]),
+          academicSystem: "semester",
+          grade: null,
+          gradePoints: null,
+          status: "enrolled",
+          transferCredit: 0,
+          originalCreditValue: course.creditValue,
+          originalCreditSystem: "credit_hours",
+          clinicalHoursCompleted: courseEnrollment.clinicalHours || 0,
+          practiceHours: 0
+        });
+      }
+    }
+
+    // Add course enrollments for Accelerated BSN student (David Kim)
+    const acceleratedCourses = [
+      { courseCode: 'NURS115', grade: 'A', gradePoints: 4.0, semester: 'Summer 2024', clinicalHours: 72, site: 'Moravian Hospital', preceptor: 'Lisa Chen, RN' },
+      { courseCode: 'NURS212', grade: 'A-', gradePoints: 3.7, semester: 'Fall 2024', clinicalHours: 96, site: 'Lehigh Valley Hospital', preceptor: 'Robert Davis, RN' },
+      { courseCode: 'NURS205', grade: 'B+', gradePoints: 3.3, semester: 'Fall 2024', clinicalHours: 0 },
+      { courseCode: 'NURS311', semester: 'Spring 2025', clinicalHours: 45, expectedClinicalHours: 120 }
+    ];
+
+    for (const courseEnrollment of acceleratedCourses) {
+      const course = Array.from(this.courses.values()).find(c => c.courseCode === courseEnrollment.courseCode);
+      if (course) {
+        const enrollmentId = randomUUID();
+        this.studentEnrollments.set(enrollmentId, {
+          id: enrollmentId,
+          studentId: acceleratedStudentId,
+          courseId: course.id,
+          semester: courseEnrollment.semester,
+          year: parseInt(courseEnrollment.semester.split(' ')[1]),
+          academicSystem: "semester",
+          grade: courseEnrollment.grade || null,
+          gradePoints: courseEnrollment.gradePoints?.toString() || null,
+          status: courseEnrollment.grade ? "completed" : "enrolled",
+          transferCredit: 0,
+          originalCreditValue: course.creditValue,
+          originalCreditSystem: "credit_hours",
+          clinicalHoursCompleted: courseEnrollment.clinicalHours || 0,
+          clinicalSite: courseEnrollment.site || null,
+          preceptor: courseEnrollment.preceptor || null,
+          clinicalEvaluation: courseEnrollment.clinicalHours > 0 && courseEnrollment.grade ? "Satisfactory" : null,
+          practiceHours: 0
+        });
+      }
+    }
+
+    // Add course enrollments for RN-to-BSN student (Patricia Johnson) - has transfer credits
+    const rnToBsnCourses = [
+      { courseCode: 'NURS316', grade: 'A', gradePoints: 4.0, semester: 'Fall 2024', clinicalHours: 0 },
+      { courseCode: 'NURS400', semester: 'Spring 2025', clinicalHours: 0 },
+      { courseCode: 'NURS420', semester: 'Spring 2025', clinicalHours: 0 }
+    ];
+
+    for (const courseEnrollment of rnToBsnCourses) {
+      const course = Array.from(this.courses.values()).find(c => c.courseCode === courseEnrollment.courseCode);
+      if (course) {
+        const enrollmentId = randomUUID();
+        this.studentEnrollments.set(enrollmentId, {
+          id: enrollmentId,
+          studentId: rnToBsnStudentId,
+          courseId: course.id,
+          semester: courseEnrollment.semester,
+          year: parseInt(courseEnrollment.semester.split(' ')[1]),
+          academicSystem: "semester",
+          grade: courseEnrollment.grade || null,
+          gradePoints: courseEnrollment.gradePoints?.toString() || null,
+          status: courseEnrollment.grade ? "completed" : "enrolled",
+          transferCredit: 0,
+          originalCreditValue: course.creditValue,
+          originalCreditSystem: "credit_hours",
+          clinicalHoursCompleted: courseEnrollment.clinicalHours || 0,
+          practiceHours: 0
         });
       }
     }
