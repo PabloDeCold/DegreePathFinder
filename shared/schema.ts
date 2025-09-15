@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import { pgTable, text, varchar, integer, decimal, jsonb, timestamp } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
+import { academicSystemSchema, creditSystemSchema, type AcademicSystem, type CreditSystem } from "./creditConversion";
 
 // Students table
 export const students = pgTable("students", {
@@ -16,6 +17,8 @@ export const students = pgTable("students", {
   enrollmentYear: integer("enrollment_year").notNull(),
   expectedGraduation: text("expected_graduation"),
   academicStatus: text("academic_status").notNull().default("active"), // active, inactive, graduated
+  academicSystem: text("academic_system").notNull().default("semester"), // semester, quarter
+  preferredCreditSystem: text("preferred_credit_system").notNull().default("credit_hours"), // credit_hours, units
   gpa: decimal("gpa", { precision: 3, scale: 2 }),
   createdAt: timestamp("created_at").defaultNow(),
 });
@@ -26,7 +29,9 @@ export const courses = pgTable("courses", {
   courseCode: text("course_code").notNull().unique(), // BUS101, ACCT201, etc.
   title: text("title").notNull(),
   description: text("description"),
-  creditHours: integer("credit_hours").notNull(),
+  creditHours: integer("credit_hours").notNull(), // Legacy field for backward compatibility
+  creditValue: decimal("credit_value", { precision: 3, scale: 1 }).notNull(), // New flexible credit value (can be fractional)
+  creditSystem: text("credit_system").notNull().default("credit_hours"), // credit_hours, units
   prerequisites: text("prerequisites").array(), // Array of course codes
   department: text("department").notNull(),
   level: text("level").notNull(), // undergraduate, graduate
@@ -39,9 +44,12 @@ export const degreeRequirements = pgTable("degree_requirements", {
   degreeLevel: text("degree_level").notNull(), // AA, BA, MA, PhD
   major: text("major").notNull(),
   concentration: text("concentration"),
+  academicSystem: text("academic_system").notNull().default("semester"), // semester, quarter
   requirementType: text("requirement_type").notNull(), // core, elective, major, general_ed
   requiredCourses: text("required_courses").array(), // Specific course codes required
-  creditHoursRequired: integer("credit_hours_required"),
+  creditHoursRequired: integer("credit_hours_required"), // Legacy field
+  creditValueRequired: decimal("credit_value_required", { precision: 4, scale: 1 }), // New flexible requirement
+  creditSystem: text("credit_system").notNull().default("credit_hours"), // credit_hours, units
   description: text("description"),
   category: text("category"), // For grouping requirements
 });
@@ -51,12 +59,15 @@ export const studentEnrollments = pgTable("student_enrollments", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   studentId: varchar("student_id").notNull().references(() => students.id),
   courseId: varchar("course_id").notNull().references(() => courses.id),
-  semester: text("semester").notNull(), // Fall 2024, Spring 2025, etc.
+  semester: text("semester").notNull(), // Fall 2024, Spring 2025, Winter 2025, etc.
   year: integer("year").notNull(),
+  academicSystem: text("academic_system").notNull().default("semester"), // semester, quarter
   grade: text("grade"), // A, B+, C, etc.
   gradePoints: decimal("grade_points", { precision: 3, scale: 2 }), // 4.0, 3.7, etc.
   status: text("status").notNull().default("enrolled"), // enrolled, completed, dropped, in_progress
   transferCredit: integer("transfer_credit").notNull().default(0), // 0 or 1
+  originalCreditValue: decimal("original_credit_value", { precision: 3, scale: 1 }), // Credit value as originally earned
+  originalCreditSystem: text("original_credit_system"), // Original credit system for transfers
 });
 
 // Achievement catalog
@@ -100,18 +111,32 @@ export const studentAchievements = pgTable("student_achievements", {
 export const insertStudentSchema = createInsertSchema(students).omit({
   id: true,
   createdAt: true,
+}).extend({
+  academicSystem: academicSystemSchema.optional(),
+  preferredCreditSystem: creditSystemSchema.optional(),
 });
 
 export const insertCourseSchema = createInsertSchema(courses).omit({
   id: true,
+}).extend({
+  creditSystem: creditSystemSchema.optional(),
+  creditValue: z.number().min(0.5).max(20).optional(),
 });
 
 export const insertDegreeRequirementSchema = createInsertSchema(degreeRequirements).omit({
   id: true,
+}).extend({
+  academicSystem: academicSystemSchema.optional(),
+  creditSystem: creditSystemSchema.optional(),
+  creditValueRequired: z.number().min(0).max(200).optional(),
 });
 
 export const insertStudentEnrollmentSchema = createInsertSchema(studentEnrollments).omit({
   id: true,
+}).extend({
+  academicSystem: academicSystemSchema.optional(),
+  originalCreditValue: z.number().min(0).max(20).optional(),
+  originalCreditSystem: creditSystemSchema.optional(),
 });
 
 export const insertAchievementSchema = createInsertSchema(achievements).omit({
@@ -157,6 +182,9 @@ export type AcademicStatus = "active" | "inactive" | "graduated";
 export type EnrollmentStatus = "enrolled" | "completed" | "dropped" | "in_progress";
 export type RequirementType = "core" | "elective" | "major" | "general_ed";
 
+// Academic and credit system types (re-exported for convenience)
+export type { AcademicSystem, CreditSystem } from "./creditConversion";
+
 // Gamification types
 export type AchievementRarity = "common" | "rare" | "epic" | "legendary";
 export type AchievementCriteriaType = 
@@ -198,6 +226,8 @@ export interface StudentProgress {
   totalCreditsRequired: number;
   totalCreditsEarned: number;
   totalCreditsInProgress: number;
+  academicSystem: AcademicSystem;
+  preferredCreditSystem: CreditSystem;
   gpa: number;
   requirementProgress: {
     [key: string]: {
@@ -205,9 +235,14 @@ export interface StudentProgress {
       completed: number;
       inProgress: number;
       courses: string[];
+      creditSystem: CreditSystem;
     };
   };
   estimatedGraduation: string;
+  creditConversions?: {
+    totalCreditsInPreferredSystem: number;
+    hasConversions: boolean;
+  };
 }
 
 // Available degree programs for What-If analysis
@@ -216,7 +251,9 @@ export interface AvailableProgram {
   degreeLevel: DegreeLevel;
   major: string;
   concentration?: string;
+  academicSystem: AcademicSystem;
   totalCreditsRequired: number;
+  creditSystem: CreditSystem;
   description: string;
   isActive: boolean;
 }
@@ -229,6 +266,8 @@ export const transcriptAnalysisSchema = z.object({
   degreeLevel: z.enum(["AA", "BA", "MA", "PhD", "unknown"]),
   major: z.string(),
   concentration: z.string().optional(),
+  academicSystem: academicSystemSchema.optional(),
+  creditSystem: creditSystemSchema.optional(),
   gpa: z.number().optional(),
   totalCredits: z.number(),
   graduationDate: z.string().optional(),
@@ -237,6 +276,8 @@ export const transcriptAnalysisSchema = z.object({
     courseCode: z.string(),
     title: z.string(),
     credits: z.number(),
+    creditValue: z.number().optional(),
+    creditSystem: creditSystemSchema.optional(),
     grade: z.string(),
     gradePoints: z.number().optional(),
     semester: z.string(),
@@ -271,15 +312,65 @@ export const uploadTranscriptResultSchema = z.object({
 
 export type UploadTranscriptResult = z.infer<typeof uploadTranscriptResultSchema>;
 
+// Credit conversion API schemas
+export const creditConversionRequestSchema = z.object({
+  value: z.number().min(0).max(30),
+  fromSystem: creditSystemSchema,
+  toSystem: creditSystemSchema,
+});
+
+export type CreditConversionRequest = z.infer<typeof creditConversionRequestSchema>;
+
+export const creditConversionResponseSchema = z.object({
+  originalValue: z.number(),
+  convertedValue: z.number(),
+  fromSystem: creditSystemSchema,
+  toSystem: creditSystemSchema,
+  conversionRate: z.number(),
+  formatted: z.object({
+    original: z.string(),
+    converted: z.string(),
+    conversionNote: z.string(),
+  }),
+});
+
+export type CreditConversionResponse = z.infer<typeof creditConversionResponseSchema>;
+
+// Academic term configuration
+export const academicTermSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  season: z.string(),
+  year: z.number(),
+  startMonth: z.number().min(1).max(12),
+  endMonth: z.number().min(1).max(12),
+  order: z.number(),
+});
+
+export type AcademicTerm = z.infer<typeof academicTermSchema>;
+
+export const generateTermsRequestSchema = z.object({
+  academicSystem: academicSystemSchema,
+  startYear: z.number().min(2020).max(2040),
+  endYear: z.number().min(2020).max(2040),
+});
+
+export type GenerateTermsRequest = z.infer<typeof generateTermsRequestSchema>;
+
 // Credit overlap analysis for course mapping
 export interface CreditOverlap {
   courseCode: string;
   courseTitle: string;
-  creditHours: number;
+  creditHours: number; // Legacy field
+  creditValue: number;
+  originalCreditSystem: CreditSystem;
+  targetCreditSystem: CreditSystem;
+  convertedCreditValue?: number;
   currentRequirementCategory: string;
   targetRequirementCategory: string;
   transferable: boolean;
   reason?: string; // Why not transferable if applicable
+  conversionNote?: string;
 }
 
 // Remaining requirements after credit transfer

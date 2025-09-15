@@ -1,19 +1,33 @@
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { GripVertical, Clock, BookOpen, Users, X } from "lucide-react";
-import type { Course } from "@shared/schema";
+import { GripVertical, Clock, BookOpen, Users, X, RefreshCw, Info } from "lucide-react";
+import type { Course, CreditSystem } from "@shared/schema";
+import { formatCredits, getConversionInfo } from "@shared/creditConversion";
 
 interface CourseCardProps {
-  course: Course;
+  course: Course & {
+    convertedCreditValue?: number;
+    conversionInfo?: any;
+  };
   isDraggable?: boolean;
   onRemove?: () => void;
   showRemove?: boolean;
+  showConversions?: boolean;
+  preferredCreditSystem?: CreditSystem;
 }
 
-export default function CourseCard({ course, isDraggable = true, onRemove, showRemove = false }: CourseCardProps) {
+export default function CourseCard({ 
+  course, 
+  isDraggable = true, 
+  onRemove, 
+  showRemove = false, 
+  showConversions = false,
+  preferredCreditSystem = "credit_hours"
+}: CourseCardProps) {
   const {
     attributes,
     listeners,
@@ -101,28 +115,92 @@ export default function CourseCard({ course, isDraggable = true, onRemove, showR
               {course.title}
             </h4>
             
-            {/* Course Details */}
+            {/* Course Details with Credit System Support */}
             <div className="flex items-center justify-between text-xs text-muted-foreground mb-3">
-              <div className="flex items-center gap-1">
-                <Clock className="h-3 w-3" />
-                <span data-testid={`text-credit-hours-${course.courseCode}`}>{course.creditHours} credits</span>
+              <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1">
+                  <Clock className="h-3 w-3" />
+                  {course.creditSystem && course.creditValue ? (
+                    <span data-testid={`text-credit-value-${course.courseCode}`}>
+                      {formatCredits(course.creditValue, course.creditSystem)}
+                    </span>
+                  ) : (
+                    <span data-testid={`text-credit-hours-${course.courseCode}`}>
+                      {course.creditHours} credit hours
+                    </span>
+                  )}
+                </div>
+                
+                {/* Credit Conversion Info */}
+                {showConversions && course.convertedCreditValue && course.conversionInfo && (
+                  <TooltipProvider>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <div className="flex items-center gap-1 text-blue-600 dark:text-blue-400">
+                          <RefreshCw className="h-3 w-3" />
+                          <span className="font-medium">
+                            {formatCredits(course.convertedCreditValue, preferredCreditSystem)}
+                          </span>
+                        </div>
+                      </TooltipTrigger>
+                      <TooltipContent side="top" className="max-w-xs">
+                        <div className="space-y-1">
+                          <p className="font-medium">Credit Conversion</p>
+                          <p>Original: {course.conversionInfo.original}</p>
+                          <p>Converted: {course.conversionInfo.converted}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {course.conversionInfo.conversionNote}
+                          </p>
+                        </div>
+                      </TooltipContent>
+                    </Tooltip>
+                  </TooltipProvider>
+                )}
+                
+                {/* Credit System Badge */}
+                {course.creditSystem && course.creditSystem !== "credit_hours" && (
+                  <Badge variant="outline" className="text-xs px-1.5 py-0.5">
+                    {course.creditSystem === "units" ? "Units" : "Credits"}
+                  </Badge>
+                )}
               </div>
             </div>
             
-            {/* Department Badge */}
+            {/* Department Badge and Level */}
             <div className="flex items-center justify-between">
-              <Badge 
-                variant="outline" 
-                className={`text-xs font-medium ${getDepartmentColor(course.department)}`}
-                data-testid={`badge-department-${course.courseCode}`}
-              >
-                {course.department}
-              </Badge>
-              
-              {course.level === 'graduate' && (
-                <Badge variant="secondary" className="text-xs">
-                  Graduate
+              <div className="flex items-center gap-2">
+                <Badge 
+                  variant="outline" 
+                  className={`text-xs font-medium ${getDepartmentColor(course.department)}`}
+                  data-testid={`badge-department-${course.courseCode}`}
+                >
+                  {course.department}
                 </Badge>
+                
+                {course.level === 'graduate' && (
+                  <Badge variant="secondary" className="text-xs">
+                    Graduate
+                  </Badge>
+                )}
+              </div>
+              
+              {/* Conversion Indicator */}
+              {showConversions && course.convertedCreditValue && (
+                <TooltipProvider>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <div className="flex items-center gap-1 text-blue-600 dark:text-blue-400">
+                        <Info className="h-3 w-3" />
+                        <span className="text-xs font-medium">Converted</span>
+                      </div>
+                    </TooltipTrigger>
+                    <TooltipContent side="bottom" className="max-w-xs">
+                      <p className="text-xs">
+                        This course value has been converted to your preferred credit system
+                      </p>
+                    </TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
               )}
             </div>
             

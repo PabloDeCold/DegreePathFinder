@@ -26,8 +26,23 @@ import {
   type InsertStudentAchievement,
   type GamificationEvent,
   type StudentGamificationSummary,
-  type AchievementWithStatus
+  type AchievementWithStatus,
+  type CreditConversionRequest,
+  type CreditConversionResponse,
+  type GenerateTermsRequest,
+  type AcademicTerm,
+  type AcademicSystem,
+  type CreditSystem
 } from "@shared/schema";
+import { 
+  normalizeCredits, 
+  calculateTotalCredits, 
+  getAcademicTerms, 
+  getConversionInfo, 
+  formatCredits,
+  getDefaultCreditLimits,
+  validateCreditLoad
+} from "@shared/creditConversion";
 import { randomUUID } from "crypto";
 
 export interface IStorage {
@@ -96,6 +111,13 @@ export interface IStorage {
     gamification: StudentGamification;
     rank: number;
   }>>;
+  
+  // Credit Conversion System
+  convertCredits(request: CreditConversionRequest): Promise<CreditConversionResponse>;
+  generateAcademicTerms(request: GenerateTermsRequest): Promise<AcademicTerm[]>;
+  getCoursesWithConversion(studentId: string, targetCreditSystem?: CreditSystem): Promise<Array<Course & { convertedCreditValue?: number; conversionInfo?: any }>>;
+  calculateProgressWithConversions(studentId: string): Promise<StudentProgress>;
+  validateCreditLoadForSystem(creditValue: number, academicSystem: AcademicSystem): Promise<{ valid: boolean; message?: string }>;
 }
 
 export class MemStorage implements IStorage {
@@ -141,6 +163,8 @@ export class MemStorage implements IStorage {
       concentration: insertStudent.concentration || null,
       expectedGraduation: insertStudent.expectedGraduation || null,
       academicStatus: insertStudent.academicStatus || "active",
+      academicSystem: insertStudent.academicSystem || "semester",
+      preferredCreditSystem: insertStudent.preferredCreditSystem || "credit_hours",
       gpa: insertStudent.gpa || null,
       createdAt: new Date()
     };
@@ -185,6 +209,8 @@ export class MemStorage implements IStorage {
       id,
       description: insertCourse.description || null,
       prerequisites: insertCourse.prerequisites || null,
+      creditValue: insertCourse.creditValue || insertCourse.creditHours || 3,
+      creditSystem: insertCourse.creditSystem || "credit_hours",
       isActive: insertCourse.isActive ?? 1
     };
     this.courses.set(id, course);
@@ -206,9 +232,12 @@ export class MemStorage implements IStorage {
       ...insertRequirement, 
       id,
       concentration: insertRequirement.concentration || null,
+      academicSystem: insertRequirement.academicSystem || "semester",
       description: insertRequirement.description || null,
       requiredCourses: insertRequirement.requiredCourses || null,
       creditHoursRequired: insertRequirement.creditHoursRequired || null,
+      creditValueRequired: insertRequirement.creditValueRequired || insertRequirement.creditHoursRequired || null,
+      creditSystem: insertRequirement.creditSystem || "credit_hours",
       category: insertRequirement.category || null
     };
     this.degreeRequirements.set(id, requirement);
@@ -227,10 +256,13 @@ export class MemStorage implements IStorage {
     const enrollment: StudentEnrollment = { 
       ...insertEnrollment, 
       id,
+      academicSystem: insertEnrollment.academicSystem || "semester",
       grade: insertEnrollment.grade || null,
       gradePoints: insertEnrollment.gradePoints || null,
       status: insertEnrollment.status || "enrolled",
-      transferCredit: insertEnrollment.transferCredit ?? 0
+      transferCredit: insertEnrollment.transferCredit ?? 0,
+      originalCreditValue: insertEnrollment.originalCreditValue || null,
+      originalCreditSystem: insertEnrollment.originalCreditSystem || null
     };
     this.studentEnrollments.set(id, enrollment);
     return enrollment;
@@ -1378,6 +1410,148 @@ export class MemStorage implements IStorage {
     for (const achievementData of achievements) {
       await this.createAchievement(achievementData);
     }
+  }
+
+  // Credit Conversion System Implementation
+  async convertCredits(request: CreditConversionRequest): Promise<CreditConversionResponse> {
+    const convertedValue = normalizeCredits(request.value, request.fromSystem, request.toSystem);
+    const conversionRate = request.fromSystem === "credit_hours" ? 1.5 : 0.67;
+    const conversionInfo = getConversionInfo(request.value, request.fromSystem);
+    
+    return {
+      originalValue: request.value,
+      convertedValue,
+      fromSystem: request.fromSystem,
+      toSystem: request.toSystem,
+      conversionRate,
+      formatted: {
+        original: conversionInfo.original,
+        converted: conversionInfo.converted,
+        conversionNote: conversionInfo.conversionNote
+      }
+    };
+  }
+
+  async generateAcademicTerms(request: GenerateTermsRequest): Promise<AcademicTerm[]> {
+    return getAcademicTerms(request.academicSystem, request.startYear, request.endYear);
+  }
+
+  async getCoursesWithConversion(
+    studentId: string, 
+    targetCreditSystem?: CreditSystem
+  ): Promise<Array<Course & { convertedCreditValue?: number; conversionInfo?: any }>> {
+    const student = await this.getStudent(studentId);
+    if (!student) return [];
+
+    const courses = await this.getAllCourses();
+    const targetSystem = targetCreditSystem || student.preferredCreditSystem;
+
+    return courses.map(course => {
+      if (course.creditSystem === targetSystem) {
+        return course;
+      }
+
+      const convertedValue = normalizeCredits(course.creditValue, course.creditSystem, targetSystem);
+      const conversionInfo = getConversionInfo(course.creditValue, course.creditSystem);
+
+      return {
+        ...course,
+        convertedCreditValue: convertedValue,
+        conversionInfo
+      };
+    });
+  }
+
+  async calculateProgressWithConversions(studentId: string): Promise<StudentProgress> {
+    const student = this.students.get(studentId);
+    if (!student) {
+      throw new Error(`Student with ID ${studentId} not found`);
+    }
+
+    const enrollments = await this.getStudentEnrollments(studentId);
+    const requirements = await this.getDegreeRequirements(student.degreeLevel, student.major, student.concentration || undefined);
+    
+    const targetCreditSystem = student.preferredCreditSystem;
+    let totalCreditsEarned = 0;
+    let totalCreditsInProgress = 0;
+    let hasConversions = false;
+    
+    // Calculate completed and in-progress credits with conversions
+    for (const enrollment of enrollments) {
+      const course = await this.getCourse(enrollment.courseId);
+      if (!course) continue;
+      
+      let creditValue = course.creditValue;
+      
+      // Convert credits if systems don't match
+      if (course.creditSystem !== targetCreditSystem) {
+        creditValue = normalizeCredits(course.creditValue, course.creditSystem, targetCreditSystem);
+        hasConversions = true;
+      }
+      
+      if (enrollment.status === "completed") {
+        totalCreditsEarned += creditValue;
+      } else if (enrollment.status === "enrolled" || enrollment.status === "in_progress") {
+        totalCreditsInProgress += creditValue;
+      }
+    }
+
+    // Calculate requirement progress with credit system conversions
+    const requirementProgress: { [key: string]: any } = {};
+    for (const req of requirements) {
+      const key = `${req.requirementType}-${req.category || 'general'}`;
+      
+      if (!requirementProgress[key]) {
+        let requiredCredits = req.creditValueRequired || req.creditHoursRequired || 0;
+        
+        // Convert requirement credits if systems don't match
+        if (req.creditSystem !== targetCreditSystem) {
+          requiredCredits = normalizeCredits(requiredCredits, req.creditSystem, targetCreditSystem);
+          hasConversions = true;
+        }
+        
+        requirementProgress[key] = {
+          required: requiredCredits,
+          completed: 0,
+          inProgress: 0,
+          courses: [],
+          creditSystem: targetCreditSystem
+        };
+      }
+    }
+
+    const totalCreditsRequired = Object.values(requirementProgress).reduce(
+      (sum: number, req: any) => sum + req.required, 
+      0
+    );
+
+    const progress: StudentProgress = {
+      totalCreditsRequired,
+      totalCreditsEarned,
+      totalCreditsInProgress,
+      academicSystem: student.academicSystem,
+      preferredCreditSystem: student.preferredCreditSystem,
+      gpa: parseFloat(student.gpa || "0"),
+      requirementProgress,
+      estimatedGraduation: student.expectedGraduation || "TBD"
+    };
+
+    // Add conversion information if conversions were performed
+    if (hasConversions) {
+      progress.creditConversions = {
+        totalCreditsInPreferredSystem: totalCreditsEarned + totalCreditsInProgress,
+        hasConversions: true
+      };
+    }
+
+    return progress;
+  }
+
+  async validateCreditLoadForSystem(
+    creditValue: number, 
+    academicSystem: AcademicSystem
+  ): Promise<{ valid: boolean; message?: string }> {
+    return validateCreditLoad(creditValue, academicSystem);
   }
 }
 

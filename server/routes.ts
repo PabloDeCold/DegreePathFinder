@@ -4,7 +4,13 @@ import multer from "multer";
 import * as fs from "fs";
 import { storage } from "./storage";
 import { analyzeTranscript, analyzeTranscriptImage } from "./gemini";
-import { whatIfRequestSchema, uploadTranscriptRequestSchema, type GamificationEvent } from "@shared/schema";
+import { 
+  whatIfRequestSchema, 
+  uploadTranscriptRequestSchema, 
+  creditConversionRequestSchema,
+  generateTermsRequestSchema,
+  type GamificationEvent 
+} from "@shared/schema";
 import { z } from "zod";
 
 // Gamification validation schemas
@@ -463,6 +469,134 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching recent achievements:", error);
       res.status(500).json({ error: "Failed to fetch recent achievements" });
+    }
+  });
+
+  // Credit Conversion API Routes
+  
+  // POST /api/credit-conversion - Convert credits between systems
+  app.post("/api/credit-conversion", async (req, res) => {
+    try {
+      // Validate request body
+      const validatedRequest = creditConversionRequestSchema.parse(req.body);
+      
+      // Perform conversion using storage layer
+      const result = await storage.convertCredits(validatedRequest);
+      
+      res.json(result);
+    } catch (error) {
+      console.error("Error converting credits:", error);
+      
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ 
+          error: "Invalid conversion request",
+          details: error.errors 
+        });
+      }
+      
+      res.status(500).json({ error: "Failed to convert credits" });
+    }
+  });
+
+  // GET /api/academic-terms - Generate academic terms for a system
+  app.get("/api/academic-terms", async (req, res) => {
+    try {
+      const requestData = {
+        academicSystem: req.query.academicSystem as string,
+        startYear: parseInt(req.query.startYear as string),
+        endYear: parseInt(req.query.endYear as string)
+      };
+      
+      // Validate query parameters
+      const validatedRequest = generateTermsRequestSchema.parse(requestData);
+      
+      // Generate terms using storage layer
+      const terms = await storage.generateAcademicTerms(validatedRequest);
+      
+      res.json(terms);
+    } catch (error) {
+      console.error("Error generating academic terms:", error);
+      
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ 
+          error: "Invalid term generation request",
+          details: error.errors 
+        });
+      }
+      
+      res.status(500).json({ error: "Failed to generate academic terms" });
+    }
+  });
+
+  // GET /api/students/:id/progress-with-conversions - Enhanced progress calculation
+  app.get("/api/students/:id/progress-with-conversions", async (req, res) => {
+    try {
+      const studentId = req.params.id;
+      
+      // Validate student ID
+      if (!validateStudentId(studentId)) {
+        return res.status(400).json({ error: "Invalid student ID format" });
+      }
+      
+      // Calculate progress with credit conversions
+      const progress = await storage.calculateProgressWithConversions(studentId);
+      
+      if (!progress) {
+        return res.status(404).json({ error: "Student not found" });
+      }
+      
+      res.json(progress);
+    } catch (error) {
+      console.error("Error calculating student progress with conversions:", error);
+      res.status(500).json({ error: "Failed to calculate student progress" });
+    }
+  });
+
+  // GET /api/courses-with-conversion/:studentId - Get courses with conversion info
+  app.get("/api/courses-with-conversion/:studentId", async (req, res) => {
+    try {
+      const studentId = req.params.studentId;
+      const targetCreditSystem = req.query.targetCreditSystem as string;
+      
+      // Validate student ID
+      if (!validateStudentId(studentId)) {
+        return res.status(400).json({ error: "Invalid student ID format" });
+      }
+      
+      // Get courses with conversion information
+      const courses = await storage.getCoursesWithConversion(
+        studentId,
+        targetCreditSystem as any
+      );
+      
+      res.json(courses);
+    } catch (error) {
+      console.error("Error fetching courses with conversion:", error);
+      res.status(500).json({ error: "Failed to fetch courses with conversion information" });
+    }
+  });
+
+  // POST /api/validate-credit-load - Validate credit load for academic system
+  app.post("/api/validate-credit-load", async (req, res) => {
+    try {
+      const { creditValue, academicSystem } = req.body;
+      
+      // Basic validation
+      if (typeof creditValue !== 'number' || !academicSystem) {
+        return res.status(400).json({ error: "Invalid request. Must provide creditValue and academicSystem" });
+      }
+      
+      if (!['semester', 'quarter'].includes(academicSystem)) {
+        return res.status(400).json({ error: "Invalid academic system. Must be 'semester' or 'quarter'" });
+      }
+      
+      // Validate credit load
+      const result = await storage.validateCreditLoadForSystem(creditValue, academicSystem);
+      
+      res.json(result);
+    } catch (error) {
+      console.error("Error validating credit load:", error);
+      res.status(500).json({ error: "Failed to validate credit load" });
     }
   });
 
