@@ -176,6 +176,7 @@ export default function WhatIf() {
                 <SelectContent>
                   <SelectItem value="AA">Associate of Arts (AA)</SelectItem>
                   <SelectItem value="BA">Bachelor of Arts (BA)</SelectItem>
+                  <SelectItem value="BSN">Bachelor of Science in Nursing (BSN)</SelectItem>
                   <SelectItem value="MA">Master of Arts (MA)</SelectItem>
                   <SelectItem value="PhD">Doctor of Philosophy (PhD)</SelectItem>
                 </SelectContent>
