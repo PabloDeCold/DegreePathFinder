@@ -1,56 +1,228 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, integer, decimal, jsonb, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, integer, decimal, jsonb, timestamp, boolean, unique } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 import { academicSystemSchema, creditSystemSchema, type AcademicSystem, type CreditSystem } from "./creditConversion";
 
-// Students table
-export const students = pgTable("students", {
+// Multi-tenant foundation tables
+
+// Institutions/Tenants table - defines individual university/college configurations
+export const institutions = pgTable("institutions", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  shortName: text("short_name").notNull().unique(), // Used as tenant identifier
+  domain: text("domain").notNull().unique(), // Primary domain for the institution
+  logo: text("logo"), // URL to institution logo
+  primaryColor: text("primary_color").notNull().default("#8B5CF6"), // Brand color
+  secondaryColor: text("secondary_color").notNull().default("#06B6D4"), // Accent color
+  
+  // Academic Configuration
+  academicSystem: text("academic_system").notNull().default("semester"), // semester, quarter, trimester
+  defaultCreditSystem: text("default_credit_system").notNull().default("credit_hours"), // credit_hours, units
+  gradeScale: jsonb("grade_scale").notNull().default({"A": 4.0, "B": 3.0, "C": 2.0, "D": 1.0, "F": 0.0}),
+  creditLimits: jsonb("credit_limits").notNull().default({"min": 12, "max": 18, "warning": 15}),
+  
+  // Academic Calendar Settings
+  academicCalendar: jsonb("academic_calendar").notNull().default({
+    "Fall": {"startMonth": 8, "endMonth": 12},
+    "Spring": {"startMonth": 1, "endMonth": 5},
+    "Summer": {"startMonth": 6, "endMonth": 7}
+  }),
+  
+  // Transfer Credit Policies
+  transferPolicies: jsonb("transfer_policies").notNull().default({
+    "maxTransferCredits": 60,
+    "minGradeForTransfer": "C",
+    "acceptableInstitutionTypes": ["regionally_accredited"]
+  }),
+  
+  // Administrative Settings
+  timezone: text("timezone").notNull().default("America/New_York"),
+  isActive: boolean("is_active").notNull().default(true),
+  metadata: jsonb("metadata"), // Additional institution-specific settings
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Users table - enhanced authentication with roles and tenant scoping
+export const users = pgTable("users", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => institutions.id),
+  
+  // Authentication
+  email: text("email").notNull(),
+  passwordHash: text("password_hash"), // For local auth
+  externalId: text("external_id"), // For SSO integration
+  authProvider: text("auth_provider").notNull().default("local"), // local, saml, oauth
+  
+  // Profile Information
   firstName: text("first_name").notNull(),
   lastName: text("last_name").notNull(),
-  email: text("email").notNull().unique(),
-  studentId: text("student_id").notNull().unique(),
+  displayName: text("display_name"),
+  avatar: text("avatar"), // URL to profile image
+  
+  // Role and Permissions
+  role: text("role").notNull().default("student"), // student, advisor, registrar, admin
+  permissions: jsonb("permissions").notNull().default([]), // Array of specific permissions
+  departmentAffiliation: text("department_affiliation"), // For advisors/faculty
+  
+  // Account Status
+  isActive: boolean("is_active").notNull().default(true),
+  emailVerified: boolean("email_verified").notNull().default(false),
+  lastLoginAt: timestamp("last_login_at"),
+  
+  // Student-specific fields (nullable for non-students)
+  studentId: text("student_id"), // Institution-specific student ID
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => {
+  return {
+    // Unique email per tenant
+    uniqueEmailPerTenant: unique("unique_email_per_tenant").on(table.tenantId, table.email),
+    // Unique student ID per tenant
+    uniqueStudentIdPerTenant: unique("unique_student_id_per_tenant").on(table.tenantId, table.studentId),
+  };
+});
+
+// Degree Programs table - declarative degree specifications using DSL
+export const degreePrograms = pgTable("degree_programs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => institutions.id),
+  
+  // Program Identity
+  code: text("code").notNull(), // "BBA", "BSN", "MA-ED", etc.
+  name: text("name").notNull(), // "Bachelor of Business Administration"
+  degreeLevel: text("degree_level").notNull(), // AA, BA, BSN, MA, PhD
+  major: text("major").notNull(),
+  concentration: text("concentration"),
+  
+  // Academic Configuration
+  academicSystem: text("academic_system").notNull().default("semester"),
+  creditSystem: text("credit_system").notNull().default("credit_hours"),
+  totalCreditsRequired: decimal("total_credits_required", { precision: 4, scale: 1 }).notNull(),
+  
+  // Degree Requirements DSL - JSON specification
+  requirementsSpec: jsonb("requirements_spec").notNull(), // Declarative requirements structure
+  
+  // Version Control
+  catalogYear: text("catalog_year").notNull(), // "2024-2025"
+  version: integer("version").notNull().default(1),
+  effectiveDate: timestamp("effective_date").notNull(),
+  expirationDate: timestamp("expiration_date"), // When this version expires
+  
+  // Administrative
+  description: text("description"),
+  isActive: boolean("is_active").notNull().default(true),
+  metadata: jsonb("metadata"), // Additional program-specific data
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => {
+  return {
+    uniqueProgramPerTenant: unique("unique_program_per_tenant").on(table.tenantId, table.code, table.catalogYear),
+  };
+});
+
+// Students table - tenant-isolated student records
+export const students = pgTable("students", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => institutions.id),
+  userId: varchar("user_id").notNull().references(() => users.id),
+  
+  // Student Identity (mirrored from users for convenience)
+  firstName: text("first_name").notNull(),
+  lastName: text("last_name").notNull(),
+  email: text("email").notNull(),
+  studentId: text("student_id").notNull(), // Institution-specific student ID
+  
+  // Current Program
+  currentProgramId: varchar("current_program_id").references(() => degreePrograms.id),
   degreeLevel: text("degree_level").notNull(), // AA, BA, MA, PhD
   major: text("major").notNull(),
   concentration: text("concentration"),
+  catalogYear: text("catalog_year").notNull(), // Which catalog requirements apply
+  
+  // Academic Status
   enrollmentYear: integer("enrollment_year").notNull(),
   expectedGraduation: text("expected_graduation"),
   academicStatus: text("academic_status").notNull().default("active"), // active, inactive, graduated
   academicSystem: text("academic_system").notNull().default("semester"), // semester, quarter
   preferredCreditSystem: text("preferred_credit_system").notNull().default("credit_hours"), // credit_hours, units
   gpa: decimal("gpa", { precision: 3, scale: 2 }),
+  
+  // Advisor Assignment
+  assignedAdvisorId: varchar("assigned_advisor_id").references(() => users.id),
+  
   createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => {
+  return {
+    uniqueStudentIdPerTenant: unique("unique_student_id_per_tenant_students").on(table.tenantId, table.studentId),
+  };
 });
 
-// Courses in the catalog
+// Courses in the catalog - tenant-isolated course catalog
 export const courses = pgTable("courses", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  courseCode: text("course_code").notNull().unique(), // BUS101, ACCT201, etc.
+  tenantId: varchar("tenant_id").notNull().references(() => institutions.id),
+  
+  // Course Identity
+  courseCode: text("course_code").notNull(), // BUS101, ACCT201, etc.
   title: text("title").notNull(),
   description: text("description"),
+  
+  // Credit Configuration
   creditHours: integer("credit_hours").notNull(), // Legacy field for backward compatibility
   creditValue: decimal("credit_value", { precision: 3, scale: 1 }).notNull(), // New flexible credit value (can be fractional)
   creditSystem: text("credit_system").notNull().default("credit_hours"), // credit_hours, units
+  
+  // Course Relationships
   prerequisites: text("prerequisites").array(), // Array of course codes
   corequisites: text("corequisites").array(), // Courses that must be taken together
+  
+  // Specialized Hours
   clinicalHours: integer("clinical_hours").default(0), // Clinical hours for nursing/healthcare courses
   labHours: integer("lab_hours").default(0), // Laboratory hours
   practicum: integer("practicum").default(0), // 0 or 1, indicates if course includes clinical practicum
+  
+  // Classification
   department: text("department").notNull(),
   level: text("level").notNull(), // undergraduate, graduate
   courseType: text("course_type").default("standard"), // standard, clinical, lab, practicum, thesis
   specialRequirements: text("special_requirements").array(), // Special requirements like "Nursing majors only"
-  isActive: integer("is_active").notNull().default(1), // 0 or 1
+  
+  // Catalog Versioning
+  catalogYear: text("catalog_year").notNull(), // Which catalog this course appears in
+  effectiveDate: timestamp("effective_date").notNull(),
+  expirationDate: timestamp("expiration_date"), // When course is no longer offered
+  
+  // Administrative
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => {
+  return {
+    uniqueCourseCodePerTenant: unique("unique_course_code_per_tenant").on(table.tenantId, table.courseCode, table.catalogYear),
+  };
 });
 
-// Degree requirement templates
+// Degree requirement templates - legacy table, kept for backward compatibility
+// New programs should use degreePrograms.requirementsSpec instead
 export const degreeRequirements = pgTable("degree_requirements", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => institutions.id),
+  programId: varchar("program_id").references(() => degreePrograms.id), // Link to formal program if available
+  
+  // Program Context
   degreeLevel: text("degree_level").notNull(), // AA, BA, MA, PhD
   major: text("major").notNull(),
   concentration: text("concentration"),
+  catalogYear: text("catalog_year").notNull(),
   academicSystem: text("academic_system").notNull().default("semester"), // semester, quarter
+  
+  // Requirement Specification
   requirementType: text("requirement_type").notNull(), // core, elective, major, general_ed, clinical, practicum
   requiredCourses: text("required_courses").array(), // Specific course codes required
   alternativeCourses: text("alternative_courses").array(), // Alternative courses that can satisfy requirement
@@ -58,82 +230,161 @@ export const degreeRequirements = pgTable("degree_requirements", {
   creditValueRequired: decimal("credit_value_required", { precision: 4, scale: 1 }), // New flexible requirement
   clinicalHoursRequired: integer("clinical_hours_required").default(0), // Required clinical hours
   creditSystem: text("credit_system").notNull().default("credit_hours"), // credit_hours, units
+  
+  // Descriptive Information
   description: text("description"),
   category: text("category"), // For grouping requirements
   sequenceOrder: integer("sequence_order"), // Order in which requirements should be completed
   minGradeRequired: text("min_grade_required"), // Minimum grade required (C, B, etc.)
   specialNotes: text("special_notes"), // Special notes for nursing programs
+  
+  // Administrative
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
 });
 
-// Student course enrollments and grades
+// Student course enrollments and grades - tenant-isolated enrollment records
 export const studentEnrollments = pgTable("student_enrollments", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => institutions.id),
   studentId: varchar("student_id").notNull().references(() => students.id),
   courseId: varchar("course_id").notNull().references(() => courses.id),
+  
+  // Term Information
   semester: text("semester").notNull(), // Fall 2024, Spring 2025, Winter 2025, etc.
   year: integer("year").notNull(),
   academicSystem: text("academic_system").notNull().default("semester"), // semester, quarter
+  
+  // Grade Information
   grade: text("grade"), // A, B+, C, etc.
   gradePoints: decimal("grade_points", { precision: 3, scale: 2 }), // 4.0, 3.7, etc.
   status: text("status").notNull().default("enrolled"), // enrolled, completed, dropped, in_progress
-  transferCredit: integer("transfer_credit").notNull().default(0), // 0 or 1
+  
+  // Transfer Credit Handling
+  transferCredit: boolean("transfer_credit").notNull().default(false),
+  transferInstitution: text("transfer_institution"), // Source institution for transfers
   originalCreditValue: decimal("original_credit_value", { precision: 3, scale: 1 }), // Credit value as originally earned
   originalCreditSystem: text("original_credit_system"), // Original credit system for transfers
+  
+  // Clinical/Practicum Hours
   clinicalHoursCompleted: integer("clinical_hours_completed").default(0), // Clinical hours completed
   clinicalSite: text("clinical_site"), // Clinical placement site
   preceptor: text("preceptor"), // Clinical preceptor/supervisor
   clinicalEvaluation: text("clinical_evaluation"), // Clinical performance evaluation (Pass/Fail/Satisfactory/etc)
   practiceHours: integer("practice_hours").default(0), // Additional practice hours
+  
+  // Administrative
+  instructorId: varchar("instructor_id").references(() => users.id), // Course instructor
+  enrolledBy: varchar("enrolled_by").references(() => users.id), // Who enrolled the student
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
 });
 
-// Achievement catalog
+// Achievement catalog - can be global or tenant-specific
 export const achievements = pgTable("achievements", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  code: text("code").notNull().unique(), // transcript_tamer, planner_pro, etc.
+  tenantId: varchar("tenant_id").references(() => institutions.id), // NULL for global achievements
+  
+  // Achievement Identity
+  code: text("code").notNull(), // transcript_tamer, planner_pro, etc.
   title: text("title").notNull(),
   description: text("description").notNull(),
   icon: text("icon").notNull(), // lucide icon name
   color: text("color").notNull(), // CSS color or gradient class
+  
+  // Achievement Configuration
   points: integer("points").notNull(), // XP points awarded
   rarity: text("rarity").notNull(), // common, rare, epic, legendary
   criteriaType: text("criteria_type").notNull(), // transcript_uploaded, credits_milestone, etc.
   threshold: integer("threshold"), // Numeric threshold for criteria (optional)
   metadata: jsonb("metadata"), // Additional criteria data
-  isActive: integer("is_active").notNull().default(1), // 0 or 1
+  
+  // Administrative
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => {
+  return {
+    uniqueCodePerTenant: unique("unique_achievement_code_per_tenant").on(table.tenantId, table.code),
+  };
 });
 
-// Student gamification data
+// Student gamification data - tenant-isolated gamification records
 export const studentGamification = pgTable("student_gamification", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  studentId: varchar("student_id").notNull().references(() => students.id).unique(),
+  tenantId: varchar("tenant_id").notNull().references(() => institutions.id),
+  studentId: varchar("student_id").notNull().references(() => students.id),
+  
+  // Gamification Metrics
   xp: integer("xp").notNull().default(0),
   level: integer("level").notNull().default(1),
   streakDays: integer("streak_days").notNull().default(0),
   lastActiveAt: timestamp("last_active_at"),
   totalAchievements: integer("total_achievements").notNull().default(0),
+  
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => {
+  return {
+    uniqueStudentGamification: unique("unique_student_gamification").on(table.tenantId, table.studentId),
+  };
 });
 
-// Student achievements unlocked
+// Student achievements unlocked - tenant-isolated achievement records
 export const studentAchievements = pgTable("student_achievements", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => institutions.id),
   studentId: varchar("student_id").notNull().references(() => students.id),
   achievementId: varchar("achievement_id").notNull().references(() => achievements.id),
   unlockedAt: timestamp("unlocked_at").defaultNow(),
 });
 
-// Create insert schemas
+// Create insert schemas for new tables
+
+// Institution schemas
+export const insertInstitutionSchema = createInsertSchema(institutions).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// User schemas
+export const insertUserSchema = createInsertSchema(users).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+}).extend({
+  role: z.enum(["student", "advisor", "registrar", "admin"]).default("student"),
+});
+
+// Degree program schemas
+export const insertDegreeProgramSchema = createInsertSchema(degreePrograms).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+}).extend({
+  academicSystem: academicSystemSchema.optional(),
+  creditSystem: creditSystemSchema.optional(),
+  totalCreditsRequired: z.number().min(30).max(200),
+});
+
+// Updated student schema
 export const insertStudentSchema = createInsertSchema(students).omit({
   id: true,
   createdAt: true,
+  updatedAt: true,
 }).extend({
   academicSystem: academicSystemSchema.optional(),
   preferredCreditSystem: creditSystemSchema.optional(),
 });
 
+// Updated course schema
 export const insertCourseSchema = createInsertSchema(courses).omit({
   id: true,
+  createdAt: true,
+  updatedAt: true,
 }).extend({
   creditSystem: creditSystemSchema.optional(),
   creditValue: z.number().min(0.5).max(20).optional(),
@@ -142,8 +393,11 @@ export const insertCourseSchema = createInsertSchema(courses).omit({
   practicum: z.number().min(0).max(1).optional(),
 });
 
+// Updated degree requirement schema
 export const insertDegreeRequirementSchema = createInsertSchema(degreeRequirements).omit({
   id: true,
+  createdAt: true,
+  updatedAt: true,
 }).extend({
   academicSystem: academicSystemSchema.optional(),
   creditSystem: creditSystemSchema.optional(),
@@ -152,8 +406,11 @@ export const insertDegreeRequirementSchema = createInsertSchema(degreeRequiremen
   sequenceOrder: z.number().min(1).max(20).optional(),
 });
 
+// Updated student enrollment schema
 export const insertStudentEnrollmentSchema = createInsertSchema(studentEnrollments).omit({
   id: true,
+  createdAt: true,
+  updatedAt: true,
 }).extend({
   academicSystem: academicSystemSchema.optional(),
   originalCreditValue: z.number().min(0).max(20).optional(),
@@ -162,22 +419,37 @@ export const insertStudentEnrollmentSchema = createInsertSchema(studentEnrollmen
   practiceHours: z.number().min(0).max(200).optional(),
 });
 
+// Updated achievement schema
 export const insertAchievementSchema = createInsertSchema(achievements).omit({
   id: true,
+  createdAt: true,
+  updatedAt: true,
 });
 
+// Updated student gamification schema
 export const insertStudentGamificationSchema = createInsertSchema(studentGamification).omit({
   id: true,
   createdAt: true,
   updatedAt: true,
 });
 
+// Updated student achievement schema
 export const insertStudentAchievementSchema = createInsertSchema(studentAchievements).omit({
   id: true,
   unlockedAt: true,
 });
 
-// Types
+// Multi-tenant foundation types
+export type Institution = typeof institutions.$inferSelect;
+export type InsertInstitution = z.infer<typeof insertInstitutionSchema>;
+
+export type User = typeof users.$inferSelect;
+export type InsertUser = z.infer<typeof insertUserSchema>;
+
+export type DegreeProgram = typeof degreePrograms.$inferSelect;
+export type InsertDegreeProgram = z.infer<typeof insertDegreeProgramSchema>;
+
+// Updated existing types
 export type Student = typeof students.$inferSelect;
 export type InsertStudent = z.infer<typeof insertStudentSchema>;
 
@@ -198,6 +470,11 @@ export type InsertStudentGamification = z.infer<typeof insertStudentGamification
 
 export type StudentAchievement = typeof studentAchievements.$inferSelect;
 export type InsertStudentAchievement = z.infer<typeof insertStudentAchievementSchema>;
+
+// Multi-tenant and role types
+export type UserRole = "student" | "advisor" | "registrar" | "admin";
+export type AuthProvider = "local" | "saml" | "oauth";
+export type OverrideType = "waiver" | "substitution" | "transfer_credit" | "alteration";
 
 // Additional types for frontend
 export type DegreeLevel = "AA" | "BA" | "BSN" | "MA" | "PhD";
@@ -245,7 +522,11 @@ export interface AchievementWithStatus extends Achievement {
   progress?: number; // For milestone achievements (0-100)
 }
 
+// Enhanced student progress with tenant context
 export interface StudentProgress {
+  studentId: string;
+  tenantId: string;
+  programId?: string; // Link to formal degree program
   totalCreditsRequired: number;
   totalCreditsEarned: number;
   totalCreditsInProgress: number;
@@ -259,6 +540,7 @@ export interface StudentProgress {
       inProgress: number;
       courses: string[];
       creditSystem: CreditSystem;
+      categoryId?: string; // Links to DSL category
     };
   };
   estimatedGraduation: string;
@@ -266,11 +548,14 @@ export interface StudentProgress {
     totalCreditsInPreferredSystem: number;
     hasConversions: boolean;
   };
+  advisorNotes?: string[];
+  lastUpdated: string;
 }
 
-// Available degree programs for What-If analysis
+// Available degree programs for What-If analysis (now includes tenant context)
 export interface AvailableProgram {
   id: string;
+  tenantId: string;
   degreeLevel: DegreeLevel;
   major: string;
   concentration?: string;
@@ -278,7 +563,71 @@ export interface AvailableProgram {
   totalCreditsRequired: number;
   creditSystem: CreditSystem;
   description: string;
+  catalogYear: string;
   isActive: boolean;
+}
+
+// Degree Requirements DSL (Declarative Specification Language)
+// This defines the JSON structure for specifying degree requirements
+export interface DegreeRequirementsSpec {
+  version: string; // DSL version for backwards compatibility
+  totalCredits: number;
+  categories: RequirementCategory[];
+  globalRules?: GlobalRule[];
+  metadata?: Record<string, any>;
+}
+
+export interface RequirementCategory {
+  id: string;
+  name: string;
+  description?: string;
+  type: RequirementType;
+  credits: number;
+  rules: CategoryRule[];
+  subcategories?: RequirementCategory[];
+  priority?: number; // For ordering in UI
+}
+
+export interface CategoryRule {
+  type: "course_list" | "credit_minimum" | "gpa_requirement" | "prerequisite" | "corequisite" | "conditional";
+  config: Record<string, any>;
+  description?: string;
+}
+
+export interface GlobalRule {
+  type: "residency" | "gpa_minimum" | "time_limit" | "transfer_limit";
+  config: Record<string, any>;
+  description?: string;
+}
+
+// Example DSL structures for different rule types
+export interface CourseListRule extends CategoryRule {
+  type: "course_list";
+  config: {
+    required?: string[]; // Specific courses required
+    options?: string[][]; // Alternative course groups
+    substitutions?: Record<string, string[]>; // Course substitution mappings
+    exclusions?: string[]; // Courses that can't count toward this requirement
+  };
+}
+
+export interface CreditMinimumRule extends CategoryRule {
+  type: "credit_minimum";
+  config: {
+    minimumCredits: number;
+    level?: "upper" | "lower" | "graduate"; // Credit level requirements
+    departments?: string[]; // Departments courses must come from
+    excludeDepartments?: string[]; // Departments to exclude
+  };
+}
+
+export interface GPARequirementRule extends CategoryRule {
+  type: "gpa_requirement";
+  config: {
+    minimumGPA: number;
+    scope: "overall" | "major" | "category";
+    courseCodes?: string[]; // Specific courses for GPA calculation
+  };
 }
 
 // Transcript analysis types
@@ -441,22 +790,28 @@ export const whatIfRequestSchema = z.object({
 export type WhatIfRequest = z.infer<typeof whatIfRequestSchema>;
 
 // What-If analysis result
+// Enhanced What-If analysis with tenant context
 export interface WhatIfResult {
   requestId: string;
   studentId: string;
+  tenantId: string;
   currentProgram: {
+    programId?: string;
     degreeLevel: DegreeLevel;
     major: string;
     concentration?: string;
+    catalogYear: string;
     creditsEarned: number;
     creditsInProgress: number;
     totalRequired: number;
     progressPercent: number;
   };
   targetProgram: {
+    programId: string;
     degreeLevel: DegreeLevel;
     major: string;
     concentration?: string;
+    catalogYear: string;
     totalRequired: number;
   };
   creditAnalysis: {
@@ -474,18 +829,29 @@ export interface WhatIfResult {
   };
   timelineImpact?: TimelineImpact;
   insights?: ActionableInsight[];
+  advisorRecommendations?: string[];
   generatedAt: string;
+  generatedBy: string; // User who generated the analysis
 }
 
-// Course offerings table - tracks when courses are available
+// Course offerings table - tracks when courses are available (tenant-isolated)
 export const courseOfferings = pgTable("course_offerings", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => institutions.id),
   courseId: varchar("course_id").notNull().references(() => courses.id),
+  
+  // Scheduling Information
   seasons: text("seasons").array().notNull(), // ["Fall", "Spring", "Summer"]
   frequency: text("frequency").notNull().default("every_year"), // every_year, every_other_year, varies
   capacity: integer("capacity").default(30),
-  isActive: integer("is_active").notNull().default(1),
+  instructorId: varchar("instructor_id").references(() => users.id), // Primary instructor
+  
+  // Administrative
+  isActive: boolean("is_active").notNull().default(true),
   notes: text("notes"), // Special scheduling notes
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
 });
 
 // Academic planning scenarios
@@ -633,21 +999,30 @@ export interface TermPacking {
 }
 
 // Insert schemas for new tables
+// Updated course offering schema
 export const insertCourseOfferingSchema = createInsertSchema(courseOfferings).omit({
   id: true,
+  createdAt: true,
+  updatedAt: true,
 });
 
 export type InsertCourseOffering = z.infer<typeof insertCourseOfferingSchema>;
 export type CourseOffering = typeof courseOfferings.$inferSelect;
 
-// Worksheet uploads table - tracks uploaded advisor worksheets
+// Worksheet uploads table - tracks uploaded advisor worksheets (tenant-isolated)
 export const worksheetUploads = pgTable("worksheet_uploads", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => institutions.id),
   studentId: varchar("student_id").notNull().references(() => students.id),
+  uploadedBy: varchar("uploaded_by").notNull().references(() => users.id), // Who uploaded the worksheet
+  
+  // File Information
   fileName: text("file_name").notNull(),
   fileSize: integer("file_size").notNull(),
   mimeType: text("mime_type").notNull(),
   uploadedAt: timestamp("uploaded_at").defaultNow(),
+  
+  // Processing Results
   extractedText: text("extracted_text"), // Raw extracted text from PDF/image
   worksheetType: text("worksheet_type"), // Detected worksheet type (e.g., "BBA_SPSI", "BSN_Clinical")
   catalogYear: text("catalog_year"), // Extracted catalog year (e.g., "2025")
@@ -657,11 +1032,15 @@ export const worksheetUploads = pgTable("worksheet_uploads", {
   metadata: jsonb("metadata"), // Additional metadata from parsing
 });
 
-// Worksheet analyses table - stores parsed analysis results
+// Worksheet analyses table - stores parsed analysis results (tenant-isolated)
 export const worksheetAnalyses = pgTable("worksheet_analyses", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => institutions.id),
   worksheetUploadId: varchar("worksheet_upload_id").notNull().references(() => worksheetUploads.id),
   studentId: varchar("student_id").notNull().references(() => students.id),
+  analyzedBy: varchar("analyzed_by").references(() => users.id), // Who performed/reviewed the analysis
+  
+  // Parsing Results
   parsedStudentInfo: jsonb("parsed_student_info"), // Extracted student information
   parsedRequirements: jsonb("parsed_requirements"), // Requirement sections and courses
   parsedCourses: jsonb("parsed_courses"), // Individual course enrollments found
@@ -671,47 +1050,64 @@ export const worksheetAnalyses = pgTable("worksheet_analyses", {
   waiversSubstitutions: jsonb("waivers_substitutions"), // Approved alterations/substitutions
   validationResults: jsonb("validation_results"), // Validation against current catalog
   mappingResults: jsonb("mapping_results"), // Course code mappings and equivalencies
+  
+  // Quality Metrics
   confidenceScore: decimal("confidence_score", { precision: 3, scale: 2 }), // 0.00-1.00 confidence in parsing
-  reviewRequired: integer("review_required").notNull().default(0), // 0 or 1, indicates human review needed
+  reviewRequired: boolean("review_required").notNull().default(false), // Indicates human review needed
   reviewNotes: text("review_notes"), // Notes for human reviewers
+  
   analyzedAt: timestamp("analyzed_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
-// Requirement overrides table - tracks waivers, substitutions, and exceptions
+// Requirement overrides table - tracks waivers, substitutions, and exceptions (tenant-isolated)
 export const requirementOverrides = pgTable("requirement_overrides", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => institutions.id),
   studentId: varchar("student_id").notNull().references(() => students.id),
   worksheetAnalysisId: varchar("worksheet_analysis_id").references(() => worksheetAnalyses.id),
+  
+  // Override Specification
   requirementType: text("requirement_type").notNull(), // The type of requirement being overridden
   originalRequirement: text("original_requirement").notNull(), // Original course/requirement code
   substituteRequirement: text("substitute_requirement"), // What it was substituted with (if applicable)
   overrideType: text("override_type").notNull(), // waiver, substitution, transfer_credit, alteration
   overrideReason: text("override_reason"), // Reason for the override
-  approvedBy: text("approved_by"), // Who approved this override
+  
+  // Approval Workflow
+  requestedBy: varchar("requested_by").references(() => users.id), // Who requested the override
+  approvedBy: varchar("approved_by").references(() => users.id), // Who approved this override
   approvalDate: timestamp("approval_date"),
   effectiveDate: timestamp("effective_date"),
   expirationDate: timestamp("expiration_date"), // If override has expiration
+  
+  // Credit Information
   creditValue: decimal("credit_value", { precision: 3, scale: 1 }), // Credit value if applicable
-  isActive: integer("is_active").notNull().default(1), // 0 or 1
+  
+  // Administrative
+  isActive: boolean("is_active").notNull().default(true),
   notes: text("notes"), // Additional notes about the override
   sourceDocument: text("source_document"), // Reference to source (worksheet filename, etc.)
+  
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
 // Create insert schemas for worksheet tables
+// Updated worksheet upload schema
 export const insertWorksheetUploadSchema = createInsertSchema(worksheetUploads).omit({
   id: true,
   uploadedAt: true,
 });
 
+// Updated worksheet analysis schema
 export const insertWorksheetAnalysisSchema = createInsertSchema(worksheetAnalyses).omit({
   id: true,
   analyzedAt: true,
   updatedAt: true,
 });
 
+// Updated requirement override schema
 export const insertRequirementOverrideSchema = createInsertSchema(requirementOverrides).omit({
   id: true,
   createdAt: true,

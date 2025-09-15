@@ -1,4 +1,12 @@
 import { 
+  // Multi-tenant foundation types
+  type Institution,
+  type InsertInstitution,
+  type User,
+  type InsertUser,
+  type DegreeProgram,
+  type InsertDegreeProgram,
+  // Core entity types
   type Student, 
   type InsertStudent, 
   type Course, 
@@ -52,7 +60,10 @@ import {
   type RequirementOverride,
   type InsertRequirementOverride,
   type WorksheetUploadRequest,
-  type WorksheetAnalysisResult
+  type WorksheetAnalysisResult,
+  // Additional types
+  type UserRole,
+  type DegreeRequirementsSpec
 } from "@shared/schema";
 import type { ParsedWorksheetData } from "./worksheetParsers";
 import { 
@@ -238,7 +249,14 @@ export class MemStorage implements IStorage {
       academicSystem: insertStudent.academicSystem || "semester",
       preferredCreditSystem: insertStudent.preferredCreditSystem || "credit_hours",
       gpa: insertStudent.gpa || null,
-      createdAt: new Date()
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      // Required multi-tenant fields with defaults
+      tenantId: insertStudent.tenantId || "default-tenant",
+      userId: insertStudent.userId || id, // Default to same as student ID
+      catalogYear: insertStudent.catalogYear || "2024-2025",
+      currentProgramId: insertStudent.currentProgramId || null,
+      assignedAdvisorId: insertStudent.assignedAdvisorId || null
     };
     this.students.set(id, student);
     return student;
@@ -289,7 +307,13 @@ export class MemStorage implements IStorage {
       specialRequirements: insertCourse.specialRequirements || null,
       creditValue: (insertCourse.creditValue || insertCourse.creditHours || 3).toString(),
       creditSystem: insertCourse.creditSystem || "credit_hours",
-      isActive: insertCourse.isActive ?? 1
+      isActive: insertCourse.isActive ?? true,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      tenantId: insertCourse.tenantId || "default-tenant",
+      catalogYear: insertCourse.catalogYear || "2024-2025",
+      effectiveDate: insertCourse.effectiveDate || new Date(),
+      expirationDate: insertCourse.expirationDate || null
     };
     this.courses.set(id, course);
     return course;
@@ -321,7 +345,14 @@ export class MemStorage implements IStorage {
       category: insertRequirement.category || null,
       sequenceOrder: insertRequirement.sequenceOrder || null,
       minGradeRequired: insertRequirement.minGradeRequired || null,
-      specialNotes: insertRequirement.specialNotes || null
+      specialNotes: insertRequirement.specialNotes || null,
+      // Required multi-tenant fields
+      tenantId: insertRequirement.tenantId || "default-tenant",
+      catalogYear: insertRequirement.catalogYear || "2024-2025",
+      isActive: insertRequirement.isActive ?? true,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      programId: insertRequirement.programId || null
     };
     this.degreeRequirements.set(id, requirement);
     return requirement;
@@ -343,14 +374,20 @@ export class MemStorage implements IStorage {
       grade: insertEnrollment.grade || null,
       gradePoints: insertEnrollment.gradePoints || null,
       status: insertEnrollment.status || "enrolled",
-      transferCredit: insertEnrollment.transferCredit ?? 0,
+      transferCredit: insertEnrollment.transferCredit ?? false,
       originalCreditValue: insertEnrollment.originalCreditValue ? insertEnrollment.originalCreditValue.toString() : null,
       originalCreditSystem: insertEnrollment.originalCreditSystem || null,
       clinicalHoursCompleted: insertEnrollment.clinicalHoursCompleted || 0,
       clinicalSite: insertEnrollment.clinicalSite || null,
       preceptor: insertEnrollment.preceptor || null,
       clinicalEvaluation: insertEnrollment.clinicalEvaluation || null,
-      practiceHours: insertEnrollment.practiceHours || 0
+      practiceHours: insertEnrollment.practiceHours || 0,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      tenantId: insertEnrollment.tenantId || "default-tenant",
+      transferInstitution: insertEnrollment.transferInstitution || null,
+      enrolledBy: insertEnrollment.enrolledBy || null,
+      instructorId: insertEnrollment.instructorId || null
     };
     this.studentEnrollments.set(id, enrollment);
     return enrollment;
@@ -410,6 +447,9 @@ export class MemStorage implements IStorage {
     const totalCreditsRequired = requirements.reduce((sum, req) => sum + (req.creditHoursRequired || 0), 0);
 
     return {
+      studentId: studentId,
+      tenantId: student.tenantId || "default-tenant",
+      lastUpdated: new Date().toISOString(),
       totalCreditsRequired,
       totalCreditsEarned,
       totalCreditsInProgress,
@@ -907,7 +947,7 @@ export class MemStorage implements IStorage {
         specialRequirements: course.specialRequirements || null,
         creditValue: course.creditHours.toString(),
         creditSystem: "credit_hours",
-        isActive: 1
+        isActive: true
       });
     });
 
@@ -3164,7 +3204,13 @@ export class MemStorage implements IStorage {
       academicSystem: "semester",
       preferredCreditSystem: "credit_hours",
       gpa: "3.85", // President's List candidate!
-      createdAt: new Date()
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      tenantId: "default-tenant",
+      userId: expectedStudentId,
+      catalogYear: "2024-2025",
+      currentProgramId: null,
+      assignedAdvisorId: null
     });
 
     const sampleStudentId = randomUUID();
@@ -3183,7 +3229,13 @@ export class MemStorage implements IStorage {
       academicSystem: "semester",
       preferredCreditSystem: "credit_hours",
       gpa: "3.65",
-      createdAt: new Date()
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      tenantId: "default-tenant",
+      userId: sampleStudentId,
+      catalogYear: "2024-2025",
+      currentProgramId: null,
+      assignedAdvisorId: null
     });
 
     // Add more sample students to demonstrate different achievement levels
@@ -3203,7 +3255,13 @@ export class MemStorage implements IStorage {
       academicSystem: "semester",
       preferredCreditSystem: "credit_hours",
       gpa: "4.0", // Perfect Scholar!
-      createdAt: new Date()
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      tenantId: "default-tenant",
+      userId: excellentStudentId,
+      catalogYear: "2024-2025",
+      currentProgramId: null,
+      assignedAdvisorId: null
     });
 
     const achieverStudentId = randomUUID();
@@ -3222,7 +3280,13 @@ export class MemStorage implements IStorage {
       academicSystem: "semester",
       preferredCreditSystem: "credit_hours",
       gpa: "3.75", // Magna Cum Laude level
-      createdAt: new Date()
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      tenantId: "default-tenant",
+      userId: achieverStudentId,
+      catalogYear: "2024-2025",
+      currentProgramId: null,
+      assignedAdvisorId: null
     });
 
     // Add BSN Nursing Student for testing
@@ -3242,7 +3306,13 @@ export class MemStorage implements IStorage {
       academicSystem: "semester",
       preferredCreditSystem: "credit_hours",
       gpa: "3.45", // Strong nursing student
-      createdAt: new Date()
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      tenantId: "default-tenant",
+      userId: nursingStudentId,
+      catalogYear: "2024-2025",
+      currentProgramId: null,
+      assignedAdvisorId: null
     });
 
     // Add Accelerated BSN Student for testing
@@ -3262,7 +3332,13 @@ export class MemStorage implements IStorage {
       academicSystem: "semester",
       preferredCreditSystem: "credit_hours",
       gpa: "3.60", // Accelerated program student
-      createdAt: new Date()
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      tenantId: "default-tenant",
+      userId: acceleratedStudentId,
+      catalogYear: "2024-2025",
+      currentProgramId: null,
+      assignedAdvisorId: null
     });
 
     // Add RN-to-BSN Student for testing
@@ -3282,7 +3358,13 @@ export class MemStorage implements IStorage {
       academicSystem: "semester",
       preferredCreditSystem: "credit_hours",
       gpa: "3.85", // Experienced RN returning for BSN
-      createdAt: new Date()
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      tenantId: "default-tenant",
+      userId: rnToBsnStudentId,
+      catalogYear: "2024-2025",
+      currentProgramId: null,
+      assignedAdvisorId: null
     });
 
     // Moravian University Health Sciences Students - All 4 Tracks
@@ -3304,7 +3386,13 @@ export class MemStorage implements IStorage {
       academicSystem: "semester",
       preferredCreditSystem: "credit_hours",
       gpa: "3.72", // Strong pre-professional student
-      createdAt: new Date()
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      tenantId: "default-tenant",
+      userId: healthSciencesAthTrainingId,
+      catalogYear: "2024-2025",
+      currentProgramId: null,
+      assignedAdvisorId: null
     });
 
     // Pre-Physical Therapy Track Student (Sophomore, excellent performer)
@@ -3324,7 +3412,13 @@ export class MemStorage implements IStorage {
       academicSystem: "semester",
       preferredCreditSystem: "credit_hours",
       gpa: "3.89", // High-achieving DPT candidate
-      createdAt: new Date()
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      tenantId: "default-tenant",
+      userId: healthSciencesPhysTherapyId,
+      catalogYear: "2024-2025",
+      currentProgramId: null,
+      assignedAdvisorId: null
     });
 
     // Pre-Occupational Therapy Track Student (Senior, preparing for graduate school)
@@ -3344,7 +3438,13 @@ export class MemStorage implements IStorage {
       academicSystem: "semester",
       preferredCreditSystem: "credit_hours",
       gpa: "3.68", // Strong OT program candidate
-      createdAt: new Date()
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      tenantId: "default-tenant",
+      userId: healthSciencesOccTherapyId,
+      catalogYear: "2024-2025",
+      currentProgramId: null,
+      assignedAdvisorId: null
     });
 
     // Communication Sciences & Disorders Track Student (Junior, pursuing Speech-Language Pathology)
@@ -3364,7 +3464,13 @@ export class MemStorage implements IStorage {
       academicSystem: "semester",
       preferredCreditSystem: "credit_hours",
       gpa: "3.81", // Excellent SLP program candidate
-      createdAt: new Date()
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      tenantId: "default-tenant",
+      userId: healthSciencesCommunicationId,
+      catalogYear: "2024-2025",
+      currentProgramId: null,
+      assignedAdvisorId: null
     });
 
     // Moravian University Teacher Education Students - Comprehensive Testing Across All Certification Tracks
@@ -3386,7 +3492,13 @@ export class MemStorage implements IStorage {
       academicSystem: "semester",
       preferredCreditSystem: "credit_hours",
       gpa: "2.85", // Working toward 3.0 GPA for Step 1 admission
-      createdAt: new Date()
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      tenantId: "default-tenant",
+      userId: preAdmissionEarlyChildhoodId,
+      catalogYear: "2024-2025",
+      currentProgramId: null,
+      assignedAdvisorId: null
     });
 
     // Post-Admission Middle Level Education Student (Junior, strong performer in education sequence)
@@ -3406,7 +3518,13 @@ export class MemStorage implements IStorage {
       academicSystem: "semester",
       preferredCreditSystem: "credit_hours",
       gpa: "3.42", // Strong student admitted to program
-      createdAt: new Date()
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      tenantId: "default-tenant",
+      userId: postAdmissionMiddleLevelId,
+      catalogYear: "2024-2025",
+      currentProgramId: null,
+      assignedAdvisorId: null
     });
 
     // Student Teaching Secondary Mathematics Education Student (Senior in practicum)
@@ -3426,7 +3544,13 @@ export class MemStorage implements IStorage {
       academicSystem: "semester",
       preferredCreditSystem: "credit_hours",
       gpa: "3.67", // Excellent student teacher
-      createdAt: new Date()
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      tenantId: "default-tenant",
+      userId: studentTeachingMathId,
+      catalogYear: "2024-2025",
+      currentProgramId: null,
+      assignedAdvisorId: null
     });
 
     // Art Education Student (Junior, P-12 certification track)
@@ -3446,7 +3570,13 @@ export class MemStorage implements IStorage {
       academicSystem: "semester",
       preferredCreditSystem: "credit_hours",
       gpa: "3.55", // Strong visual arts and education student
-      createdAt: new Date()
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      tenantId: "default-tenant",
+      userId: artEducationStudentId,
+      catalogYear: "2024-2025",
+      currentProgramId: null,
+      assignedAdvisorId: null
     });
 
     // Music Education Student (Senior, preparing for student teaching)
@@ -3466,7 +3596,13 @@ export class MemStorage implements IStorage {
       academicSystem: "semester",
       preferredCreditSystem: "credit_hours",
       gpa: "3.73", // Talented musician and educator
-      createdAt: new Date()
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      tenantId: "default-tenant",
+      userId: musicEducationStudentId,
+      catalogYear: "2024-2025",
+      currentProgramId: null,
+      assignedAdvisorId: null
     });
 
     // Special Education Student (Junior, dual certification focus)
@@ -3486,7 +3622,13 @@ export class MemStorage implements IStorage {
       academicSystem: "semester",
       preferredCreditSystem: "credit_hours",
       gpa: "3.61", // Strong special education candidate
-      createdAt: new Date()
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      tenantId: "default-tenant",
+      userId: specialEducationStudentId,
+      catalogYear: "2024-2025",
+      currentProgramId: null,
+      assignedAdvisorId: null
     });
 
     // Spanish Education Student (Senior, preparing for certification)
@@ -3526,7 +3668,13 @@ export class MemStorage implements IStorage {
       academicSystem: "semester",
       preferredCreditSystem: "credit_hours",
       gpa: "3.48", // Strong science background with education passion
-      createdAt: new Date()
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      tenantId: "default-tenant",
+      userId: "math-science-edu-001",
+      catalogYear: "2024-2025",
+      currentProgramId: null,
+      assignedAdvisorId: null
     });
 
     // English Education Student (Senior, literature focus)
@@ -3546,7 +3694,13 @@ export class MemStorage implements IStorage {
       academicSystem: "semester",
       preferredCreditSystem: "credit_hours",
       gpa: "3.82", // Exceptional writer and future English teacher
-      createdAt: new Date()
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      tenantId: "default-tenant",
+      userId: englishEducationStudentId,
+      catalogYear: "2024-2025",
+      currentProgramId: null,
+      assignedAdvisorId: null
     });
 
     // Social Studies Education Student (Junior, civics focus)
@@ -3566,7 +3720,13 @@ export class MemStorage implements IStorage {
       academicSystem: "semester",
       preferredCreditSystem: "credit_hours",
       gpa: "3.56", // Passionate about history and civic engagement
-      createdAt: new Date()
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      tenantId: "default-tenant",
+      userId: socialStudiesEducationStudentId,
+      catalogYear: "2024-2025",
+      currentProgramId: null,
+      assignedAdvisorId: null
     });
 
     // Master of Education (M.Ed.) Student - Practicing Teacher
@@ -3586,7 +3746,13 @@ export class MemStorage implements IStorage {
       academicSystem: "semester",
       preferredCreditSystem: "credit_hours",
       gpa: "3.91", // Experienced teacher pursuing advanced degree
-      createdAt: new Date()
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      tenantId: "default-tenant",
+      userId: medStudentId,
+      catalogYear: "2024-2025",
+      currentProgramId: null,
+      assignedAdvisorId: null
     });
 
     // Master of Arts in Teaching (MAT) Student - Career Changer
@@ -3606,7 +3772,13 @@ export class MemStorage implements IStorage {
       academicSystem: "semester",
       preferredCreditSystem: "credit_hours",
       gpa: "3.71", // Career changer from business to teaching
-      createdAt: new Date()
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      tenantId: "default-tenant",
+      userId: matStudentId,
+      catalogYear: "2024-2025",
+      currentProgramId: null,
+      assignedAdvisorId: null
     });
 
     // Add sample course enrollments for the expected student to test progress calculation
@@ -3638,14 +3810,20 @@ export class MemStorage implements IStorage {
           grade: courseEnrollment.grade,
           gradePoints: courseEnrollment.gradePoints.toString(),
           status: "completed",
-          transferCredit: 0,
+          transferCredit: false,
           originalCreditValue: course.creditValue,
           originalCreditSystem: "credit_hours",
           clinicalHoursCompleted: 0,
           clinicalSite: null,
           preceptor: null,
           clinicalEvaluation: null,
-          practiceHours: 0
+          practiceHours: 0,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          tenantId: "default-tenant",
+          transferInstitution: null,
+          enrolledBy: null,
+          instructorId: null
         });
       }
     }
@@ -3666,14 +3844,20 @@ export class MemStorage implements IStorage {
           grade: null,
           gradePoints: null,
           status: "in_progress",
-          transferCredit: 0,
+          transferCredit: false,
           originalCreditValue: course.creditValue,
           originalCreditSystem: "credit_hours",
           clinicalHoursCompleted: 0,
           clinicalSite: null,
           preceptor: null,
           clinicalEvaluation: null,
-          practiceHours: 0
+          practiceHours: 0,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          tenantId: "default-tenant",
+          transferInstitution: null,
+          enrolledBy: null,
+          instructorId: null
         });
       }
     }
@@ -3705,14 +3889,20 @@ export class MemStorage implements IStorage {
           grade: courseEnrollment.grade,
           gradePoints: courseEnrollment.gradePoints.toString(),
           status: "completed",
-          transferCredit: 0,
+          transferCredit: false,
           originalCreditValue: course.creditValue,
           originalCreditSystem: "credit_hours",
           clinicalHoursCompleted: courseEnrollment.clinicalHours || 0,
           clinicalSite: courseEnrollment.site || null,
           preceptor: courseEnrollment.preceptor || null,
           clinicalEvaluation: courseEnrollment.clinicalHours > 0 ? "Satisfactory" : null,
-          practiceHours: 0
+          practiceHours: 0,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          tenantId: "default-tenant",
+          transferInstitution: null,
+          enrolledBy: null,
+          instructorId: null
         });
       }
     }
@@ -3737,7 +3927,7 @@ export class MemStorage implements IStorage {
           grade: null,
           gradePoints: null,
           status: "enrolled",
-          transferCredit: 0,
+          transferCredit: false,
           originalCreditValue: course.creditValue,
           originalCreditSystem: "credit_hours",
           clinicalHoursCompleted: courseEnrollment.clinicalHours || 0,
@@ -3771,7 +3961,7 @@ export class MemStorage implements IStorage {
           grade: courseEnrollment.grade || null,
           gradePoints: courseEnrollment.gradePoints?.toString() || null,
           status: courseEnrollment.grade ? "completed" : "enrolled",
-          transferCredit: 0,
+          transferCredit: false,
           originalCreditValue: course.creditValue,
           originalCreditSystem: "credit_hours",
           clinicalHoursCompleted: courseEnrollment.clinicalHours || 0,
@@ -3804,7 +3994,7 @@ export class MemStorage implements IStorage {
           grade: courseEnrollment.grade || null,
           gradePoints: courseEnrollment.gradePoints?.toString() || null,
           status: courseEnrollment.grade ? "completed" : "enrolled",
-          transferCredit: 0,
+          transferCredit: false,
           originalCreditValue: course.creditValue,
           originalCreditSystem: "credit_hours",
           clinicalHoursCompleted: courseEnrollment.clinicalHours || 0,
@@ -3845,7 +4035,9 @@ export class MemStorage implements IStorage {
         totalCreditsRequired: totalCredits,
         creditSystem: req.creditSystem as CreditSystem,
         description: `${req.degreeLevel} in ${req.major}${req.concentration ? ` - ${req.concentration}` : ''}`,
-        isActive: true
+        isActive: true,
+        tenantId: req.tenantId || "default-tenant",
+        catalogYear: req.catalogYear || "2024-2025"
       });
     }
 
@@ -4204,7 +4396,7 @@ export class MemStorage implements IStorage {
             prerequisites: null,
             department: transcriptCourse.department,
             level: transcriptCourse.year <= 2 ? 'undergraduate' : 'graduate',
-            isActive: 1
+            isActive: true
           };
 
           course = await this.createCourse(courseData);
@@ -4274,7 +4466,10 @@ export class MemStorage implements IStorage {
       id,
       threshold: insertAchievement.threshold || null,
       metadata: insertAchievement.metadata || null,
-      isActive: insertAchievement.isActive || 1
+      isActive: insertAchievement.isActive ?? true,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      tenantId: insertAchievement.tenantId || "default-tenant"
     };
     this.achievements.set(id, achievement);
     return achievement;
@@ -4880,6 +5075,9 @@ export class MemStorage implements IStorage {
     );
 
     const progress: StudentProgress = {
+      studentId: studentId,
+      tenantId: student.tenantId || "default-tenant",
+      lastUpdated: new Date().toISOString(),
       totalCreditsRequired,
       totalCreditsEarned,
       totalCreditsInProgress,
@@ -4919,7 +5117,7 @@ export class MemStorage implements IStorage {
 
   async getCourseOfferingsByCourse(courseId: string): Promise<CourseOffering[]> {
     return Array.from(this.courseOfferings.values()).filter(
-      offering => offering.courseId === courseId && offering.isActive === 1
+      offering => offering.courseId === courseId && offering.isActive
     );
   }
 
@@ -4927,7 +5125,7 @@ export class MemStorage implements IStorage {
     let offerings = Array.from(this.courseOfferings.values());
     
     if (filters?.availableOnly) {
-      offerings = offerings.filter(o => o.isActive === 1);
+      offerings = offerings.filter(o => o.isActive);
     }
     
     if (filters?.season) {
@@ -4944,8 +5142,12 @@ export class MemStorage implements IStorage {
       id,
       frequency: insertOffering.frequency || "every_year",
       capacity: insertOffering.capacity || 30,
-      isActive: insertOffering.isActive || 1,
-      notes: insertOffering.notes || null
+      isActive: insertOffering.isActive ?? true,
+      notes: insertOffering.notes || null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      tenantId: insertOffering.tenantId || "default-tenant",
+      instructorId: insertOffering.instructorId || null
     };
     this.courseOfferings.set(id, offering);
     return offering;
@@ -4967,7 +5169,7 @@ export class MemStorage implements IStorage {
       const currentYear = new Date().getFullYear();
       
       for (const offering of offerings) {
-        if (offering.isActive === 1) {
+        if (offering.isActive) {
           for (const season of offering.seasons) {
             // Add next few instances based on frequency
             if (offering.frequency === "every_year") {
@@ -5294,7 +5496,7 @@ export class MemStorage implements IStorage {
 
   private async isCourseAvailableInTerm(courseId: string, season: string): Promise<boolean> {
     const offerings = await this.getCourseOfferingsByCourse(courseId);
-    return offerings.some(offering => offering.seasons.includes(season) && offering.isActive === 1);
+    return offerings.some(offering => offering.seasons.includes(season) && offering.isActive);
   }
 
   private calculateFeasibilityScore(terms: PlannedTerm[], warningCount: number): number {
@@ -5599,7 +5801,7 @@ export class MemStorage implements IStorage {
     const fromYear = parseInt(fromYearStr);
     
     for (const offering of offerings) {
-      if (offering.isActive !== 1) continue;
+      if (!offering.isActive) continue;
       
       for (const season of offering.seasons) {
         // Add terms for next 2 years
@@ -5751,7 +5953,7 @@ export class MemStorage implements IStorage {
         approvedBy: override.approved ? "System Import" : null,
         approvalDate: override.approved ? new Date() : null,
         effectiveDate: new Date(),
-        isActive: override.approved ? 1 : 0,
+        isActive: !!override.approved,
         notes: override.notes,
         sourceDocument: upload.fileName
       });
@@ -5798,7 +6000,7 @@ export class MemStorage implements IStorage {
       effectiveDate: override.effectiveDate || null,
       expirationDate: override.expirationDate || null,
       creditValue: override.creditValue || null,
-      isActive: override.isActive || 1,
+      isActive: override.isActive ?? true,
       notes: override.notes || null,
       sourceDocument: override.sourceDocument || null
     };
@@ -5844,7 +6046,7 @@ export class MemStorage implements IStorage {
         approvedBy,
         approvalDate,
         effectiveDate: approvalDate,
-        isActive: 1
+        isActive: true
       });
       if (updated) {
         approved.push(updated);
