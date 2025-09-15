@@ -482,8 +482,75 @@ export class MemStorage implements IStorage {
       { courseCode: "MATH107", title: "Elementary Statistics", creditHours: 3, department: "Mathematics", level: "undergraduate", description: "Descriptive and inferential statistics with applications to various fields including health sciences." }
     ];
 
+    // Moravian University Teacher Education Program - Foundation EDUC Courses
+    const educFoundationCourses = [
+      { courseCode: "EDUC160", title: "Introduction to Education", creditHours: 3, department: "Education", level: "undergraduate", description: "Overview of American education system, teaching as a profession, educational philosophy, and current issues. Introduction to classroom observation.", prerequisites: [], clinicalHours: 15, courseType: "clinical", practicum: 1, specialRequirements: ["Must complete background checks", "15 hours classroom observation"] },
+      { courseCode: "EDUC130", title: "Educational Psychology and Human Development", creditHours: 3, department: "Education", level: "undergraduate", description: "Child and adolescent development, learning theories, motivation, and individual differences. Applications to educational practice.", prerequisites: ["EDUC160", "PSYC120"], clinicalHours: 20, courseType: "clinical", practicum: 1, specialRequirements: ["20 hours classroom observation"] },
+      { courseCode: "EDUC140.2", title: "Educational Technology and Media", creditHours: 3, department: "Education", level: "undergraduate", description: "Integration of technology in K-12 education, digital literacy, educational software, and media production for teaching.", prerequisites: ["EDUC160"], courseType: "standard", specialRequirements: ["Basic computer skills required"] },
+      { courseCode: "EDUC244", title: "Classroom Management and Discipline", creditHours: 3, department: "Education", level: "undergraduate", description: "Strategies for creating positive learning environments, behavior management techniques, and discipline approaches for diverse learners.", prerequisites: ["EDUC130"], clinicalHours: 25, courseType: "clinical", practicum: 1, specialRequirements: ["25 hours classroom observation"] },
+      { courseCode: "EDUC260", title: "Methods and Materials for Teaching", creditHours: 3, department: "Education", level: "undergraduate", description: "General teaching methods, lesson planning, instructional strategies, and materials selection for K-12 classrooms.", prerequisites: ["EDUC130", "EDUC244"], clinicalHours: 30, courseType: "clinical", practicum: 1, specialRequirements: ["30 hours classroom observation"] },
+      { courseCode: "EDUC360", title: "Advanced Teaching Methods", creditHours: 3, department: "Education", level: "undergraduate", description: "Advanced pedagogical approaches, differentiated instruction, cooperative learning, and inquiry-based teaching strategies.", prerequisites: ["EDUC260"], clinicalHours: 35, courseType: "clinical", practicum: 1, specialRequirements: ["35 hours classroom observation"] },
+      { courseCode: "EDUC365", title: "Assessment and Evaluation in Education", creditHours: 3, department: "Education", level: "undergraduate", description: "Educational assessment principles, test construction, grading practices, portfolio assessment, and data-driven instruction.", prerequisites: ["EDUC260"], clinicalHours: 25, courseType: "clinical", practicum: 1, specialRequirements: ["25 hours classroom observation"] }
+    ];
+
+    // Student Teaching Sequence (Full-semester intensive experiences)
+    const studentTeachingCourses = [
+      { courseCode: "EDUC375", title: "Student Teaching I - Elementary", creditHours: 6, department: "Education", level: "undergraduate", description: "First phase of supervised teaching experience in elementary classroom (K-6) with cooperating teacher mentorship.", prerequisites: ["EDUC360", "EDUC365", "3.0 GPA", "Admission to Student Teaching"], clinicalHours: 300, courseType: "student_teaching", practicum: 1, specialRequirements: ["Education major only", "Post-admission", "Background check", "TB test", "Professional liability insurance", "Full-time commitment"] },
+      { courseCode: "EDUC376", title: "Student Teaching I - Secondary", creditHours: 6, department: "Education", level: "undergraduate", description: "First phase of supervised teaching experience in secondary classroom (7-12) with cooperating teacher mentorship.", prerequisites: ["EDUC360", "EDUC365", "3.0 GPA", "Admission to Student Teaching"], clinicalHours: 300, courseType: "student_teaching", practicum: 1, specialRequirements: ["Education major only", "Post-admission", "Background check", "TB test", "Professional liability insurance", "Full-time commitment"] },
+      { courseCode: "EDUC377", title: "Student Teaching II - Elementary", creditHours: 6, department: "Education", level: "undergraduate", description: "Second phase of supervised teaching with increased responsibility in elementary classroom. Portfolio and certification preparation.", prerequisites: ["EDUC375"], clinicalHours: 300, courseType: "student_teaching", practicum: 1, specialRequirements: ["Successful completion of Student Teaching I", "Professional portfolio submission", "Praxis II exam preparation"] },
+      { courseCode: "EDUC378", title: "Student Teaching II - Secondary", creditHours: 6, department: "Education", level: "undergraduate", description: "Second phase of supervised teaching with increased responsibility in secondary classroom. Portfolio and certification preparation.", prerequisites: ["EDUC376"], clinicalHours: 300, courseType: "student_teaching", practicum: 1, specialRequirements: ["Successful completion of Student Teaching I", "Professional portfolio submission", "Praxis II exam preparation"] }
+    ];
+
+    // Special Education and Inclusive Teaching Courses
+    const specialEducationCourses = [
+      { courseCode: "EDUC534", title: "Including Students with Disabilities", creditHours: 3, department: "Education", level: "undergraduate", description: "Laws, policies, and practices for inclusive education. Characteristics of disabilities, IEP development, and adaptive strategies.", prerequisites: ["EDUC130"], clinicalHours: 20, courseType: "clinical", practicum: 1, specialRequirements: ["20 hours observation in inclusive settings"] },
+      { courseCode: "EDUC617", title: "Special Education Identification and Intervention", creditHours: 3, department: "Education", level: "undergraduate", description: "Assessment, identification, and evidence-based interventions for students with learning differences and disabilities.", prerequisites: ["EDUC534"], clinicalHours: 30, courseType: "clinical", practicum: 1, specialRequirements: ["30 hours in special education settings"] },
+      { courseCode: "EDUC618", title: "Effective Inclusionary Practices", creditHours: 3, department: "Education", level: "undergraduate", description: "Collaborative teaching models, co-teaching strategies, and best practices for inclusive classrooms serving diverse learners.", prerequisites: ["EDUC617"], clinicalHours: 35, courseType: "clinical", practicum: 1, specialRequirements: ["35 hours co-teaching observation"] },
+      { courseCode: "EDUC626", title: "Comprehensive Literacy Practices", creditHours: 3, department: "Education", level: "undergraduate", description: "Reading and writing instruction for students with diverse needs, including struggling readers and English language learners.", prerequisites: ["EDUC260"], clinicalHours: 25, courseType: "clinical", practicum: 1, specialRequirements: ["25 hours literacy intervention observation"] }
+    ];
+
+    // Subject-Specific Methods Courses for Different Certification Areas
+    const methodsCourses = [
+      { courseCode: "EDUC320", title: "Methods of Teaching Early Childhood Education", creditHours: 3, department: "Education", level: "undergraduate", description: "Developmentally appropriate practices for Pre-K to Grade 4, play-based learning, and family engagement strategies.", prerequisites: ["EDUC260"], clinicalHours: 40, courseType: "clinical", practicum: 1, specialRequirements: ["Early Childhood Education concentration only", "40 hours in Pre-K to Grade 4 settings"] },
+      { courseCode: "EDUC321", title: "Methods of Teaching Middle Level Education", creditHours: 3, department: "Education", level: "undergraduate", description: "Middle school philosophy, interdisciplinary instruction, advisory programs, and adolescent development applications.", prerequisites: ["EDUC260"], clinicalHours: 40, courseType: "clinical", practicum: 1, specialRequirements: ["Middle Level Education concentration only", "40 hours in Grades 4-8 settings"] },
+      { courseCode: "EDUC322", title: "Methods of Teaching Secondary Mathematics", creditHours: 3, department: "Education", level: "undergraduate", description: "Pedagogical content knowledge for secondary mathematics teaching, problem-based learning, and technology integration.", prerequisites: ["EDUC260", "MATH201", "MATH301"], clinicalHours: 40, courseType: "clinical", practicum: 1, specialRequirements: ["Mathematics Education concentration only", "40 hours in secondary math classrooms"] },
+      { courseCode: "EDUC323", title: "Methods of Teaching Secondary Science", creditHours: 3, department: "Education", level: "undergraduate", description: "Inquiry-based science instruction, laboratory management, safety protocols, and science literacy development.", prerequisites: ["EDUC260", "BIO101", "CHEM108"], clinicalHours: 40, courseType: "clinical", practicum: 1, specialRequirements: ["Science Education concentration only", "40 hours in secondary science classrooms"] },
+      { courseCode: "EDUC324", title: "Methods of Teaching English Language Arts", creditHours: 3, department: "Education", level: "undergraduate", description: "Literature instruction, writing workshop model, language arts integration, and reading comprehension strategies for secondary students.", prerequisites: ["EDUC260", "ENG201", "ENG301"], clinicalHours: 40, courseType: "clinical", practicum: 1, specialRequirements: ["English Education concentration only", "40 hours in secondary ELA classrooms"] },
+      { courseCode: "EDUC325", title: "Methods of Teaching Social Studies", creditHours: 3, department: "Education", level: "undergraduate", description: "Social studies pedagogy, primary source instruction, civic engagement, and geography/history integration for secondary students.", prerequisites: ["EDUC260", "HIST201", "POLS101"], clinicalHours: 40, courseType: "clinical", practicum: 1, specialRequirements: ["Social Studies Education concentration only", "40 hours in secondary social studies classrooms"] },
+      { courseCode: "EDUC326", title: "Methods of Teaching World Languages", creditHours: 3, department: "Education", level: "undergraduate", description: "Communicative language teaching, proficiency-based instruction, cultural integration, and assessment in P-12 world language education.", prerequisites: ["EDUC260", "Foreign language proficiency"], clinicalHours: 40, courseType: "clinical", practicum: 1, specialRequirements: ["World Language Education concentration only", "Native or near-native language proficiency", "40 hours in P-12 language classrooms"] },
+      { courseCode: "EDUC327", title: "Methods of Teaching Art Education", creditHours: 3, department: "Education", level: "undergraduate", description: "Art pedagogy for P-12, studio management, portfolio assessment, and integration with other subjects through visual arts.", prerequisites: ["EDUC260", "ART201", "ART301"], clinicalHours: 40, courseType: "clinical", practicum: 1, specialRequirements: ["Art Education concentration only", "Art portfolio submission", "40 hours in P-12 art classrooms"] },
+      { courseCode: "EDUC328", title: "Methods of Teaching Music Education", creditHours: 3, department: "Education", level: "undergraduate", description: "Music pedagogy for P-12, ensemble management, performance assessment, and cross-curricular music integration.", prerequisites: ["EDUC260", "MUSC201", "MUSC301"], clinicalHours: 40, courseType: "clinical", practicum: 1, specialRequirements: ["Music Education concentration only", "Performance audition", "40 hours in P-12 music programs"] }
+    ];
+
+    // Graduate Education Courses for M.Ed. and MAT Programs
+    const graduateEducationCourses = [
+      { courseCode: "EDUC500", title: "Educational Research Methods", creditHours: 3, department: "Education", level: "graduate", description: "Introduction to educational research design, data collection methods, statistical analysis, and evidence-based practice in education.", prerequisites: ["Graduate standing"], courseType: "standard", specialRequirements: ["Graduate Education program admission"] },
+      { courseCode: "EDUC510", title: "Curriculum Development and Design", creditHours: 3, department: "Education", level: "graduate", description: "Principles of curriculum development, standards alignment, scope and sequence design, and program evaluation in K-12 education.", prerequisites: ["EDUC500"], courseType: "standard", specialRequirements: ["Graduate Education program admission"] },
+      { courseCode: "EDUC520", title: "Advanced Educational Psychology", creditHours: 3, department: "Education", level: "graduate", description: "Advanced study of learning theories, cognitive development, motivation, and psychological principles applied to educational settings.", prerequisites: ["Graduate standing"], courseType: "standard", specialRequirements: ["Graduate Education program admission"] },
+      { courseCode: "EDUC530", title: "Leadership in Educational Settings", creditHours: 3, department: "Education", level: "graduate", description: "Educational leadership theories, school improvement, change management, and administrative practices in P-12 education.", prerequisites: ["EDUC500"], courseType: "standard", specialRequirements: ["Graduate Education program admission", "Teaching experience recommended"] },
+      { courseCode: "EDUC540", title: "Action Research in Education", creditHours: 3, department: "Education", level: "graduate", description: "Practitioner research methodology, classroom-based inquiry, data collection and analysis for teacher action research projects.", prerequisites: ["EDUC500"], courseType: "standard", specialRequirements: ["Graduate Education program admission", "Current teaching position required"] },
+      { courseCode: "EDUC550", title: "Technology Integration in Education", creditHours: 3, department: "Education", level: "graduate", description: "Advanced educational technology applications, digital pedagogy, online learning design, and 21st-century teaching tools.", prerequisites: ["Graduate standing"], courseType: "standard", specialRequirements: ["Graduate Education program admission", "Basic technology proficiency"] },
+      { courseCode: "EDUC580", title: "Multicultural Education and Social Justice", creditHours: 3, department: "Education", level: "graduate", description: "Cultural diversity in education, equity and inclusion practices, bias examination, and social justice pedagogy.", prerequisites: ["Graduate standing"], courseType: "standard", specialRequirements: ["Graduate Education program admission"] },
+      { courseCode: "EDUC590", title: "Master's Project in Education", creditHours: 3, department: "Education", level: "graduate", description: "Culminating project for M.Ed. program combining action research, curriculum development, or school improvement initiative.", prerequisites: ["EDUC540", "Completion of 21 program credits"], courseType: "thesis", specialRequirements: ["M.Ed. program admission", "Advisory committee approval", "Current teaching position"] },
+      { courseCode: "EDUC595", title: "MAT Capstone Experience", creditHours: 3, department: "Education", level: "graduate", description: "Intensive field experience and portfolio development for MAT students completing initial teacher certification.", prerequisites: ["MAT program coursework", "Student teaching completion"], courseType: "thesis", specialRequirements: ["MAT program admission", "Certification portfolio submission"] }
+    ];
+
+    // Supporting Education Courses from Other Departments
+    const educationSupportingCourses = [
+      { courseCode: "ENG201", title: "Literature for Young Adults", creditHours: 3, department: "English", level: "undergraduate", description: "Survey of adolescent literature, reading motivation strategies, and text selection for middle and high school students.", prerequisites: ["ENG101"], specialRequirements: ["Recommended for English Education students"] },
+      { courseCode: "ENG301", title: "Advanced Composition and Writing Instruction", creditHours: 3, department: "English", level: "undergraduate", description: "Advanced writing techniques, revision processes, and methods for teaching composition in secondary classrooms.", prerequisites: ["ENG201"], specialRequirements: ["Required for English Education concentration"] },
+      { courseCode: "HIST201", title: "American History Survey", creditHours: 3, department: "History", level: "undergraduate", description: "Comprehensive survey of American history from colonial period to present, emphasizing pedagogical content knowledge.", prerequisites: [], specialRequirements: ["Required for Social Studies Education concentration"] },
+      { courseCode: "POLS101", title: "American Government and Civics", creditHours: 3, department: "Political Science", level: "undergraduate", description: "Structure and function of American government, constitutional principles, and civic engagement for future educators.", prerequisites: [], specialRequirements: ["Required for Social Studies Education concentration"] },
+      { courseCode: "MATH301", title: "Mathematical Concepts for Elementary Teachers", creditHours: 3, department: "Mathematics", level: "undergraduate", description: "Mathematical content knowledge specifically designed for elementary education majors, problem-solving approaches.", prerequisites: ["MATH201"], specialRequirements: ["Required for Early Childhood and Middle Level Education concentrations"] },
+      { courseCode: "MATH401", title: "Advanced Mathematical Concepts for Secondary Teachers", creditHours: 3, department: "Mathematics", level: "undergraduate", description: "Advanced mathematical content and pedagogical approaches for secondary mathematics teachers.", prerequisites: ["MATH301", "Calculus sequence"], specialRequirements: ["Required for Mathematics Education concentration"] },
+      { courseCode: "ART201", title: "Art Education Foundations", creditHours: 3, department: "Art", level: "undergraduate", description: "Introduction to art education philosophy, child artistic development, and studio foundations for future art teachers.", prerequisites: [], specialRequirements: ["Required for Art Education concentration"] },
+      { courseCode: "ART301", title: "Advanced Studio Practices for Educators", creditHours: 3, department: "Art", level: "undergraduate", description: "Advanced studio techniques across multiple media with emphasis on teachable approaches and classroom adaptation.", prerequisites: ["ART201"], specialRequirements: ["Required for Art Education concentration"] },
+      { courseCode: "MUSC201", title: "Music Education Foundations", creditHours: 3, department: "Music", level: "undergraduate", description: "Introduction to music education philosophy, child musical development, and performance foundations for future music teachers.", prerequisites: ["Music theory sequence"], specialRequirements: ["Required for Music Education concentration", "Performance audition"] },
+      { courseCode: "MUSC301", title: "Advanced Conducting and Ensemble Management", creditHours: 3, department: "Music", level: "undergraduate", description: "Conducting techniques for school ensembles, rehearsal management, and performance preparation for music educators.", prerequisites: ["MUSC201"], specialRequirements: ["Required for Music Education concentration"] }
+    ];
+
     // Combine all courses
-    const allCourses = [...businessCourses, ...nursingPrerequisites, ...nursingCourses, ...healthSciencesBiologyCourses, ...healthSciencesCourses, ...healthSciencesSupportingCourses];
+    const allCourses = [...businessCourses, ...nursingPrerequisites, ...nursingCourses, ...healthSciencesBiologyCourses, ...healthSciencesCourses, ...healthSciencesSupportingCourses, ...educFoundationCourses, ...studentTeachingCourses, ...specialEducationCourses, ...methodsCourses, ...graduateEducationCourses, ...educationSupportingCourses];
 
     allCourses.forEach((course: any) => {
       const id = randomUUID();
@@ -1230,8 +1297,1076 @@ export class MemStorage implements IStorage {
       }
     ];
 
+    // Moravian University Teacher Education Programs - Comprehensive Degree Requirements
+
+    // BA in Education - Early Childhood Education (Pre-K to Grade 4)
+    const baEducationEarlyChildhoodRequirements = [
+      {
+        degreeLevel: "BA",
+        major: "Education",
+        concentration: "Early Childhood Education",
+        requirementType: "core",
+        category: "Education Foundation",
+        creditHoursRequired: 21,
+        clinicalHoursRequired: 125,
+        sequenceOrder: 1,
+        description: "Core education courses with field observations",
+        requiredCourses: ["EDUC160", "EDUC130", "EDUC140.2", "EDUC244", "EDUC260", "EDUC360", "EDUC365"],
+        minGradeRequired: "C",
+        specialNotes: "Two-step admission process: Step 1 by sophomore year (48 credits, 3.0 GPA). Must complete background check and TB test."
+      },
+      {
+        degreeLevel: "BA",
+        major: "Education",
+        concentration: "Early Childhood Education",
+        requirementType: "major",
+        category: "Early Childhood Methods",
+        creditHoursRequired: 12,
+        clinicalHoursRequired: 80,
+        sequenceOrder: 2,
+        description: "Specialized early childhood teaching methods and inclusive practices",
+        requiredCourses: ["EDUC320", "EDUC534", "EDUC626", "EDUC617"],
+        minGradeRequired: "C",
+        specialNotes: "Post-admission courses. 80 hours field experience in Pre-K to Grade 4 settings."
+      },
+      {
+        degreeLevel: "BA",
+        major: "Education",
+        concentration: "Early Childhood Education",
+        requirementType: "practicum",
+        category: "Student Teaching",
+        creditHoursRequired: 12,
+        clinicalHoursRequired: 600,
+        sequenceOrder: 4,
+        description: "Full-semester student teaching experience",
+        requiredCourses: ["EDUC375", "EDUC377"],
+        minGradeRequired: "B",
+        specialNotes: "Full-time commitment. Cooperating teacher mentorship. Portfolio submission. Praxis II exam required."
+      },
+      {
+        degreeLevel: "BA",
+        major: "Education",
+        concentration: "Early Childhood Education",
+        requirementType: "general_ed",
+        category: "Liberal Arts Core (LinC)",
+        creditHoursRequired: 60,
+        clinicalHoursRequired: 0,
+        sequenceOrder: 1,
+        description: "Moravian University's Liberal Arts Core requirements",
+        minGradeRequired: "C",
+        specialNotes: "Includes mathematics, science, literature, and arts requirements for elementary teachers."
+      },
+      {
+        degreeLevel: "BA",
+        major: "Education",
+        concentration: "Early Childhood Education",
+        requirementType: "major",
+        category: "Content Area Knowledge",
+        creditHoursRequired: 15,
+        clinicalHoursRequired: 0,
+        sequenceOrder: 3,
+        description: "Elementary content specialization",
+        requiredCourses: ["MATH301", "ENG201", "ART201"],
+        alternativeCourses: ["MUSC201", "HIST201"],
+        minGradeRequired: "C",
+        specialNotes: "Must demonstrate competency in all elementary subjects."
+      },
+      {
+        degreeLevel: "BA",
+        major: "Education",
+        concentration: "Early Childhood Education",
+        requirementType: "elective",
+        category: "Free Electives",
+        creditHoursRequired: 8,
+        clinicalHoursRequired: 0,
+        sequenceOrder: 1,
+        description: "Additional courses to complete 128 total credits",
+        specialNotes: "Recommended: child development, literacy, or technology courses"
+      }
+    ];
+
+    // BA in Education - Middle Level Education (Grades 4-8)
+    const baEducationMiddleLevelRequirements = [
+      {
+        degreeLevel: "BA",
+        major: "Education",
+        concentration: "Middle Level Education",
+        requirementType: "core",
+        category: "Education Foundation",
+        creditHoursRequired: 21,
+        clinicalHoursRequired: 125,
+        sequenceOrder: 1,
+        description: "Core education courses with field observations",
+        requiredCourses: ["EDUC160", "EDUC130", "EDUC140.2", "EDUC244", "EDUC260", "EDUC360", "EDUC365"],
+        minGradeRequired: "C",
+        specialNotes: "Two-step admission process: Step 1 by sophomore year (48 credits, 3.0 GPA)"
+      },
+      {
+        degreeLevel: "BA",
+        major: "Education",
+        concentration: "Middle Level Education",
+        requirementType: "major",
+        category: "Middle Level Methods",
+        creditHoursRequired: 12,
+        clinicalHoursRequired: 80,
+        sequenceOrder: 2,
+        description: "Middle school philosophy, interdisciplinary instruction, and adolescent development",
+        requiredCourses: ["EDUC321", "EDUC534", "EDUC626", "EDUC617"],
+        minGradeRequired: "C",
+        specialNotes: "Post-admission courses. 80 hours in Grades 4-8 settings."
+      },
+      {
+        degreeLevel: "BA",
+        major: "Education",
+        concentration: "Middle Level Education",
+        requirementType: "practicum",
+        category: "Student Teaching",
+        creditHoursRequired: 12,
+        clinicalHoursRequired: 600,
+        sequenceOrder: 4,
+        description: "Full-semester student teaching in middle grades",
+        requiredCourses: ["EDUC376", "EDUC378"],
+        minGradeRequired: "B",
+        specialNotes: "Must demonstrate competency in two subject areas for middle level certification"
+      },
+      {
+        degreeLevel: "BA",
+        major: "Education",
+        concentration: "Middle Level Education",
+        requirementType: "general_ed",
+        category: "Liberal Arts Core (LinC)",
+        creditHoursRequired: 60,
+        clinicalHoursRequired: 0,
+        sequenceOrder: 1,
+        description: "Moravian University's Liberal Arts Core requirements",
+        minGradeRequired: "C",
+        specialNotes: "Strong foundation in liberal arts and sciences"
+      },
+      {
+        degreeLevel: "BA",
+        major: "Education",
+        concentration: "Middle Level Education",
+        requirementType: "major",
+        category: "Subject Area Concentrations",
+        creditHoursRequired: 18,
+        clinicalHoursRequired: 0,
+        sequenceOrder: 3,
+        description: "Two subject area concentrations required for middle level certification",
+        minGradeRequired: "C",
+        specialNotes: "Choose two: English/Language Arts, Mathematics, Science, Social Studies"
+      },
+      {
+        degreeLevel: "BA",
+        major: "Education",
+        concentration: "Middle Level Education",
+        requirementType: "elective",
+        category: "Free Electives",
+        creditHoursRequired: 5,
+        clinicalHoursRequired: 0,
+        sequenceOrder: 1,
+        description: "Additional courses to complete 128 total credits",
+        specialNotes: "Recommended: adolescent psychology or subject-specific electives"
+      }
+    ];
+
+    // BA in Education - Secondary Education (Grades 7-12)
+    const baEducationSecondaryRequirements = [
+      {
+        degreeLevel: "BA",
+        major: "Education",
+        concentration: "Secondary Education",
+        requirementType: "core",
+        category: "Education Foundation",
+        creditHoursRequired: 21,
+        clinicalHoursRequired: 125,
+        sequenceOrder: 1,
+        description: "Core education courses with field observations",
+        requiredCourses: ["EDUC160", "EDUC130", "EDUC140.2", "EDUC244", "EDUC260", "EDUC360", "EDUC365"],
+        minGradeRequired: "C",
+        specialNotes: "Two-step admission process required"
+      },
+      {
+        degreeLevel: "BA",
+        major: "Education",
+        concentration: "Secondary Education",
+        requirementType: "major",
+        category: "Secondary Methods",
+        creditHoursRequired: 9,
+        clinicalHoursRequired: 40,
+        sequenceOrder: 2,
+        description: "Subject-specific secondary teaching methods",
+        requiredCourses: ["EDUC534", "EDUC626"],
+        minGradeRequired: "C",
+        specialNotes: "Must complete methods course specific to certification area"
+      },
+      {
+        degreeLevel: "BA",
+        major: "Education",
+        concentration: "Secondary Education",
+        requirementType: "practicum",
+        category: "Student Teaching",
+        creditHoursRequired: 12,
+        clinicalHoursRequired: 600,
+        sequenceOrder: 4,
+        description: "Full-semester student teaching in secondary classroom",
+        requiredCourses: ["EDUC376", "EDUC378"],
+        minGradeRequired: "B",
+        specialNotes: "Must demonstrate subject-area competency through Praxis II"
+      },
+      {
+        degreeLevel: "BA",
+        major: "Education",
+        concentration: "Secondary Education",
+        requirementType: "general_ed",
+        category: "Liberal Arts Core (LinC)",
+        creditHoursRequired: 45,
+        clinicalHoursRequired: 0,
+        sequenceOrder: 1,
+        description: "Moravian University's Liberal Arts Core requirements",
+        minGradeRequired: "C",
+        specialNotes: "Streamlined for secondary education majors"
+      },
+      {
+        degreeLevel: "BA",
+        major: "Education",
+        concentration: "Secondary Education",
+        requirementType: "major",
+        category: "Subject Area Major",
+        creditHoursRequired: 36,
+        clinicalHoursRequired: 0,
+        sequenceOrder: 3,
+        description: "Deep content knowledge in certification subject area",
+        minGradeRequired: "C",
+        specialNotes: "Must complete full major in teaching subject (Biology, English, Math, Social Studies, General Science)"
+      },
+      {
+        degreeLevel: "BA",
+        major: "Education",
+        concentration: "Secondary Education",
+        requirementType: "elective",
+        category: "Free Electives",
+        creditHoursRequired: 5,
+        clinicalHoursRequired: 0,
+        sequenceOrder: 1,
+        description: "Additional courses to complete 128 total credits",
+        specialNotes: "Recommend subject-area electives or education technology"
+      }
+    ];
+
+    // BA in Education - Art Education (P-12)
+    const baArtEducationRequirements = [
+      {
+        degreeLevel: "BA",
+        major: "Education",
+        concentration: "Art Education",
+        requirementType: "core",
+        category: "Education Foundation",
+        creditHoursRequired: 21,
+        clinicalHoursRequired: 125,
+        sequenceOrder: 1,
+        description: "Core education courses with field observations",
+        requiredCourses: ["EDUC160", "EDUC130", "EDUC140.2", "EDUC244", "EDUC260", "EDUC360", "EDUC365"],
+        minGradeRequired: "C",
+        specialNotes: "Two-step admission process required"
+      },
+      {
+        degreeLevel: "BA",
+        major: "Education",
+        concentration: "Art Education",
+        requirementType: "major",
+        category: "Art Education Methods",
+        creditHoursRequired: 12,
+        clinicalHoursRequired: 80,
+        sequenceOrder: 2,
+        description: "Art pedagogy for P-12, studio management, and portfolio assessment",
+        requiredCourses: ["EDUC327", "EDUC534", "EDUC626", "ART201"],
+        minGradeRequired: "C",
+        specialNotes: "Art portfolio submission required. 80 hours in P-12 art classrooms."
+      },
+      {
+        degreeLevel: "BA",
+        major: "Education",
+        concentration: "Art Education",
+        requirementType: "practicum",
+        category: "Student Teaching",
+        creditHoursRequired: 12,
+        clinicalHoursRequired: 600,
+        sequenceOrder: 4,
+        description: "Student teaching in elementary and secondary art classrooms",
+        requiredCourses: ["EDUC375", "EDUC378"],
+        minGradeRequired: "B",
+        specialNotes: "Must complete placements in both elementary and secondary settings for P-12 certification"
+      },
+      {
+        degreeLevel: "BA",
+        major: "Education",
+        concentration: "Art Education",
+        requirementType: "general_ed",
+        category: "Liberal Arts Core (LinC)",
+        creditHoursRequired: 45,
+        clinicalHoursRequired: 0,
+        sequenceOrder: 1,
+        description: "Moravian University's Liberal Arts Core requirements",
+        minGradeRequired: "C",
+        specialNotes: "Emphasizes visual arts and cultural studies"
+      },
+      {
+        degreeLevel: "BA",
+        major: "Education",
+        concentration: "Art Education",
+        requirementType: "major",
+        category: "Studio Art Foundation",
+        creditHoursRequired: 36,
+        clinicalHoursRequired: 0,
+        sequenceOrder: 3,
+        description: "Comprehensive studio art training across multiple media",
+        requiredCourses: ["ART201", "ART301"],
+        minGradeRequired: "C",
+        specialNotes: "Portfolio review required for program admission"
+      },
+      {
+        degreeLevel: "BA",
+        major: "Education",
+        concentration: "Art Education",
+        requirementType: "elective",
+        category: "Art Electives",
+        creditHoursRequired: 12,
+        clinicalHoursRequired: 0,
+        sequenceOrder: 3,
+        description: "Advanced studio courses or art history",
+        specialNotes: "Choose from ceramics, printmaking, digital art, sculpture, or art history"
+      }
+    ];
+
+    // BA in Education - Music Education (P-12)
+    const baMusicEducationRequirements = [
+      {
+        degreeLevel: "BA",
+        major: "Education",
+        concentration: "Music Education",
+        requirementType: "core",
+        category: "Education Foundation",
+        creditHoursRequired: 21,
+        clinicalHoursRequired: 125,
+        sequenceOrder: 1,
+        description: "Core education courses with field observations",
+        requiredCourses: ["EDUC160", "EDUC130", "EDUC140.2", "EDUC244", "EDUC260", "EDUC360", "EDUC365"],
+        minGradeRequired: "C",
+        specialNotes: "Two-step admission process required"
+      },
+      {
+        degreeLevel: "BA",
+        major: "Education",
+        concentration: "Music Education",
+        requirementType: "major",
+        category: "Music Education Methods",
+        creditHoursRequired: 12,
+        clinicalHoursRequired: 80,
+        sequenceOrder: 2,
+        description: "Music pedagogy, ensemble management, and performance assessment",
+        requiredCourses: ["EDUC328", "EDUC534", "MUSC201", "MUSC301"],
+        minGradeRequired: "C",
+        specialNotes: "Performance audition required. 80 hours in P-12 music programs."
+      },
+      {
+        degreeLevel: "BA",
+        major: "Education",
+        concentration: "Music Education",
+        requirementType: "practicum",
+        category: "Student Teaching",
+        creditHoursRequired: 12,
+        clinicalHoursRequired: 600,
+        sequenceOrder: 4,
+        description: "Student teaching in elementary and secondary music programs",
+        requiredCourses: ["EDUC375", "EDUC378"],
+        minGradeRequired: "B",
+        specialNotes: "Must complete placements in both vocal and instrumental settings"
+      },
+      {
+        degreeLevel: "BA",
+        major: "Education",
+        concentration: "Music Education",
+        requirementType: "general_ed",
+        category: "Liberal Arts Core (LinC)",
+        creditHoursRequired: 45,
+        clinicalHoursRequired: 0,
+        sequenceOrder: 1,
+        description: "Moravian University's Liberal Arts Core requirements",
+        minGradeRequired: "C",
+        specialNotes: "Emphasizes music history and cultural studies"
+      },
+      {
+        degreeLevel: "BA",
+        major: "Education",
+        concentration: "Music Education",
+        requirementType: "major",
+        category: "Music Performance and Theory",
+        creditHoursRequired: 36,
+        clinicalHoursRequired: 0,
+        sequenceOrder: 3,
+        description: "Applied music, music theory, and ensemble participation",
+        requiredCourses: ["MUSC201", "MUSC301"],
+        minGradeRequired: "C",
+        specialNotes: "Weekly private lessons and ensemble participation required. Senior recital."
+      },
+      {
+        degreeLevel: "BA",
+        major: "Education",
+        concentration: "Music Education",
+        requirementType: "elective",
+        category: "Music Electives",
+        creditHoursRequired: 12,
+        clinicalHoursRequired: 0,
+        sequenceOrder: 3,
+        description: "Additional music courses or second instrument study",
+        specialNotes: "Recommended: jazz studies, music technology, or music therapy"
+      }
+    ];
+
+    // BA in Education - World Language Education (French/German/Spanish) (P-12)
+    const baWorldLanguageEducationRequirements = [
+      {
+        degreeLevel: "BA",
+        major: "Education",
+        concentration: "World Language Education",
+        requirementType: "core",
+        category: "Education Foundation",
+        creditHoursRequired: 21,
+        clinicalHoursRequired: 125,
+        sequenceOrder: 1,
+        description: "Core education courses with field observations",
+        requiredCourses: ["EDUC160", "EDUC130", "EDUC140.2", "EDUC244", "EDUC260", "EDUC360", "EDUC365"],
+        minGradeRequired: "C",
+        specialNotes: "Two-step admission process required"
+      },
+      {
+        degreeLevel: "BA",
+        major: "Education",
+        concentration: "World Language Education",
+        requirementType: "major",
+        category: "World Language Methods",
+        creditHoursRequired: 12,
+        clinicalHoursRequired: 80,
+        sequenceOrder: 2,
+        description: "Communicative language teaching and proficiency-based instruction",
+        requiredCourses: ["EDUC326", "EDUC534", "EDUC626"],
+        minGradeRequired: "C",
+        specialNotes: "Native or near-native proficiency required. 80 hours in P-12 language classrooms."
+      },
+      {
+        degreeLevel: "BA",
+        major: "Education",
+        concentration: "World Language Education",
+        requirementType: "practicum",
+        category: "Student Teaching",
+        creditHoursRequired: 12,
+        clinicalHoursRequired: 600,
+        sequenceOrder: 4,
+        description: "Student teaching in elementary and secondary language classrooms",
+        requiredCourses: ["EDUC375", "EDUC378"],
+        minGradeRequired: "B",
+        specialNotes: "Must demonstrate advanced proficiency (ACTFL Advanced Low or higher)"
+      },
+      {
+        degreeLevel: "BA",
+        major: "Education",
+        concentration: "World Language Education",
+        requirementType: "general_ed",
+        category: "Liberal Arts Core (LinC)",
+        creditHoursRequired: 42,
+        clinicalHoursRequired: 0,
+        sequenceOrder: 1,
+        description: "Moravian University's Liberal Arts Core requirements",
+        minGradeRequired: "C",
+        specialNotes: "International and cultural studies emphasis"
+      },
+      {
+        degreeLevel: "BA",
+        major: "Education",
+        concentration: "World Language Education",
+        requirementType: "major",
+        category: "Target Language Proficiency",
+        creditHoursRequired: 42,
+        clinicalHoursRequired: 0,
+        sequenceOrder: 3,
+        description: "Advanced language study and cultural competency",
+        minGradeRequired: "C",
+        specialNotes: "Choose French, German, or Spanish. Study abroad strongly encouraged."
+      },
+      {
+        degreeLevel: "BA",
+        major: "Education",
+        concentration: "World Language Education",
+        requirementType: "elective",
+        category: "Language and Culture Electives",
+        creditHoursRequired: 9,
+        clinicalHoursRequired: 0,
+        sequenceOrder: 3,
+        description: "Linguistics, second language acquisition, or cultural studies",
+        specialNotes: "ESL/ELL methodology courses recommended"
+      }
+    ];
+
+    // BA in Education - Special Education (PreK-12)
+    const baSpecialEducationRequirements = [
+      {
+        degreeLevel: "BA",
+        major: "Education",
+        concentration: "Special Education",
+        requirementType: "core",
+        category: "Education Foundation",
+        creditHoursRequired: 21,
+        clinicalHoursRequired: 125,
+        sequenceOrder: 1,
+        description: "Core education courses with field observations",
+        requiredCourses: ["EDUC160", "EDUC130", "EDUC140.2", "EDUC244", "EDUC260", "EDUC360", "EDUC365"],
+        minGradeRequired: "C",
+        specialNotes: "Two-step admission process required"
+      },
+      {
+        degreeLevel: "BA",
+        major: "Education",
+        concentration: "Special Education",
+        requirementType: "major",
+        category: "Special Education Core",
+        creditHoursRequired: 24,
+        clinicalHoursRequired: 120,
+        sequenceOrder: 2,
+        description: "Comprehensive special education identification, intervention, and inclusive practices",
+        requiredCourses: ["EDUC534", "EDUC617", "EDUC618", "EDUC626"],
+        minGradeRequired: "C",
+        specialNotes: "120 hours in special education and inclusive settings. IEP development experience."
+      },
+      {
+        degreeLevel: "BA",
+        major: "Education",
+        concentration: "Special Education",
+        requirementType: "practicum",
+        category: "Student Teaching",
+        creditHoursRequired: 12,
+        clinicalHoursRequired: 600,
+        sequenceOrder: 4,
+        description: "Student teaching in special education and inclusive classrooms",
+        requiredCourses: ["EDUC375", "EDUC378"],
+        minGradeRequired: "B",
+        specialNotes: "Must complete placements across age ranges (PreK-12) and disability categories"
+      },
+      {
+        degreeLevel: "BA",
+        major: "Education",
+        concentration: "Special Education",
+        requirementType: "general_ed",
+        category: "Liberal Arts Core (LinC)",
+        creditHoursRequired: 48,
+        clinicalHoursRequired: 0,
+        sequenceOrder: 1,
+        description: "Moravian University's Liberal Arts Core requirements",
+        minGradeRequired: "C",
+        specialNotes: "Psychology and human development emphasis"
+      },
+      {
+        degreeLevel: "BA",
+        major: "Education",
+        concentration: "Special Education",
+        requirementType: "major",
+        category: "Content Area Knowledge",
+        creditHoursRequired: 18,
+        clinicalHoursRequired: 0,
+        sequenceOrder: 3,
+        description: "Academic content areas for special education instruction",
+        requiredCourses: ["MATH301", "ENG201"],
+        minGradeRequired: "C",
+        specialNotes: "Must demonstrate competency in literacy and mathematics instruction"
+      },
+      {
+        degreeLevel: "BA",
+        major: "Education",
+        concentration: "Special Education",
+        requirementType: "elective",
+        category: "Special Populations Electives",
+        creditHoursRequired: 5,
+        clinicalHoursRequired: 0,
+        sequenceOrder: 3,
+        description: "Specialized courses for specific disability areas",
+        specialNotes: "Choose focus area: autism spectrum, learning disabilities, intellectual disabilities, or emotional support"
+      }
+    ];
+
+    // BA in Education - Biology Education (7-12)
+    const baBiologyEducationRequirements = [
+      {
+        degreeLevel: "BA",
+        major: "Education",
+        concentration: "Biology Education",
+        requirementType: "core",
+        category: "Education Foundation",
+        creditHoursRequired: 21,
+        clinicalHoursRequired: 125,
+        sequenceOrder: 1,
+        description: "Core education courses with field observations",
+        requiredCourses: ["EDUC160", "EDUC130", "EDUC140.2", "EDUC244", "EDUC260", "EDUC360", "EDUC365"],
+        minGradeRequired: "C",
+        specialNotes: "Two-step admission process required"
+      },
+      {
+        degreeLevel: "BA",
+        major: "Education",
+        concentration: "Biology Education",
+        requirementType: "major",
+        category: "Science Education Methods",
+        creditHoursRequired: 9,
+        clinicalHoursRequired: 40,
+        sequenceOrder: 2,
+        description: "Inquiry-based science instruction and laboratory management",
+        requiredCourses: ["EDUC323", "EDUC534", "EDUC626"],
+        minGradeRequired: "C",
+        specialNotes: "40 hours in secondary science classrooms. Safety protocols certification."
+      },
+      {
+        degreeLevel: "BA",
+        major: "Education",
+        concentration: "Biology Education",
+        requirementType: "practicum",
+        category: "Student Teaching",
+        creditHoursRequired: 12,
+        clinicalHoursRequired: 600,
+        sequenceOrder: 4,
+        description: "Student teaching in secondary biology classrooms",
+        requiredCourses: ["EDUC376", "EDUC378"],
+        minGradeRequired: "B",
+        specialNotes: "Praxis II Biology exam required for certification"
+      },
+      {
+        degreeLevel: "BA",
+        major: "Education",
+        concentration: "Biology Education",
+        requirementType: "general_ed",
+        category: "Liberal Arts Core (LinC)",
+        creditHoursRequired: 42,
+        clinicalHoursRequired: 0,
+        sequenceOrder: 1,
+        description: "Moravian University's Liberal Arts Core requirements",
+        minGradeRequired: "C",
+        specialNotes: "Strong foundation in mathematics and physical sciences"
+      },
+      {
+        degreeLevel: "BA",
+        major: "Education",
+        concentration: "Biology Education",
+        requirementType: "major",
+        category: "Biology Content Knowledge",
+        creditHoursRequired: 42,
+        clinicalHoursRequired: 0,
+        sequenceOrder: 3,
+        description: "Comprehensive biology curriculum including lab sciences",
+        requiredCourses: ["BIO101", "BIOL103", "BIOL104", "CHEM108"],
+        minGradeRequired: "C",
+        specialNotes: "Must complete biology major requirements. Strong laboratory component."
+      },
+      {
+        degreeLevel: "BA",
+        major: "Education",
+        concentration: "Biology Education",
+        requirementType: "elective",
+        category: "Science Electives",
+        creditHoursRequired: 6,
+        clinicalHoursRequired: 0,
+        sequenceOrder: 3,
+        description: "Additional science courses to broaden content knowledge",
+        specialNotes: "Environmental science, anatomy, or chemistry courses recommended"
+      }
+    ];
+
+    // BA in Education - English Education (7-12)
+    const baEnglishEducationRequirements = [
+      {
+        degreeLevel: "BA",
+        major: "Education",
+        concentration: "English Education",
+        requirementType: "core",
+        category: "Education Foundation",
+        creditHoursRequired: 21,
+        clinicalHoursRequired: 125,
+        sequenceOrder: 1,
+        description: "Core education courses with field observations",
+        requiredCourses: ["EDUC160", "EDUC130", "EDUC140.2", "EDUC244", "EDUC260", "EDUC360", "EDUC365"],
+        minGradeRequired: "C",
+        specialNotes: "Two-step admission process required"
+      },
+      {
+        degreeLevel: "BA",
+        major: "Education",
+        concentration: "English Education",
+        requirementType: "major",
+        category: "English Education Methods",
+        creditHoursRequired: 9,
+        clinicalHoursRequired: 40,
+        sequenceOrder: 2,
+        description: "Literature instruction and writing workshop model for secondary students",
+        requiredCourses: ["EDUC324", "EDUC534", "EDUC626"],
+        minGradeRequired: "C",
+        specialNotes: "40 hours in secondary English classrooms. Writing portfolio development."
+      },
+      {
+        degreeLevel: "BA",
+        major: "Education",
+        concentration: "English Education",
+        requirementType: "practicum",
+        category: "Student Teaching",
+        creditHoursRequired: 12,
+        clinicalHoursRequired: 600,
+        sequenceOrder: 4,
+        description: "Student teaching in secondary English classrooms",
+        requiredCourses: ["EDUC376", "EDUC378"],
+        minGradeRequired: "B",
+        specialNotes: "Praxis II English Language Arts exam required"
+      },
+      {
+        degreeLevel: "BA",
+        major: "Education",
+        concentration: "English Education",
+        requirementType: "general_ed",
+        category: "Liberal Arts Core (LinC)",
+        creditHoursRequired: 42,
+        clinicalHoursRequired: 0,
+        sequenceOrder: 1,
+        description: "Moravian University's Liberal Arts Core requirements",
+        minGradeRequired: "C",
+        specialNotes: "Strong emphasis on literature, composition, and communication"
+      },
+      {
+        degreeLevel: "BA",
+        major: "Education",
+        concentration: "English Education",
+        requirementType: "major",
+        category: "English Content Knowledge",
+        creditHoursRequired: 42,
+        clinicalHoursRequired: 0,
+        sequenceOrder: 3,
+        description: "Comprehensive English curriculum including literature, composition, and linguistics",
+        requiredCourses: ["ENG101", "ENG201", "ENG301"],
+        minGradeRequired: "C",
+        specialNotes: "Must complete English major requirements with young adult literature focus"
+      },
+      {
+        degreeLevel: "BA",
+        major: "Education",
+        concentration: "English Education",
+        requirementType: "elective",
+        category: "English Electives",
+        creditHoursRequired: 6,
+        clinicalHoursRequired: 0,
+        sequenceOrder: 3,
+        description: "Additional English courses to deepen content knowledge",
+        specialNotes: "Creative writing, linguistics, or media literacy courses recommended"
+      }
+    ];
+
+    // BA in Education - Mathematics Education (7-12)
+    const baMathematicsEducationRequirements = [
+      {
+        degreeLevel: "BA",
+        major: "Education",
+        concentration: "Mathematics Education",
+        requirementType: "core",
+        category: "Education Foundation",
+        creditHoursRequired: 21,
+        clinicalHoursRequired: 125,
+        sequenceOrder: 1,
+        description: "Core education courses with field observations",
+        requiredCourses: ["EDUC160", "EDUC130", "EDUC140.2", "EDUC244", "EDUC260", "EDUC360", "EDUC365"],
+        minGradeRequired: "C",
+        specialNotes: "Two-step admission process required"
+      },
+      {
+        degreeLevel: "BA",
+        major: "Education",
+        concentration: "Mathematics Education",
+        requirementType: "major",
+        category: "Mathematics Education Methods",
+        creditHoursRequired: 9,
+        clinicalHoursRequired: 40,
+        sequenceOrder: 2,
+        description: "Problem-based mathematics teaching and technology integration",
+        requiredCourses: ["EDUC322", "EDUC534", "EDUC626"],
+        minGradeRequired: "C",
+        specialNotes: "40 hours in secondary mathematics classrooms. Graphing calculator and technology proficiency."
+      },
+      {
+        degreeLevel: "BA",
+        major: "Education",
+        concentration: "Mathematics Education",
+        requirementType: "practicum",
+        category: "Student Teaching",
+        creditHoursRequired: 12,
+        clinicalHoursRequired: 600,
+        sequenceOrder: 4,
+        description: "Student teaching in secondary mathematics classrooms",
+        requiredCourses: ["EDUC376", "EDUC378"],
+        minGradeRequired: "B",
+        specialNotes: "Praxis II Mathematics exam required"
+      },
+      {
+        degreeLevel: "BA",
+        major: "Education",
+        concentration: "Mathematics Education",
+        requirementType: "general_ed",
+        category: "Liberal Arts Core (LinC)",
+        creditHoursRequired: 39,
+        clinicalHoursRequired: 0,
+        sequenceOrder: 1,
+        description: "Moravian University's Liberal Arts Core requirements",
+        minGradeRequired: "C",
+        specialNotes: "Strong foundation in sciences and analytical thinking"
+      },
+      {
+        degreeLevel: "BA",
+        major: "Education",
+        concentration: "Mathematics Education",
+        requirementType: "major",
+        category: "Mathematics Content Knowledge",
+        creditHoursRequired: 45,
+        clinicalHoursRequired: 0,
+        sequenceOrder: 3,
+        description: "Comprehensive mathematics curriculum through advanced topics",
+        requiredCourses: ["MATH201", "MATH301", "MATH401"],
+        minGradeRequired: "C",
+        specialNotes: "Must complete calculus sequence and advanced mathematical concepts"
+      },
+      {
+        degreeLevel: "BA",
+        major: "Education",
+        concentration: "Mathematics Education",
+        requirementType: "elective",
+        category: "Mathematics Electives",
+        creditHoursRequired: 6,
+        clinicalHoursRequired: 0,
+        sequenceOrder: 3,
+        description: "Advanced mathematics courses to deepen content knowledge",
+        specialNotes: "Statistics, discrete mathematics, or mathematical modeling recommended"
+      }
+    ];
+
+    // BA in Education - Social Studies Education (7-12)
+    const baSocialStudiesEducationRequirements = [
+      {
+        degreeLevel: "BA",
+        major: "Education",
+        concentration: "Social Studies Education",
+        requirementType: "core",
+        category: "Education Foundation",
+        creditHoursRequired: 21,
+        clinicalHoursRequired: 125,
+        sequenceOrder: 1,
+        description: "Core education courses with field observations",
+        requiredCourses: ["EDUC160", "EDUC130", "EDUC140.2", "EDUC244", "EDUC260", "EDUC360", "EDUC365"],
+        minGradeRequired: "C",
+        specialNotes: "Two-step admission process required"
+      },
+      {
+        degreeLevel: "BA",
+        major: "Education",
+        concentration: "Social Studies Education",
+        requirementType: "major",
+        category: "Social Studies Methods",
+        creditHoursRequired: 9,
+        clinicalHoursRequired: 40,
+        sequenceOrder: 2,
+        description: "Social studies pedagogy and civic engagement instruction",
+        requiredCourses: ["EDUC325", "EDUC534", "EDUC626"],
+        minGradeRequired: "C",
+        specialNotes: "40 hours in secondary social studies classrooms. Primary source instruction methods."
+      },
+      {
+        degreeLevel: "BA",
+        major: "Education",
+        concentration: "Social Studies Education",
+        requirementType: "practicum",
+        category: "Student Teaching",
+        creditHoursRequired: 12,
+        clinicalHoursRequired: 600,
+        sequenceOrder: 4,
+        description: "Student teaching in secondary social studies classrooms",
+        requiredCourses: ["EDUC376", "EDUC378"],
+        minGradeRequired: "B",
+        specialNotes: "Praxis II Social Studies exam required"
+      },
+      {
+        degreeLevel: "BA",
+        major: "Education",
+        concentration: "Social Studies Education",
+        requirementType: "general_ed",
+        category: "Liberal Arts Core (LinC)",
+        creditHoursRequired: 42,
+        clinicalHoursRequired: 0,
+        sequenceOrder: 1,
+        description: "Moravian University's Liberal Arts Core requirements",
+        minGradeRequired: "C",
+        specialNotes: "Strong foundation in history, geography, and political science"
+      },
+      {
+        degreeLevel: "BA",
+        major: "Education",
+        concentration: "Social Studies Education",
+        requirementType: "major",
+        category: "Social Studies Content Knowledge",
+        creditHoursRequired: 42,
+        clinicalHoursRequired: 0,
+        sequenceOrder: 3,
+        description: "Comprehensive social studies curriculum",
+        requiredCourses: ["HIST201", "POLS101"],
+        minGradeRequired: "C",
+        specialNotes: "Must demonstrate competency in history, geography, civics, and economics"
+      },
+      {
+        degreeLevel: "BA",
+        major: "Education",
+        concentration: "Social Studies Education",
+        requirementType: "elective",
+        category: "Social Studies Electives",
+        creditHoursRequired: 6,
+        clinicalHoursRequired: 0,
+        sequenceOrder: 3,
+        description: "Additional social studies courses to broaden content knowledge",
+        specialNotes: "Anthropology, sociology, economics, or international studies recommended"
+      }
+    ];
+
+    // Master of Education (M.Ed.) in Curriculum & Instruction
+    const medCurriculumInstructionRequirements = [
+      {
+        degreeLevel: "MA",
+        major: "Education",
+        concentration: "Curriculum & Instruction",
+        requirementType: "core",
+        category: "Research Foundation",
+        creditHoursRequired: 9,
+        clinicalHoursRequired: 0,
+        sequenceOrder: 1,
+        description: "Educational research methods and curriculum development",
+        requiredCourses: ["EDUC500", "EDUC510", "EDUC540"],
+        minGradeRequired: "B",
+        specialNotes: "2-year online synchronous program for practicing teachers"
+      },
+      {
+        degreeLevel: "MA",
+        major: "Education",
+        concentration: "Curriculum & Instruction",
+        requirementType: "core",
+        category: "Advanced Educational Theory",
+        creditHoursRequired: 9,
+        clinicalHoursRequired: 0,
+        sequenceOrder: 2,
+        description: "Advanced psychology, leadership, and multicultural education",
+        requiredCourses: ["EDUC520", "EDUC530", "EDUC580"],
+        minGradeRequired: "B",
+        specialNotes: "Teaching experience required for enrollment"
+      },
+      {
+        degreeLevel: "MA",
+        major: "Education",
+        concentration: "Curriculum & Instruction",
+        requirementType: "major",
+        category: "Specialization Electives",
+        creditHoursRequired: 9,
+        clinicalHoursRequired: 0,
+        sequenceOrder: 3,
+        description: "Choose specialization area for focused study",
+        requiredCourses: ["EDUC550"],
+        minGradeRequired: "B",
+        specialNotes: "Choose from: literacy education, STEM education, special education, or educational technology"
+      },
+      {
+        degreeLevel: "MA",
+        major: "Education",
+        concentration: "Curriculum & Instruction",
+        requirementType: "core",
+        category: "Capstone Project",
+        creditHoursRequired: 3,
+        clinicalHoursRequired: 0,
+        sequenceOrder: 4,
+        description: "Master's project combining action research or curriculum development",
+        requiredCourses: ["EDUC590"],
+        minGradeRequired: "B",
+        specialNotes: "Advisory committee approval required. Project implemented in current teaching position."
+      }
+    ];
+
+    // Master of Arts in Teaching (MAT) - Alternative Certification
+    const matRequirements = [
+      {
+        degreeLevel: "MA",
+        major: "Education",
+        concentration: "Teaching",
+        requirementType: "core",
+        category: "Education Foundations",
+        creditHoursRequired: 18,
+        clinicalHoursRequired: 100,
+        sequenceOrder: 1,
+        description: "Essential education courses for initial teacher preparation",
+        requiredCourses: ["EDUC130", "EDUC160", "EDUC244", "EDUC260", "EDUC360", "EDUC365"],
+        minGradeRequired: "B",
+        specialNotes: "For career changers seeking initial teaching certification. Background check required."
+      },
+      {
+        degreeLevel: "MA",
+        major: "Education",
+        concentration: "Teaching",
+        requirementType: "major",
+        category: "Subject-Specific Methods",
+        creditHoursRequired: 6,
+        clinicalHoursRequired: 40,
+        sequenceOrder: 2,
+        description: "Teaching methods specific to certification area",
+        minGradeRequired: "B",
+        specialNotes: "Varies by certification area. Elementary, secondary, or special education focus."
+      },
+      {
+        degreeLevel: "MA",
+        major: "Education",
+        concentration: "Teaching",
+        requirementType: "practicum",
+        category: "Student Teaching",
+        creditHoursRequired: 12,
+        clinicalHoursRequired: 600,
+        sequenceOrder: 4,
+        description: "Full-semester supervised teaching experience",
+        requiredCourses: ["EDUC375", "EDUC377"],
+        alternativeCourses: ["EDUC376", "EDUC378"],
+        minGradeRequired: "B",
+        specialNotes: "Full-time commitment. Portfolio submission and Praxis exams required."
+      },
+      {
+        degreeLevel: "MA",
+        major: "Education",
+        concentration: "Teaching",
+        requirementType: "core",
+        category: "Graduate Capstone",
+        creditHoursRequired: 3,
+        clinicalHoursRequired: 0,
+        sequenceOrder: 4,
+        description: "Portfolio development and certification preparation",
+        requiredCourses: ["EDUC595"],
+        minGradeRequired: "B",
+        specialNotes: "Comprehensive portfolio demonstrating teaching competencies"
+      },
+      {
+        degreeLevel: "MA",
+        major: "Education",
+        concentration: "Teaching",
+        requirementType: "elective",
+        category: "Content/Pedagogy Electives",
+        creditHoursRequired: 6,
+        clinicalHoursRequired: 0,
+        sequenceOrder: 3,
+        description: "Additional courses in content area or educational specialization",
+        minGradeRequired: "B",
+        specialNotes: "Course selection depends on certification area and prior academic background"
+      }
+    ];
+
     // Combine all requirements
-    const allRequirements = [...baBusinessRequirements, ...mbaRequirements, ...csRequirements, ...psychRequirements, ...bsnRequirements, ...bsnAcceleratedRequirements, ...rnToBsnRequirements, ...hsPreAthleticTrainingRequirements, ...hsPrePhysicalTherapyRequirements, ...hsPreOccupationalTherapyRequirements, ...hsCommunicationSciencesRequirements];
+    const allRequirements = [...baBusinessRequirements, ...mbaRequirements, ...csRequirements, ...psychRequirements, ...bsnRequirements, ...bsnAcceleratedRequirements, ...rnToBsnRequirements, ...hsPreAthleticTrainingRequirements, ...hsPrePhysicalTherapyRequirements, ...hsPreOccupationalTherapyRequirements, ...hsCommunicationSciencesRequirements, ...baEducationEarlyChildhoodRequirements, ...baEducationMiddleLevelRequirements, ...baEducationSecondaryRequirements, ...baArtEducationRequirements, ...baMusicEducationRequirements, ...baWorldLanguageEducationRequirements, ...baSpecialEducationRequirements, ...baBiologyEducationRequirements, ...baEnglishEducationRequirements, ...baMathematicsEducationRequirements, ...baSocialStudiesEducationRequirements, ...medCurriculumInstructionRequirements, ...matRequirements];
 
     allRequirements.forEach((req: any) => {
       const id = randomUUID();
@@ -1472,6 +2607,248 @@ export class MemStorage implements IStorage {
       academicSystem: "semester",
       preferredCreditSystem: "credit_hours",
       gpa: "3.81", // Excellent SLP program candidate
+      createdAt: new Date()
+    });
+
+    // Moravian University Teacher Education Students - Comprehensive Testing Across All Certification Tracks
+
+    // Pre-Admission Early Childhood Education Student (Sophomore, working toward Step 1 admission)
+    const preAdmissionEarlyChildhoodId = randomUUID();
+    this.students.set(preAdmissionEarlyChildhoodId, {
+      id: preAdmissionEarlyChildhoodId,
+      firstName: "Madison",
+      lastName: "Parker",
+      email: "madison.parker@moravian.edu",
+      studentId: "EDUC001",
+      degreeLevel: "BA",
+      major: "Education", 
+      concentration: "Early Childhood Education",
+      enrollmentYear: 2023,
+      expectedGraduation: "Spring 2027",
+      academicStatus: "active",
+      academicSystem: "semester",
+      preferredCreditSystem: "credit_hours",
+      gpa: "2.85", // Working toward 3.0 GPA for Step 1 admission
+      createdAt: new Date()
+    });
+
+    // Post-Admission Middle Level Education Student (Junior, strong performer in education sequence)
+    const postAdmissionMiddleLevelId = randomUUID();
+    this.students.set(postAdmissionMiddleLevelId, {
+      id: postAdmissionMiddleLevelId,
+      firstName: "Cameron",
+      lastName: "Washington",
+      email: "cameron.washington@moravian.edu",
+      studentId: "EDUC002",
+      degreeLevel: "BA",
+      major: "Education", 
+      concentration: "Middle Level Education",
+      enrollmentYear: 2022,
+      expectedGraduation: "Spring 2026",
+      academicStatus: "active",
+      academicSystem: "semester",
+      preferredCreditSystem: "credit_hours",
+      gpa: "3.42", // Strong student admitted to program
+      createdAt: new Date()
+    });
+
+    // Student Teaching Secondary Mathematics Education Student (Senior in practicum)
+    const studentTeachingMathId = randomUUID();
+    this.students.set(studentTeachingMathId, {
+      id: studentTeachingMathId,
+      firstName: "Jordan",
+      lastName: "Chen",
+      email: "jordan.chen@moravian.edu",
+      studentId: "EDUC003",
+      degreeLevel: "BA",
+      major: "Education", 
+      concentration: "Mathematics Education",
+      enrollmentYear: 2021,
+      expectedGraduation: "Spring 2025",
+      academicStatus: "active",
+      academicSystem: "semester",
+      preferredCreditSystem: "credit_hours",
+      gpa: "3.67", // Excellent student teacher
+      createdAt: new Date()
+    });
+
+    // Art Education Student (Junior, P-12 certification track)
+    const artEducationStudentId = randomUUID();
+    this.students.set(artEducationStudentId, {
+      id: artEducationStudentId,
+      firstName: "Riley",
+      lastName: "Martinez",
+      email: "riley.martinez@moravian.edu",
+      studentId: "EDUC004",
+      degreeLevel: "BA",
+      major: "Education", 
+      concentration: "Art Education",
+      enrollmentYear: 2022,
+      expectedGraduation: "Spring 2026",
+      academicStatus: "active",
+      academicSystem: "semester",
+      preferredCreditSystem: "credit_hours",
+      gpa: "3.55", // Strong visual arts and education student
+      createdAt: new Date()
+    });
+
+    // Music Education Student (Senior, preparing for student teaching)
+    const musicEducationStudentId = randomUUID();
+    this.students.set(musicEducationStudentId, {
+      id: musicEducationStudentId,
+      firstName: "Alex",
+      lastName: "Thompson",
+      email: "alex.thompson@moravian.edu",
+      studentId: "EDUC005",
+      degreeLevel: "BA",
+      major: "Education", 
+      concentration: "Music Education",
+      enrollmentYear: 2021,
+      expectedGraduation: "Spring 2025",
+      academicStatus: "active",
+      academicSystem: "semester",
+      preferredCreditSystem: "credit_hours",
+      gpa: "3.73", // Talented musician and educator
+      createdAt: new Date()
+    });
+
+    // Special Education Student (Junior, dual certification focus)
+    const specialEducationStudentId = randomUUID();
+    this.students.set(specialEducationStudentId, {
+      id: specialEducationStudentId,
+      firstName: "Taylor",
+      lastName: "Garcia",
+      email: "taylor.garcia@moravian.edu",
+      studentId: "EDUC006",
+      degreeLevel: "BA",
+      major: "Education", 
+      concentration: "Special Education",
+      enrollmentYear: 2022,
+      expectedGraduation: "Spring 2026",
+      academicStatus: "active",
+      academicSystem: "semester",
+      preferredCreditSystem: "credit_hours",
+      gpa: "3.61", // Strong special education candidate
+      createdAt: new Date()
+    });
+
+    // Spanish Education Student (Senior, preparing for certification)
+    const spanishEducationStudentId = randomUUID();
+    this.students.set(spanishEducationStudentId, {
+      id: spanishEducationStudentId,
+      firstName: "Isabella",
+      lastName: "Rodriguez",
+      email: "isabella.rodriguez@moravian.edu",
+      studentId: "EDUC007",
+      degreeLevel: "BA",
+      major: "Education", 
+      concentration: "World Language Education",
+      enrollmentYear: 2021,
+      expectedGraduation: "Spring 2025",
+      academicStatus: "active",
+      academicSystem: "semester",
+      preferredCreditSystem: "credit_hours",
+      gpa: "3.79", // Native speaker with strong pedagogical skills
+      createdAt: new Date()
+    });
+
+    // Biology Education Student (Junior, future science teacher)
+    const biologyEducationStudentId = randomUUID();
+    this.students.set(biologyEducationStudentId, {
+      id: biologyEducationStudentId,
+      firstName: "Morgan",
+      lastName: "Johnson",
+      email: "morgan.johnson@moravian.edu",
+      studentId: "EDUC008",
+      degreeLevel: "BA",
+      major: "Education", 
+      concentration: "Biology Education",
+      enrollmentYear: 2022,
+      expectedGraduation: "Spring 2026",
+      academicStatus: "active",
+      academicSystem: "semester",
+      preferredCreditSystem: "credit_hours",
+      gpa: "3.48", // Strong science background with education passion
+      createdAt: new Date()
+    });
+
+    // English Education Student (Senior, literature focus)
+    const englishEducationStudentId = randomUUID();
+    this.students.set(englishEducationStudentId, {
+      id: englishEducationStudentId,
+      firstName: "Avery",
+      lastName: "Miller",
+      email: "avery.miller@moravian.edu",
+      studentId: "EDUC009",
+      degreeLevel: "BA",
+      major: "Education", 
+      concentration: "English Education",
+      enrollmentYear: 2021,
+      expectedGraduation: "Spring 2025",
+      academicStatus: "active",
+      academicSystem: "semester",
+      preferredCreditSystem: "credit_hours",
+      gpa: "3.82", // Exceptional writer and future English teacher
+      createdAt: new Date()
+    });
+
+    // Social Studies Education Student (Junior, civics focus)
+    const socialStudiesEducationStudentId = randomUUID();
+    this.students.set(socialStudiesEducationStudentId, {
+      id: socialStudiesEducationStudentId,
+      firstName: "Dakota",
+      lastName: "Williams",
+      email: "dakota.williams@moravian.edu",
+      studentId: "EDUC010",
+      degreeLevel: "BA",
+      major: "Education", 
+      concentration: "Social Studies Education",
+      enrollmentYear: 2022,
+      expectedGraduation: "Spring 2026",
+      academicStatus: "active",
+      academicSystem: "semester",
+      preferredCreditSystem: "credit_hours",
+      gpa: "3.56", // Passionate about history and civic engagement
+      createdAt: new Date()
+    });
+
+    // Master of Education (M.Ed.) Student - Practicing Teacher
+    const medStudentId = randomUUID();
+    this.students.set(medStudentId, {
+      id: medStudentId,
+      firstName: "Sarah",
+      lastName: "Davis",
+      email: "sarah.davis@moravian.edu",
+      studentId: "MEDUC001",
+      degreeLevel: "MA",
+      major: "Education", 
+      concentration: "Curriculum & Instruction",
+      enrollmentYear: 2024,
+      expectedGraduation: "Summer 2026",
+      academicStatus: "active",
+      academicSystem: "semester",
+      preferredCreditSystem: "credit_hours",
+      gpa: "3.91", // Experienced teacher pursuing advanced degree
+      createdAt: new Date()
+    });
+
+    // Master of Arts in Teaching (MAT) Student - Career Changer
+    const matStudentId = randomUUID();
+    this.students.set(matStudentId, {
+      id: matStudentId,
+      firstName: "Michael",
+      lastName: "Anderson",
+      email: "michael.anderson@moravian.edu",
+      studentId: "MAT001",
+      degreeLevel: "MA",
+      major: "Education", 
+      concentration: "Teaching",
+      enrollmentYear: 2024,
+      expectedGraduation: "Spring 2026",
+      academicStatus: "active",
+      academicSystem: "semester",
+      preferredCreditSystem: "credit_hours",
+      gpa: "3.71", // Career changer from business to teaching
       createdAt: new Date()
     });
 

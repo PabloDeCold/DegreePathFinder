@@ -137,7 +137,7 @@ export const insertCourseSchema = createInsertSchema(courses).omit({
 }).extend({
   creditSystem: creditSystemSchema.optional(),
   creditValue: z.number().min(0.5).max(20).optional(),
-  clinicalHours: z.number().min(0).max(500).optional(),
+  clinicalHours: z.number().min(0).max(800).optional(), // Increased for student teaching (up to 800 hours)
   labHours: z.number().min(0).max(100).optional(),
   practicum: z.number().min(0).max(1).optional(),
 });
@@ -158,7 +158,7 @@ export const insertStudentEnrollmentSchema = createInsertSchema(studentEnrollmen
   academicSystem: academicSystemSchema.optional(),
   originalCreditValue: z.number().min(0).max(20).optional(),
   originalCreditSystem: creditSystemSchema.optional(),
-  clinicalHoursCompleted: z.number().min(0).max(500).optional(),
+  clinicalHoursCompleted: z.number().min(0).max(800).optional(), // Increased for student teaching
   practiceHours: z.number().min(0).max(200).optional(),
 });
 
