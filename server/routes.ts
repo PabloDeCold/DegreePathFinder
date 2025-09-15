@@ -1,10 +1,138 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
+import multer from "multer";
+import * as fs from "fs";
 import { storage } from "./storage";
-import { whatIfRequestSchema } from "@shared/schema";
+import { analyzeTranscript, analyzeTranscriptImage } from "./gemini";
+import { whatIfRequestSchema, uploadTranscriptRequestSchema } from "@shared/schema";
 import { ZodError } from "zod";
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  // Configure multer for file uploads
+  const upload = multer({ 
+    dest: '/tmp/uploads/',
+    limits: { fileSize: 10 * 1024 * 1024 }, // 10MB limit
+    fileFilter: (req, file, cb) => {
+      // Accept text files and common image formats for transcripts
+      const allowedTypes = [
+        'text/plain',
+        'application/pdf', 
+        'image/jpeg',
+        'image/png',
+        'image/gif',
+        'image/bmp'
+      ];
+      if (allowedTypes.includes(file.mimetype)) {
+        cb(null, true);
+      } else {
+        cb(new Error('Unsupported file type. Please upload text files or images (JPG, PNG, GIF, BMP).'));
+      }
+    }
+  });
+
+  // Transcript Upload Routes
+  
+  // POST /api/upload-transcript - Upload and analyze transcript
+  app.post("/api/upload-transcript", upload.single('transcript'), async (req, res) => {
+    try {
+      const requestData = {
+        ...req.body,
+        autoCreateStudent: req.body.autoCreateStudent === 'true',
+        autoCreateCourses: req.body.autoCreateCourses === 'true', 
+        autoEnrollCourses: req.body.autoEnrollCourses === 'true'
+      };
+
+      // Validate request body
+      const validatedRequest = uploadTranscriptRequestSchema.parse(requestData);
+      
+      let analysis;
+      
+      if (req.file) {
+        // Handle file upload (image or text file)
+        const filePath = req.file.path;
+        const mimeType = req.file.mimetype;
+        
+        try {
+          if (mimeType.startsWith('image/')) {
+            // Process image transcript
+            analysis = await analyzeTranscriptImage(filePath);
+          } else if (mimeType === 'text/plain') {
+            // Process text file
+            const transcriptText = fs.readFileSync(filePath, 'utf-8');
+            analysis = await analyzeTranscript(transcriptText);
+          } else {
+            return res.status(400).json({ 
+              error: "Unsupported file type. Currently supports text files and images." 
+            });
+          }
+        } finally {
+          // Clean up uploaded file
+          if (fs.existsSync(filePath)) {
+            fs.unlinkSync(filePath);
+          }
+        }
+      } else if (validatedRequest.transcriptText) {
+        // Process transcript text directly
+        analysis = await analyzeTranscript(validatedRequest.transcriptText);
+      } else {
+        return res.status(400).json({ 
+          error: "Either upload a transcript file or provide transcript text" 
+        });
+      }
+
+      // Process the analysis and create/update records
+      const result = await storage.processTranscriptAnalysis(validatedRequest, analysis);
+      
+      res.json(result);
+    } catch (error) {
+      console.error("Error processing transcript:", error);
+      
+      if (error instanceof ZodError) {
+        return res.status(400).json({ 
+          error: "Invalid request data",
+          details: error.errors 
+        });
+      }
+      
+      if (error instanceof Error) {
+        return res.status(500).json({ 
+          error: "Failed to process transcript", 
+          message: error.message 
+        });
+      }
+      
+      res.status(500).json({ error: "Failed to process transcript" });
+    }
+  });
+
+  // POST /api/analyze-transcript-text - Analyze transcript text without saving
+  app.post("/api/analyze-transcript-text", async (req, res) => {
+    try {
+      const { transcriptText } = req.body;
+      
+      if (!transcriptText || typeof transcriptText !== 'string') {
+        return res.status(400).json({ 
+          error: "transcriptText is required and must be a string" 
+        });
+      }
+
+      const analysis = await analyzeTranscript(transcriptText);
+      
+      res.json({ success: true, analysis });
+    } catch (error) {
+      console.error("Error analyzing transcript text:", error);
+      
+      if (error instanceof Error) {
+        return res.status(500).json({ 
+          error: "Failed to analyze transcript", 
+          message: error.message 
+        });
+      }
+      
+      res.status(500).json({ error: "Failed to analyze transcript" });
+    }
+  });
+
   // What-If Analysis Routes
   
   // GET /api/programs - List all available degree programs

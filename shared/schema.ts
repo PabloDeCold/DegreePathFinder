@@ -123,6 +123,56 @@ export interface AvailableProgram {
   isActive: boolean;
 }
 
+// Transcript analysis types
+export const transcriptAnalysisSchema = z.object({
+  institutionName: z.string(),
+  studentName: z.string(),
+  studentId: z.string(),
+  degreeLevel: z.enum(["AA", "BA", "MA", "PhD", "unknown"]),
+  major: z.string(),
+  concentration: z.string().optional(),
+  gpa: z.number().optional(),
+  totalCredits: z.number(),
+  graduationDate: z.string().optional(),
+  transferCredits: z.number().optional(),
+  courses: z.array(z.object({
+    courseCode: z.string(),
+    title: z.string(),
+    credits: z.number(),
+    grade: z.string(),
+    gradePoints: z.number().optional(),
+    semester: z.string(),
+    year: z.number(),
+    department: z.string(),
+    transferCredit: z.boolean().optional(),
+  })),
+});
+
+export type TranscriptAnalysis = z.infer<typeof transcriptAnalysisSchema>;
+
+export const uploadTranscriptRequestSchema = z.object({
+  studentId: z.string(),
+  transcriptText: z.string().optional(),
+  fileName: z.string().optional(),
+  autoCreateStudent: z.boolean().default(true),
+  autoCreateCourses: z.boolean().default(true),
+  autoEnrollCourses: z.boolean().default(true),
+});
+
+export type UploadTranscriptRequest = z.infer<typeof uploadTranscriptRequestSchema>;
+
+export const uploadTranscriptResultSchema = z.object({
+  success: z.boolean(),
+  analysis: transcriptAnalysisSchema.optional(),
+  message: z.string(),
+  createdStudent: z.boolean().default(false),
+  createdCourses: z.number().default(0),
+  enrolledCourses: z.number().default(0),
+  errors: z.array(z.string()).default([]),
+});
+
+export type UploadTranscriptResult = z.infer<typeof uploadTranscriptResultSchema>;
+
 // Credit overlap analysis for course mapping
 export interface CreditOverlap {
   courseCode: string;

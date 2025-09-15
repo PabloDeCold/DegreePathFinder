@@ -14,7 +14,10 @@ import {
   type CreditOverlap,
   type RemainingRequirement,
   type TimelineImpact,
-  type ActionableInsight
+  type ActionableInsight,
+  type TranscriptAnalysis,
+  type UploadTranscriptRequest,
+  type UploadTranscriptResult
 } from "@shared/schema";
 import { randomUUID } from "crypto";
 
@@ -47,6 +50,9 @@ export interface IStorage {
   // What-If Analysis
   listPrograms(): Promise<AvailableProgram[]>;
   analyzeWhatIf(request: WhatIfRequest): Promise<WhatIfResult>;
+  
+  // Transcript Analysis
+  processTranscriptAnalysis(request: UploadTranscriptRequest, analysis: TranscriptAnalysis): Promise<UploadTranscriptResult>;
 }
 
 export class MemStorage implements IStorage {
@@ -667,6 +673,107 @@ export class MemStorage implements IStorage {
     }
 
     return insights;
+  }
+
+  // Transcript Analysis
+  async processTranscriptAnalysis(request: UploadTranscriptRequest, analysis: TranscriptAnalysis): Promise<UploadTranscriptResult> {
+    const result: UploadTranscriptResult = {
+      success: false,
+      message: "Transcript processing failed",
+      createdStudent: false,
+      createdCourses: 0,
+      enrolledCourses: 0,
+      errors: []
+    };
+
+    try {
+      // Check if student exists
+      let existingStudent = await this.getStudentByStudentId(analysis.studentId);
+      
+      if (!existingStudent && request.autoCreateStudent) {
+        // Create new student based on transcript analysis
+        const studentData: InsertStudent = {
+          firstName: analysis.studentName.split(' ')[0] || 'Unknown',
+          lastName: analysis.studentName.split(' ').slice(1).join(' ') || 'Student',
+          email: `${analysis.studentId.toLowerCase()}@${analysis.institutionName.toLowerCase().replace(/\s+/g, '')}.edu`,
+          studentId: analysis.studentId,
+          degreeLevel: analysis.degreeLevel !== 'unknown' ? analysis.degreeLevel : 'BA',
+          major: analysis.major,
+          concentration: analysis.concentration || null,
+          enrollmentYear: Math.min(...analysis.courses.map(c => c.year)),
+          expectedGraduation: analysis.graduationDate || null,
+          academicStatus: "active",
+          gpa: analysis.gpa?.toString() || null
+        };
+
+        existingStudent = await this.createStudent(studentData);
+        result.createdStudent = true;
+      }
+
+      if (!existingStudent) {
+        result.errors.push("Student not found and auto-create is disabled");
+        return result;
+      }
+
+      let createdCoursesCount = 0;
+      let enrolledCoursesCount = 0;
+
+      // Process courses from transcript
+      for (const transcriptCourse of analysis.courses) {
+        let course = await this.getCourseByCode(transcriptCourse.courseCode);
+        
+        if (!course && request.autoCreateCourses) {
+          // Create new course
+          const courseData: InsertCourse = {
+            courseCode: transcriptCourse.courseCode,
+            title: transcriptCourse.title,
+            description: `Course from ${analysis.institutionName} transcript`,
+            creditHours: transcriptCourse.credits,
+            prerequisites: null,
+            department: transcriptCourse.department,
+            level: transcriptCourse.year <= 2 ? 'undergraduate' : 'graduate',
+            isActive: 1
+          };
+
+          course = await this.createCourse(courseData);
+          createdCoursesCount++;
+        }
+
+        if (course && request.autoEnrollCourses) {
+          // Check if enrollment already exists
+          const existingEnrollments = await this.getStudentEnrollments(existingStudent.id);
+          const alreadyEnrolled = existingEnrollments.some(e => e.courseId === course.id);
+
+          if (!alreadyEnrolled) {
+            // Create enrollment
+            const enrollmentData: InsertStudentEnrollment = {
+              studentId: existingStudent.id,
+              courseId: course.id,
+              semester: transcriptCourse.semester,
+              year: transcriptCourse.year,
+              grade: transcriptCourse.grade,
+              gradePoints: transcriptCourse.gradePoints?.toString() || null,
+              status: "completed",
+              transferCredit: transcriptCourse.transferCredit ? 1 : 0
+            };
+
+            await this.createStudentEnrollment(enrollmentData);
+            enrolledCoursesCount++;
+          }
+        }
+      }
+
+      result.success = true;
+      result.analysis = analysis;
+      result.message = `Successfully processed transcript for ${analysis.studentName}`;
+      result.createdCourses = createdCoursesCount;
+      result.enrolledCourses = enrolledCoursesCount;
+
+    } catch (error) {
+      result.errors.push(error instanceof Error ? error.message : "Unknown error occurred");
+    }
+
+    return result;
   }
 }
 
