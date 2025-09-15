@@ -27,14 +27,14 @@ export default function Settings() {
   };
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="p-6 space-y-6 slide-up">
       <div>
-        <h1 className="text-2xl font-semibold" data-testid="heading-settings">Settings</h1>
+        <h1 className="text-2xl font-bold gradient-text" data-testid="heading-settings">Settings</h1>
         <p className="text-muted-foreground">Manage your account preferences and system settings</p>
       </div>
 
       {/* Profile Settings */}
-      <Card data-testid="card-profile-settings">
+      <Card data-testid="card-profile-settings" className="card-hover hover-elevate">
         <CardHeader>
           <CardTitle>Profile Information</CardTitle>
         </CardHeader>
@@ -84,7 +84,7 @@ export default function Settings() {
       </Card>
 
       {/* Academic Settings */}
-      <Card data-testid="card-academic-settings">
+      <Card data-testid="card-academic-settings" className="card-hover hover-elevate">
         <CardHeader>
           <CardTitle>Academic Preferences</CardTitle>
         </CardHeader>
@@ -119,7 +119,7 @@ export default function Settings() {
       </Card>
 
       {/* Notification Settings */}
-      <Card data-testid="card-notification-settings">
+      <Card data-testid="card-notification-settings" className="card-hover hover-elevate">
         <CardHeader>
           <CardTitle>Notification Preferences</CardTitle>
         </CardHeader>
@@ -167,7 +167,7 @@ export default function Settings() {
       </Card>
 
       {/* Appearance Settings */}
-      <Card data-testid="card-appearance-settings">
+      <Card data-testid="card-appearance-settings" className="card-hover hover-elevate">
         <CardHeader>
           <CardTitle>Appearance</CardTitle>
         </CardHeader>
@@ -185,7 +185,7 @@ export default function Settings() {
       </Card>
 
       {/* Data Management */}
-      <Card data-testid="card-data-management">
+      <Card data-testid="card-data-management" className="card-hover hover-elevate">
         <CardHeader>
           <CardTitle>Data Management</CardTitle>
         </CardHeader>

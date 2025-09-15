@@ -116,7 +116,7 @@ export default function Requirements() {
   };
 
   return (
-    <div className="p-6">
+    <div className="p-6 slide-up">
       <DegreeRequirements 
         requirements={mockRequirements}
         courses={mockCourses}

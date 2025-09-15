@@ -77,26 +77,26 @@ export default function CourseTable({
   };
 
   return (
-    <Card data-testid="card-course-table">
+    <Card data-testid="card-course-table" className="card-hover glass-effect slide-up">
       <CardHeader>
-        <CardTitle>Course Catalog</CardTitle>
+        <CardTitle className="text-xl font-bold gradient-text">Course Catalog</CardTitle>
         
         {/* Search and Filters */}
-        <div className="flex flex-col sm:flex-row gap-4">
+        <div className="flex flex-col sm:flex-row gap-4 slide-up">
           <div className="relative flex-1">
-            <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+            <Search className="absolute left-3 top-3 h-5 w-5 text-primary" />
             <Input
               placeholder="Search courses by code, title, or department..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="pl-9"
+              className="pl-9 hover-elevate font-medium"
               data-testid="input-course-search"
             />
           </div>
           
           <div className="flex gap-2">
             <Select value={departmentFilter} onValueChange={setDepartmentFilter}>
-              <SelectTrigger className="w-40" data-testid="select-department-filter">
+              <SelectTrigger className="w-40 hover-elevate font-medium" data-testid="select-department-filter">
                 <SelectValue placeholder="Department" />
               </SelectTrigger>
               <SelectContent>
@@ -108,7 +108,7 @@ export default function CourseTable({
             </Select>
 
             <Select value={levelFilter} onValueChange={setLevelFilter}>
-              <SelectTrigger className="w-36" data-testid="select-level-filter">
+              <SelectTrigger className="w-36 hover-elevate font-medium" data-testid="select-level-filter">
                 <SelectValue placeholder="Level" />
               </SelectTrigger>
               <SelectContent>
@@ -141,7 +141,7 @@ export default function CourseTable({
                 const enrollment = enrollments.find(e => e.courseId === course.id);
                 
                 return (
-                  <TableRow key={course.id} data-testid={`row-course-${course.courseCode}`}>
+                  <TableRow key={course.id} className="hover-elevate" data-testid={`row-course-${course.courseCode}`}>
                     <TableCell className="font-mono font-medium" data-testid={`text-course-code-${course.courseCode}`}>
                       {course.courseCode}
                     </TableCell>

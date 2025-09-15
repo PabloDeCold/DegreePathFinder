@@ -70,11 +70,11 @@ export default function Audit() {
   };
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="p-6 space-y-6 slide-up">
       {/* Header */}
-      <div className="flex justify-between items-start">
+      <div className="flex justify-between items-start slide-up">
         <div>
-          <h1 className="text-2xl font-semibold" data-testid="heading-audit-report">
+          <h1 className="text-2xl font-bold gradient-text" data-testid="heading-audit-report">
             Degree Audit Report
           </h1>
           <p className="text-muted-foreground">Generated on {auditDate}</p>
@@ -100,7 +100,7 @@ export default function Audit() {
       </div>
 
       {/* Student Information */}
-      <Card data-testid="card-student-info">
+      <Card data-testid="card-student-info" className="card-hover hover-elevate">
         <CardHeader>
           <CardTitle>Student Information</CardTitle>
         </CardHeader>
@@ -121,14 +121,14 @@ export default function Audit() {
       </Card>
 
       {/* Overall Progress Summary */}
-      <Card data-testid="card-progress-summary">
+      <Card data-testid="card-progress-summary" className="card-hover gradient-bg border-0">
         <CardHeader>
           <CardTitle>Degree Progress Summary</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
             <div className="text-center">
-              <div className="text-3xl font-bold text-primary" data-testid="text-completion-percent">
+              <div className="text-3xl font-bold text-white bounce-gentle" data-testid="text-completion-percent">
                 {completionPercentage}%
               </div>
               <p className="text-sm text-muted-foreground">Completion</p>

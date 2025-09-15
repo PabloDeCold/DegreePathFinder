@@ -122,9 +122,9 @@ export default function Transcript() {
   };
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="p-6 space-y-6 slide-up">
       <div>
-        <h1 className="text-2xl font-semibold" data-testid="heading-transcript">Academic Transcript</h1>
+        <h1 className="text-2xl font-bold gradient-text" data-testid="heading-transcript">Academic Transcript</h1>
         <p className="text-muted-foreground">Complete academic history and course records</p>
       </div>
 
@@ -139,8 +139,8 @@ export default function Transcript() {
           return (semesterOrder[semesterA as keyof typeof semesterOrder] || 0) - 
                  (semesterOrder[semesterB as keyof typeof semesterOrder] || 0);
         })
-        .map(([semester, enrollments]) => (
-          <Card key={semester} data-testid={`card-semester-${semester.replace(' ', '-')}`}>
+        .map(([semester, enrollments], index) => (
+          <Card key={semester} className="card-hover hover-elevate" style={{animationDelay: `${index * 100}ms`}} data-testid={`card-semester-${semester.replace(' ', '-')}`}>
             <CardHeader>
               <div className="flex justify-between items-center">
                 <CardTitle data-testid={`title-semester-${semester.replace(' ', '-')}`}>{semester}</CardTitle>

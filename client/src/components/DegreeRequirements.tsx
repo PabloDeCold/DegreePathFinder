@@ -96,9 +96,9 @@ export default function DegreeRequirements({
   };
 
   return (
-    <Card data-testid="card-degree-requirements">
+    <Card data-testid="card-degree-requirements" className="card-hover glass-effect slide-up">
       <CardHeader>
-        <CardTitle>Degree Requirements</CardTitle>
+        <CardTitle className="text-xl font-bold gradient-text">Degree Requirements</CardTitle>
       </CardHeader>
       <CardContent className="space-y-6">
         {Object.entries(groupedRequirements).map(([categoryKey, reqGroup]) => {
@@ -112,7 +112,7 @@ export default function DegreeRequirements({
           const requirementType = categoryKey.split('-')[0];
 
           return (
-            <div key={categoryKey} className="border rounded-lg p-4" data-testid={`requirement-category-${categoryKey}`}>
+            <div key={categoryKey} className="border rounded-lg p-4 hover-elevate slide-up" style={{animationDelay: `${Object.keys(groupedRequirements).indexOf(categoryKey) * 100}ms`}} data-testid={`requirement-category-${categoryKey}`}>
               <Collapsible open={isExpanded} onOpenChange={() => toggleCategory(categoryKey)}>
                 <CollapsibleTrigger asChild>
                   <Button 
@@ -123,7 +123,7 @@ export default function DegreeRequirements({
                     <div className="flex items-center gap-3">
                       {isExpanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
                       <div className="text-left">
-                        <h3 className="font-semibold" data-testid={`text-category-name-${categoryKey}`}>
+                        <h3 className="font-bold gradient-text" data-testid={`text-category-name-${categoryKey}`}>
                           {categoryName}
                         </h3>
                         <p className="text-sm text-muted-foreground">
@@ -134,6 +134,7 @@ export default function DegreeRequirements({
                     <div className="flex items-center gap-3">
                       <Badge 
                         variant={progressPercent === 100 ? "default" : "secondary"}
+                        className={progressPercent === 100 ? "pulse-glow" : ""}
                         data-testid={`badge-progress-${categoryKey}`}
                       >
                         {progressPercent}%
@@ -144,7 +145,7 @@ export default function DegreeRequirements({
 
                 {/* Progress bar */}
                 <div className="mt-3 space-y-2">
-                  <Progress value={progressPercent} />
+                  <Progress value={progressPercent} className="progress-glow" />
                   <div className="flex justify-between text-xs text-muted-foreground">
                     <span>Completed: {progress.completed} credits</span>
                     {progress.inProgress > 0 && <span>In Progress: {progress.inProgress} credits</span>}
@@ -155,7 +156,7 @@ export default function DegreeRequirements({
                 <CollapsibleContent className="mt-4">
                   <div className="space-y-4">
                     {reqGroup.map((req) => (
-                      <div key={req.id} className="bg-muted/30 rounded-lg p-4" data-testid={`requirement-${req.id}`}>
+                      <div key={req.id} className="bg-muted/30 rounded-lg p-4 hover-elevate" data-testid={`requirement-${req.id}`}>
                         <div className="flex justify-between items-start mb-3">
                           <div>
                             <h4 className="font-medium" data-testid={`text-requirement-description-${req.id}`}>
