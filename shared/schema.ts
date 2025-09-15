@@ -111,3 +111,106 @@ export interface StudentProgress {
   };
   estimatedGraduation: string;
 }
+
+// Available degree programs for What-If analysis
+export interface AvailableProgram {
+  id: string;
+  degreeLevel: DegreeLevel;
+  major: string;
+  concentration?: string;
+  totalCreditsRequired: number;
+  description: string;
+  isActive: boolean;
+}
+
+// Credit overlap analysis for course mapping
+export interface CreditOverlap {
+  courseCode: string;
+  courseTitle: string;
+  creditHours: number;
+  currentRequirementCategory: string;
+  targetRequirementCategory: string;
+  transferable: boolean;
+  reason?: string; // Why not transferable if applicable
+}
+
+// Remaining requirements after credit transfer
+export interface RemainingRequirement {
+  requirementType: RequirementType;
+  category: string;
+  creditHoursRequired: number;
+  creditHoursRemaining: number;
+  requiredCourses: string[];
+  suggestedCourses: string[];
+  priority: "high" | "medium" | "low";
+}
+
+// Timeline impact analysis
+export interface TimelineImpact {
+  currentGraduation: string;
+  targetGraduation: string;
+  additionalSemesters: number;
+  additionalCredits: number;
+  feasibilityScore: number; // 0-100
+  recommendedPath: "feasible" | "challenging" | "requires_summer" | "not_recommended";
+}
+
+// Actionable insights for decision making
+export interface ActionableInsight {
+  type: "gap" | "opportunity" | "prerequisite" | "timeline";
+  title: string;
+  description: string;
+  impact: "high" | "medium" | "low";
+  actionRequired: string;
+  estimatedEffort: "minimal" | "moderate" | "significant";
+}
+
+// What-If analysis request
+export const whatIfRequestSchema = z.object({
+  studentId: z.string(),
+  targetDegreeLevel: z.enum(["AA", "BA", "MA", "PhD"]),
+  targetMajor: z.string(),
+  targetConcentration: z.string().optional(),
+  avgCreditsPerTerm: z.number().min(6).max(21).default(15),
+  includeTimeline: z.boolean().default(true),
+  includeInsights: z.boolean().default(true),
+});
+
+export type WhatIfRequest = z.infer<typeof whatIfRequestSchema>;
+
+// What-If analysis result
+export interface WhatIfResult {
+  requestId: string;
+  studentId: string;
+  currentProgram: {
+    degreeLevel: DegreeLevel;
+    major: string;
+    concentration?: string;
+    creditsEarned: number;
+    creditsInProgress: number;
+    totalRequired: number;
+    progressPercent: number;
+  };
+  targetProgram: {
+    degreeLevel: DegreeLevel;
+    major: string;
+    concentration?: string;
+    totalRequired: number;
+  };
+  creditAnalysis: {
+    totalEarnedCredits: number;
+    transferableCredits: number;
+    nonTransferableCredits: number;
+    additionalCreditsNeeded: number;
+    transferEfficiency: number; // Percentage of credits that transfer
+    overlaps: CreditOverlap[];
+  };
+  requirementAnalysis: {
+    completedRequirements: RemainingRequirement[];
+    remainingRequirements: RemainingRequirement[];
+    totalRemainingCredits: number;
+  };
+  timelineImpact?: TimelineImpact;
+  insights?: ActionableInsight[];
+  generatedAt: string;
+}

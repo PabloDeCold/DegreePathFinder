@@ -1,4 +1,4 @@
-import { GraduationCap, BookOpen, FileText, ClipboardList, Settings, Home, Calendar, Clock } from "lucide-react";
+import { GraduationCap, BookOpen, FileText, ClipboardList, Settings, Home, Calendar, Clock, Calculator } from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
@@ -46,6 +46,11 @@ const menuItems = [
     title: "Audit Report",
     url: "/audit",
     icon: ClipboardList,
+  },
+  {
+    title: "What-If Analysis",
+    url: "/what-if",
+    icon: Calculator,
   },
   {
     title: "Settings",

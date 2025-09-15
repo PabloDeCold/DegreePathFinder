@@ -14,6 +14,7 @@ import Planning from "@/pages/Planning";
 import Timeline from "@/pages/Timeline";
 import Transcript from "@/pages/Transcript";
 import Audit from "@/pages/Audit";
+import WhatIf from "@/pages/WhatIf";
 import Settings from "@/pages/Settings";
 import NotFound from "@/pages/not-found";
 
@@ -27,6 +28,7 @@ function Router() {
       <Route path="/timeline" component={Timeline} />
       <Route path="/transcript" component={Transcript} />
       <Route path="/audit" component={Audit} />
+      <Route path="/what-if" component={WhatIf} />
       <Route path="/settings" component={Settings} />
       <Route component={NotFound} />
     </Switch>
