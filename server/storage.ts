@@ -244,6 +244,12 @@ export class MemStorage implements IStorage {
       id,
       description: insertCourse.description || null,
       prerequisites: insertCourse.prerequisites || null,
+      corequisites: insertCourse.corequisites || null,
+      clinicalHours: insertCourse.clinicalHours || 0,
+      labHours: insertCourse.labHours || 0,
+      practicum: insertCourse.practicum || 0,
+      courseType: insertCourse.courseType || "standard",
+      specialRequirements: insertCourse.specialRequirements || null,
       creditValue: (insertCourse.creditValue || insertCourse.creditHours || 3).toString(),
       creditSystem: insertCourse.creditSystem || "credit_hours",
       isActive: insertCourse.isActive ?? 1
@@ -270,10 +276,15 @@ export class MemStorage implements IStorage {
       academicSystem: insertRequirement.academicSystem || "semester",
       description: insertRequirement.description || null,
       requiredCourses: insertRequirement.requiredCourses || null,
+      alternativeCourses: insertRequirement.alternativeCourses || null,
       creditHoursRequired: insertRequirement.creditHoursRequired || null,
       creditValueRequired: insertRequirement.creditValueRequired ? insertRequirement.creditValueRequired.toString() : (insertRequirement.creditHoursRequired ? insertRequirement.creditHoursRequired.toString() : null),
+      clinicalHoursRequired: insertRequirement.clinicalHoursRequired || 0,
       creditSystem: insertRequirement.creditSystem || "credit_hours",
-      category: insertRequirement.category || null
+      category: insertRequirement.category || null,
+      sequenceOrder: insertRequirement.sequenceOrder || null,
+      minGradeRequired: insertRequirement.minGradeRequired || null,
+      specialNotes: insertRequirement.specialNotes || null
     };
     this.degreeRequirements.set(id, requirement);
     return requirement;
@@ -297,7 +308,12 @@ export class MemStorage implements IStorage {
       status: insertEnrollment.status || "enrolled",
       transferCredit: insertEnrollment.transferCredit ?? 0,
       originalCreditValue: insertEnrollment.originalCreditValue ? insertEnrollment.originalCreditValue.toString() : null,
-      originalCreditSystem: insertEnrollment.originalCreditSystem || null
+      originalCreditSystem: insertEnrollment.originalCreditSystem || null,
+      clinicalHoursCompleted: insertEnrollment.clinicalHoursCompleted || 0,
+      clinicalSite: insertEnrollment.clinicalSite || null,
+      preceptor: insertEnrollment.preceptor || null,
+      clinicalEvaluation: insertEnrollment.clinicalEvaluation || null,
+      practiceHours: insertEnrollment.practiceHours || 0
     };
     this.studentEnrollments.set(id, enrollment);
     return enrollment;
@@ -430,10 +446,46 @@ export class MemStorage implements IStorage {
       { courseCode: "NURS420", title: "Nursing Capstone and NCLEX Preparation", creditHours: 3, department: "Nursing", level: "undergraduate", description: "Comprehensive review and professional transition", prerequisites: ["NURS410"], courseType: "standard", specialRequirements: ["Senior standing", "All clinical hours completed"] }
     ];
 
-    // Combine all courses
-    const allCourses = [...businessCourses, ...nursingPrerequisites, ...nursingCourses];
+    // Moravian University Health Sciences Program - Biology Foundation Courses
+    const healthSciencesBiologyCourses = [
+      { courseCode: "BIOL106", title: "Human Anatomy & Physiology I for Health Sciences Majors", creditHours: 4, department: "Biology", level: "undergraduate", description: "Human body structure and function with emphasis on health sciences applications - Part I", labHours: 2, courseType: "lab" },
+      { courseCode: "BIOL107", title: "Human Anatomy & Physiology II for Health Sciences Majors", creditHours: 4, department: "Biology", level: "undergraduate", description: "Human body structure and function with emphasis on health sciences applications - Part II", prerequisites: ["BIOL106"], labHours: 2, courseType: "lab" },
+      { courseCode: "BIOL108", title: "Anatomy & Physiology of Speech and Hearing Sciences", creditHours: 4, department: "Biology", level: "undergraduate", description: "Specialized anatomy and physiology for communication sciences and disorders majors", prerequisites: ["BIOL106"], labHours: 2, courseType: "lab", specialRequirements: ["Communication Sciences & Disorders track only"] },
+      { courseCode: "BIOL201", title: "General Biology II", creditHours: 3, department: "Biology", level: "undergraduate", description: "Biological systems and processes with laboratory component", prerequisites: ["BIO101"], labHours: 1, courseType: "lab" },
+      { courseCode: "BIOL205", title: "Microbiology for Health Sciences", creditHours: 4, department: "Biology", level: "undergraduate", description: "Microorganisms and their role in health and disease", prerequisites: ["BIOL106"], labHours: 2, courseType: "lab" },
+      { courseCode: "BIOL230", title: "Genetics", creditHours: 3, department: "Biology", level: "undergraduate", description: "Principles of heredity and genetic variation", prerequisites: ["BIO101"] },
+      { courseCode: "BIOL240", title: "Cell Biology", creditHours: 3, department: "Biology", level: "undergraduate", description: "Structure and function of cells and cellular processes", prerequisites: ["BIOL106"] }
+    ];
 
-    allCourses.forEach(course => {
+    // Moravian University HLTR (Health Sciences) Core Courses
+    const healthSciencesCourses = [
+      { courseCode: "HLTR150", title: "Introduction to Communication Disorders", creditHours: 3, department: "Health Sciences", level: "undergraduate", description: "Overview of speech, language, and hearing disorders across the lifespan. Introduction to the profession of speech-language pathology and audiology.", specialRequirements: ["Recommended for Communication Sciences & Disorders track"] },
+      { courseCode: "HLTR185", title: "Introduction to Health Professions", creditHours: 3, department: "Health Sciences", level: "undergraduate", description: "Survey of healthcare careers including physical therapy, occupational therapy, athletic training, and related fields. Professional ethics and interdisciplinary collaboration.", prerequisites: ["PSYC120"] },
+      { courseCode: "HLTR210", title: "Medical Topics and Terminology", creditHours: 3, department: "Health Sciences", level: "undergraduate", description: "Medical terminology, anatomy, pathology, and clinical procedures relevant to health professions. Disease processes and diagnostic methods." },
+      { courseCode: "HLTR231", title: "Nutrition for Health", creditHours: 3, department: "Health Sciences", level: "undergraduate", description: "Nutritional science principles and their application to health promotion and disease prevention. Cross-listed with HLTP/NURS 231.", alternativeCourses: ["HLTP231", "NURS231"] },
+      { courseCode: "HLTR285", title: "Clinical Observership", creditHours: 3, department: "Health Sciences", level: "undergraduate", description: "Supervised observation experiences in clinical settings. Minimum 120 observation hours across multiple healthcare environments.", prerequisites: ["HLTR185", "Junior standing"], clinicalHours: 120, courseType: "clinical", practicum: 1, specialRequirements: ["Background check required", "Health clearances required", "Professional liability insurance required"] },
+      { courseCode: "HLTR300", title: "Research Methods in Health Sciences", creditHours: 3, department: "Health Sciences", level: "undergraduate", description: "Introduction to research design, data collection, and analysis in health sciences. Evidence-based practice principles.", prerequisites: ["STAT101"] },
+      { courseCode: "HLTR310", title: "Exercise Physiology", creditHours: 3, department: "Health Sciences", level: "undergraduate", description: "Physiological responses to exercise and physical activity. Applications to athletic training and physical therapy.", prerequisites: ["BIOL107"], specialRequirements: ["Recommended for Pre-Athletic Training and Pre-Physical Therapy tracks"] },
+      { courseCode: "HLTR320", title: "Biomechanics", creditHours: 3, department: "Health Sciences", level: "undergraduate", description: "Mechanical principles applied to human movement analysis. Laboratory includes motion analysis and force measurement.", prerequisites: ["BIOL107"], labHours: 2, courseType: "lab", specialRequirements: ["Recommended for Pre-Athletic Training and Pre-Physical Therapy tracks"] },
+      { courseCode: "HLTR330", title: "Motor Learning and Development", creditHours: 3, department: "Health Sciences", level: "undergraduate", description: "Principles of motor skill acquisition and development across the lifespan. Applications to rehabilitation and performance.", prerequisites: ["PSYC120"], specialRequirements: ["Recommended for Pre-Physical Therapy and Pre-Occupational Therapy tracks"] },
+      { courseCode: "HLTR340", title: "Human Development and Disability", creditHours: 3, department: "Health Sciences", level: "undergraduate", description: "Human development with emphasis on disability, adaptation, and therapeutic interventions.", prerequisites: ["PSYC120"], specialRequirements: ["Recommended for Pre-Occupational Therapy track"] },
+      { courseCode: "HLTR350", title: "Speech and Language Development", creditHours: 3, department: "Health Sciences", level: "undergraduate", description: "Normal speech and language development from birth through adulthood. Phonological, semantic, syntactic, and pragmatic development.", prerequisites: ["HLTR150", "PSYC120"], specialRequirements: ["Required for Communication Sciences & Disorders track"] },
+      { courseCode: "HLTR360", title: "Hearing Science", creditHours: 3, department: "Health Sciences", level: "undergraduate", description: "Anatomy and physiology of the auditory system. Psychoacoustics and hearing assessment principles.", prerequisites: ["BIOL108", "HLTR150"], specialRequirements: ["Required for Communication Sciences & Disorders track"] }
+    ];
+
+    // Supporting Psychology and Statistics Courses for Health Sciences
+    const healthSciencesSupportingCourses = [
+      { courseCode: "PSYC120", title: "Introduction to Psychology", creditHours: 3, department: "Psychology", level: "undergraduate", description: "Fundamental principles of psychology including cognition, learning, personality, and development. Foundation for health sciences applications." },
+      { courseCode: "PSYC240", title: "Abnormal Psychology", creditHours: 3, department: "Psychology", level: "undergraduate", description: "Mental health disorders, symptoms, and treatment approaches. Relevant to healthcare professions.", prerequisites: ["PSYC120"] },
+      { courseCode: "PSYC250", title: "Lifespan Development", creditHours: 3, department: "Psychology", level: "undergraduate", description: "Human development from conception through death. Physical, cognitive, and psychosocial changes.", prerequisites: ["PSYC120"] },
+      { courseCode: "ECON156", title: "Statistics for Health Sciences", creditHours: 3, department: "Economics", level: "undergraduate", description: "Statistical methods and data analysis techniques for health sciences research and practice." },
+      { courseCode: "MATH107", title: "Elementary Statistics", creditHours: 3, department: "Mathematics", level: "undergraduate", description: "Descriptive and inferential statistics with applications to various fields including health sciences." }
+    ];
+
+    // Combine all courses
+    const allCourses = [...businessCourses, ...nursingPrerequisites, ...nursingCourses, ...healthSciencesBiologyCourses, ...healthSciencesCourses, ...healthSciencesSupportingCourses];
+
+    allCourses.forEach((course: any) => {
       const id = randomUUID();
       this.courses.set(id, {
         ...course,
@@ -676,10 +728,512 @@ export class MemStorage implements IStorage {
       }
     ];
 
-    // Combine all requirements
-    const allRequirements = [...baBusinessRequirements, ...mbaRequirements, ...csRequirements, ...psychRequirements, ...bsnRequirements, ...bsnAcceleratedRequirements, ...rnToBsnRequirements];
+    // Moravian University Health Sciences Program - All 4 Tracks
+    
+    // Pre-Athletic Training Track Requirements
+    const hsPreAthleticTrainingRequirements = [
+      // Core Health Sciences Foundation
+      { 
+        degreeLevel: "BS", 
+        major: "Health Sciences", 
+        concentration: "Pre-Athletic Training",
+        requirementType: "core", 
+        category: "Health Sciences Core", 
+        creditHoursRequired: 18, 
+        clinicalHoursRequired: 0,
+        sequenceOrder: 1,
+        description: "Core health sciences foundation courses", 
+        requiredCourses: ["HLTR185", "HLTR210", "HLTR231", "PSYC120", "HLTR300", "HLTR285"],
+        minGradeRequired: "C",
+        specialNotes: "Foundation for all health sciences students"
+      },
+      
+      // Biology Foundation
+      { 
+        degreeLevel: "BS", 
+        major: "Health Sciences", 
+        concentration: "Pre-Athletic Training",
+        requirementType: "major", 
+        category: "Biology Foundation", 
+        creditHoursRequired: 11, 
+        clinicalHoursRequired: 0,
+        sequenceOrder: 1,
+        description: "Human anatomy and physiology foundation", 
+        requiredCourses: ["BIOL106", "BIOL107", "BIOL201"],
+        minGradeRequired: "C",
+        specialNotes: "Must complete within 5 years of graduate program application"
+      },
+      
+      // Athletic Training Specialization
+      { 
+        degreeLevel: "BS", 
+        major: "Health Sciences", 
+        concentration: "Pre-Athletic Training",
+        requirementType: "major", 
+        category: "Athletic Training Specialization", 
+        creditHoursRequired: 12, 
+        clinicalHoursRequired: 0,
+        sequenceOrder: 2,
+        description: "Exercise science and biomechanics focus", 
+        requiredCourses: ["HLTR310", "HLTR320", "HLTR330", "BIOL240"],
+        minGradeRequired: "C",
+        specialNotes: "Prerequisites for MS Athletic Training programs"
+      },
+      
+      // Observation Hours Requirement
+      { 
+        degreeLevel: "BS", 
+        major: "Health Sciences", 
+        concentration: "Pre-Athletic Training",
+        requirementType: "clinical", 
+        category: "Clinical Observation", 
+        creditHoursRequired: 3, 
+        clinicalHoursRequired: 120,
+        sequenceOrder: 3,
+        description: "Supervised clinical observation in athletic training settings", 
+        requiredCourses: ["HLTR285"],
+        specialNotes: "Athletic training clinics, sports medicine centers, and collegiate/professional sports settings"
+      },
+      
+      // Statistics Requirement
+      { 
+        degreeLevel: "BS", 
+        major: "Health Sciences", 
+        concentration: "Pre-Athletic Training",
+        requirementType: "major", 
+        category: "Research and Statistics", 
+        creditHoursRequired: 3, 
+        clinicalHoursRequired: 0,
+        sequenceOrder: 1,
+        description: "Statistical analysis for health sciences research", 
+        alternativeCourses: ["ECON156", "MATH107", "STAT101"],
+        minGradeRequired: "C",
+        specialNotes: "Choose one statistics course"
+      },
+      
+      // General Education
+      { 
+        degreeLevel: "BS", 
+        major: "Health Sciences", 
+        concentration: "Pre-Athletic Training",
+        requirementType: "general_ed", 
+        category: "Liberal Arts Core", 
+        creditHoursRequired: 42, 
+        clinicalHoursRequired: 0,
+        sequenceOrder: 1,
+        description: "Liberal arts and sciences foundation", 
+        minGradeRequired: "D",
+        specialNotes: "Moravian University LinC program requirements"
+      },
+      
+      // Electives
+      { 
+        degreeLevel: "BS", 
+        major: "Health Sciences", 
+        concentration: "Pre-Athletic Training",
+        requirementType: "elective", 
+        category: "Health Sciences Electives", 
+        creditHoursRequired: 6, 
+        clinicalHoursRequired: 0,
+        sequenceOrder: 3,
+        description: "Advisor-approved health sciences electives", 
+        specialNotes: "Must be upper-level courses relevant to athletic training"
+      },
+      
+      // Additional Credits
+      { 
+        degreeLevel: "BS", 
+        major: "Health Sciences", 
+        concentration: "Pre-Athletic Training",
+        requirementType: "elective", 
+        category: "Free Electives", 
+        creditHoursRequired: 26, 
+        clinicalHoursRequired: 0,
+        sequenceOrder: 1,
+        description: "Additional courses to complete 128 total credits", 
+        specialNotes: "Recommend science, psychology, or business courses"
+      }
+    ];
 
-    allRequirements.forEach(req => {
+    // Pre-Physical Therapy Track Requirements
+    const hsPrePhysicalTherapyRequirements = [
+      // Core Health Sciences Foundation
+      { 
+        degreeLevel: "BS", 
+        major: "Health Sciences", 
+        concentration: "Pre-Physical Therapy",
+        requirementType: "core", 
+        category: "Health Sciences Core", 
+        creditHoursRequired: 18, 
+        clinicalHoursRequired: 0,
+        sequenceOrder: 1,
+        description: "Core health sciences foundation courses", 
+        requiredCourses: ["HLTR185", "HLTR210", "HLTR231", "PSYC120", "HLTR300", "HLTR285"],
+        minGradeRequired: "C",
+        specialNotes: "Foundation for all health sciences students"
+      },
+      
+      // Biology Foundation
+      { 
+        degreeLevel: "BS", 
+        major: "Health Sciences", 
+        concentration: "Pre-Physical Therapy",
+        requirementType: "major", 
+        category: "Biology Foundation", 
+        creditHoursRequired: 15, 
+        clinicalHoursRequired: 0,
+        sequenceOrder: 1,
+        description: "Human anatomy, physiology, and biology", 
+        requiredCourses: ["BIOL106", "BIOL107", "BIOL205", "BIOL230"],
+        minGradeRequired: "C",
+        specialNotes: "Must complete within 5 years of DPT program application"
+      },
+      
+      // Physical Therapy Specialization
+      { 
+        degreeLevel: "BS", 
+        major: "Health Sciences", 
+        concentration: "Pre-Physical Therapy",
+        requirementType: "major", 
+        category: "Physical Therapy Specialization", 
+        creditHoursRequired: 15, 
+        clinicalHoursRequired: 0,
+        sequenceOrder: 2,
+        description: "Movement science and rehabilitation focus", 
+        requiredCourses: ["HLTR310", "HLTR320", "HLTR330", "PSYC240", "PSYC250"],
+        minGradeRequired: "C",
+        specialNotes: "Prerequisites for Doctor of Physical Therapy programs"
+      },
+      
+      // Observation Hours Requirement
+      { 
+        degreeLevel: "BS", 
+        major: "Health Sciences", 
+        concentration: "Pre-Physical Therapy",
+        requirementType: "clinical", 
+        category: "Clinical Observation", 
+        creditHoursRequired: 3, 
+        clinicalHoursRequired: 120,
+        sequenceOrder: 3,
+        description: "Supervised clinical observation in physical therapy settings", 
+        requiredCourses: ["HLTR285"],
+        specialNotes: "Outpatient clinics, hospitals, pediatric centers, and sports medicine facilities"
+      },
+      
+      // Statistics Requirement
+      { 
+        degreeLevel: "BS", 
+        major: "Health Sciences", 
+        concentration: "Pre-Physical Therapy",
+        requirementType: "major", 
+        category: "Research and Statistics", 
+        creditHoursRequired: 3, 
+        clinicalHoursRequired: 0,
+        sequenceOrder: 1,
+        description: "Statistical analysis for health sciences research", 
+        alternativeCourses: ["ECON156", "MATH107", "STAT101"],
+        minGradeRequired: "C",
+        specialNotes: "Choose one statistics course"
+      },
+      
+      // General Education
+      { 
+        degreeLevel: "BS", 
+        major: "Health Sciences", 
+        concentration: "Pre-Physical Therapy",
+        requirementType: "general_ed", 
+        category: "Liberal Arts Core", 
+        creditHoursRequired: 42, 
+        clinicalHoursRequired: 0,
+        sequenceOrder: 1,
+        description: "Liberal arts and sciences foundation", 
+        minGradeRequired: "D",
+        specialNotes: "Moravian University LinC program requirements"
+      },
+      
+      // Electives
+      { 
+        degreeLevel: "BS", 
+        major: "Health Sciences", 
+        concentration: "Pre-Physical Therapy",
+        requirementType: "elective", 
+        category: "Health Sciences Electives", 
+        creditHoursRequired: 6, 
+        clinicalHoursRequired: 0,
+        sequenceOrder: 3,
+        description: "Advisor-approved health sciences electives", 
+        specialNotes: "Must be upper-level courses relevant to physical therapy"
+      },
+      
+      // Additional Credits
+      { 
+        degreeLevel: "BS", 
+        major: "Health Sciences", 
+        concentration: "Pre-Physical Therapy",
+        requirementType: "elective", 
+        category: "Free Electives", 
+        creditHoursRequired: 20, 
+        clinicalHoursRequired: 0,
+        sequenceOrder: 1,
+        description: "Additional courses to complete 128 total credits", 
+        specialNotes: "Recommend science, psychology, or business courses"
+      }
+    ];
+
+    // Pre-Occupational Therapy Track Requirements
+    const hsPreOccupationalTherapyRequirements = [
+      // Core Health Sciences Foundation
+      { 
+        degreeLevel: "BS", 
+        major: "Health Sciences", 
+        concentration: "Pre-Occupational Therapy",
+        requirementType: "core", 
+        category: "Health Sciences Core", 
+        creditHoursRequired: 18, 
+        clinicalHoursRequired: 0,
+        sequenceOrder: 1,
+        description: "Core health sciences foundation courses", 
+        requiredCourses: ["HLTR185", "HLTR210", "HLTR231", "PSYC120", "HLTR300", "HLTR285"],
+        minGradeRequired: "C",
+        specialNotes: "Foundation for all health sciences students"
+      },
+      
+      // Biology Foundation
+      { 
+        degreeLevel: "BS", 
+        major: "Health Sciences", 
+        concentration: "Pre-Occupational Therapy",
+        requirementType: "major", 
+        category: "Biology Foundation", 
+        creditHoursRequired: 11, 
+        clinicalHoursRequired: 0,
+        sequenceOrder: 1,
+        description: "Human anatomy and physiology foundation", 
+        requiredCourses: ["BIOL106", "BIOL107", "BIOL230"],
+        minGradeRequired: "C",
+        specialNotes: "Must complete within 5 years of graduate program application"
+      },
+      
+      // Occupational Therapy Specialization
+      { 
+        degreeLevel: "BS", 
+        major: "Health Sciences", 
+        concentration: "Pre-Occupational Therapy",
+        requirementType: "major", 
+        category: "Occupational Therapy Specialization", 
+        creditHoursRequired: 12, 
+        clinicalHoursRequired: 0,
+        sequenceOrder: 2,
+        description: "Human occupation and therapeutic activities focus", 
+        requiredCourses: ["HLTR330", "HLTR340", "PSYC240", "PSYC250"],
+        minGradeRequired: "C",
+        specialNotes: "Prerequisites for MS/OTD Occupational Therapy programs"
+      },
+      
+      // Observation Hours Requirement
+      { 
+        degreeLevel: "BS", 
+        major: "Health Sciences", 
+        concentration: "Pre-Occupational Therapy",
+        requirementType: "clinical", 
+        category: "Clinical Observation", 
+        creditHoursRequired: 3, 
+        clinicalHoursRequired: 120,
+        sequenceOrder: 3,
+        description: "Supervised clinical observation in occupational therapy settings", 
+        requiredCourses: ["HLTR285"],
+        specialNotes: "Rehabilitation hospitals, schools, mental health facilities, and community centers"
+      },
+      
+      // Statistics Requirement
+      { 
+        degreeLevel: "BS", 
+        major: "Health Sciences", 
+        concentration: "Pre-Occupational Therapy",
+        requirementType: "major", 
+        category: "Research and Statistics", 
+        creditHoursRequired: 3, 
+        clinicalHoursRequired: 0,
+        sequenceOrder: 1,
+        description: "Statistical analysis for health sciences research", 
+        alternativeCourses: ["ECON156", "MATH107", "STAT101"],
+        minGradeRequired: "C",
+        specialNotes: "Choose one statistics course"
+      },
+      
+      // General Education
+      { 
+        degreeLevel: "BS", 
+        major: "Health Sciences", 
+        concentration: "Pre-Occupational Therapy",
+        requirementType: "general_ed", 
+        category: "Liberal Arts Core", 
+        creditHoursRequired: 42, 
+        clinicalHoursRequired: 0,
+        sequenceOrder: 1,
+        description: "Liberal arts and sciences foundation", 
+        minGradeRequired: "D",
+        specialNotes: "Moravian University LinC program requirements"
+      },
+      
+      // Electives
+      { 
+        degreeLevel: "BS", 
+        major: "Health Sciences", 
+        concentration: "Pre-Occupational Therapy",
+        requirementType: "elective", 
+        category: "Health Sciences Electives", 
+        creditHoursRequired: 6, 
+        clinicalHoursRequired: 0,
+        sequenceOrder: 3,
+        description: "Advisor-approved health sciences electives", 
+        specialNotes: "Must be upper-level courses relevant to occupational therapy"
+      },
+      
+      // Additional Credits
+      { 
+        degreeLevel: "BS", 
+        major: "Health Sciences", 
+        concentration: "Pre-Occupational Therapy",
+        requirementType: "elective", 
+        category: "Free Electives", 
+        creditHoursRequired: 29, 
+        clinicalHoursRequired: 0,
+        sequenceOrder: 1,
+        description: "Additional courses to complete 128 total credits", 
+        specialNotes: "Recommend science, psychology, sociology, or art courses"
+      }
+    ];
+
+    // Communication Sciences & Disorders Track Requirements  
+    const hsCommunicationSciencesRequirements = [
+      // Core Health Sciences Foundation
+      { 
+        degreeLevel: "BS", 
+        major: "Health Sciences", 
+        concentration: "Communication Sciences & Disorders",
+        requirementType: "core", 
+        category: "Health Sciences Core", 
+        creditHoursRequired: 18, 
+        clinicalHoursRequired: 0,
+        sequenceOrder: 1,
+        description: "Core health sciences foundation courses", 
+        requiredCourses: ["HLTR150", "HLTR185", "HLTR210", "PSYC120", "HLTR300", "HLTR285"],
+        minGradeRequired: "C",
+        specialNotes: "Foundation includes communication disorders introduction"
+      },
+      
+      // Biology Foundation (CSD-specific)
+      { 
+        degreeLevel: "BS", 
+        major: "Health Sciences", 
+        concentration: "Communication Sciences & Disorders",
+        requirementType: "major", 
+        category: "Biology Foundation", 
+        creditHoursRequired: 12, 
+        clinicalHoursRequired: 0,
+        sequenceOrder: 1,
+        description: "Speech and hearing sciences anatomy and physiology", 
+        requiredCourses: ["BIOL106", "BIOL108", "BIOL230"],
+        minGradeRequired: "C",
+        specialNotes: "BIOL108 specialized for speech-language pathology and audiology"
+      },
+      
+      // Communication Sciences Specialization
+      { 
+        degreeLevel: "BS", 
+        major: "Health Sciences", 
+        concentration: "Communication Sciences & Disorders",
+        requirementType: "major", 
+        category: "Communication Sciences Specialization", 
+        creditHoursRequired: 12, 
+        clinicalHoursRequired: 0,
+        sequenceOrder: 2,
+        description: "Speech, language, and hearing sciences focus", 
+        requiredCourses: ["HLTR350", "HLTR360", "PSYC240", "PSYC250"],
+        minGradeRequired: "C",
+        specialNotes: "Prerequisites for MS Speech-Language Pathology programs"
+      },
+      
+      // Observation Hours Requirement
+      { 
+        degreeLevel: "BS", 
+        major: "Health Sciences", 
+        concentration: "Communication Sciences & Disorders",
+        requirementType: "clinical", 
+        category: "Clinical Observation", 
+        creditHoursRequired: 3, 
+        clinicalHoursRequired: 120,
+        sequenceOrder: 3,
+        description: "Supervised clinical observation in speech-language pathology settings", 
+        requiredCourses: ["HLTR285"],
+        specialNotes: "Schools, hospitals, rehabilitation centers, and private practice clinics"
+      },
+      
+      // Statistics Requirement
+      { 
+        degreeLevel: "BS", 
+        major: "Health Sciences", 
+        concentration: "Communication Sciences & Disorders",
+        requirementType: "major", 
+        category: "Research and Statistics", 
+        creditHoursRequired: 3, 
+        clinicalHoursRequired: 0,
+        sequenceOrder: 1,
+        description: "Statistical analysis for health sciences research", 
+        alternativeCourses: ["ECON156", "MATH107", "STAT101"],
+        minGradeRequired: "C",
+        specialNotes: "Choose one statistics course"
+      },
+      
+      // General Education
+      { 
+        degreeLevel: "BS", 
+        major: "Health Sciences", 
+        concentration: "Communication Sciences & Disorders",
+        requirementType: "general_ed", 
+        category: "Liberal Arts Core", 
+        creditHoursRequired: 42, 
+        clinicalHoursRequired: 0,
+        sequenceOrder: 1,
+        description: "Liberal arts and sciences foundation", 
+        minGradeRequired: "D",
+        specialNotes: "Moravian University LinC program requirements"
+      },
+      
+      // Electives
+      { 
+        degreeLevel: "BS", 
+        major: "Health Sciences", 
+        concentration: "Communication Sciences & Disorders",
+        requirementType: "elective", 
+        category: "Health Sciences Electives", 
+        creditHoursRequired: 6, 
+        clinicalHoursRequired: 0,
+        sequenceOrder: 3,
+        description: "Advisor-approved health sciences electives", 
+        specialNotes: "Must be upper-level courses relevant to communication sciences"
+      },
+      
+      // Additional Credits
+      { 
+        degreeLevel: "BS", 
+        major: "Health Sciences", 
+        concentration: "Communication Sciences & Disorders",
+        requirementType: "elective", 
+        category: "Free Electives", 
+        creditHoursRequired: 26, 
+        clinicalHoursRequired: 0,
+        sequenceOrder: 1,
+        description: "Additional courses to complete 128 total credits", 
+        specialNotes: "Recommend linguistics, psychology, education, or music courses"
+      }
+    ];
+
+    // Combine all requirements
+    const allRequirements = [...baBusinessRequirements, ...mbaRequirements, ...csRequirements, ...psychRequirements, ...bsnRequirements, ...bsnAcceleratedRequirements, ...rnToBsnRequirements, ...hsPreAthleticTrainingRequirements, ...hsPrePhysicalTherapyRequirements, ...hsPreOccupationalTherapyRequirements, ...hsCommunicationSciencesRequirements];
+
+    allRequirements.forEach((req: any) => {
       const id = randomUUID();
       this.degreeRequirements.set(id, {
         ...req,
@@ -839,6 +1393,88 @@ export class MemStorage implements IStorage {
       createdAt: new Date()
     });
 
+    // Moravian University Health Sciences Students - All 4 Tracks
+    
+    // Pre-Athletic Training Track Student (Junior, strong performer)
+    const healthSciencesAthTrainingId = randomUUID();
+    this.students.set(healthSciencesAthTrainingId, {
+      id: healthSciencesAthTrainingId,
+      firstName: "Jordan",
+      lastName: "Thompson",
+      email: "jordan.thompson@moravian.edu",
+      studentId: "HS001",
+      degreeLevel: "BS",
+      major: "Health Sciences", 
+      concentration: "Pre-Athletic Training",
+      enrollmentYear: 2022,
+      expectedGraduation: "Spring 2026",
+      academicStatus: "active",
+      academicSystem: "semester",
+      preferredCreditSystem: "credit_hours",
+      gpa: "3.72", // Strong pre-professional student
+      createdAt: new Date()
+    });
+
+    // Pre-Physical Therapy Track Student (Sophomore, excellent performer)
+    const healthSciencesPhysTherapyId = randomUUID();
+    this.students.set(healthSciencesPhysTherapyId, {
+      id: healthSciencesPhysTherapyId,
+      firstName: "Mia",
+      lastName: "Patel",
+      email: "mia.patel@moravian.edu",
+      studentId: "HS002",
+      degreeLevel: "BS",
+      major: "Health Sciences", 
+      concentration: "Pre-Physical Therapy",
+      enrollmentYear: 2023,
+      expectedGraduation: "Spring 2027",
+      academicStatus: "active",
+      academicSystem: "semester",
+      preferredCreditSystem: "credit_hours",
+      gpa: "3.89", // High-achieving DPT candidate
+      createdAt: new Date()
+    });
+
+    // Pre-Occupational Therapy Track Student (Senior, preparing for graduate school)
+    const healthSciencesOccTherapyId = randomUUID();
+    this.students.set(healthSciencesOccTherapyId, {
+      id: healthSciencesOccTherapyId,
+      firstName: "Taylor",
+      lastName: "Williams",
+      email: "taylor.williams@moravian.edu",
+      studentId: "HS003",
+      degreeLevel: "BS",
+      major: "Health Sciences", 
+      concentration: "Pre-Occupational Therapy",
+      enrollmentYear: 2021,
+      expectedGraduation: "Spring 2025",
+      academicStatus: "active",
+      academicSystem: "semester",
+      preferredCreditSystem: "credit_hours",
+      gpa: "3.68", // Strong OT program candidate
+      createdAt: new Date()
+    });
+
+    // Communication Sciences & Disorders Track Student (Junior, pursuing Speech-Language Pathology)
+    const healthSciencesCommunicationId = randomUUID();
+    this.students.set(healthSciencesCommunicationId, {
+      id: healthSciencesCommunicationId,
+      firstName: "Avery",
+      lastName: "Rodriguez",
+      email: "avery.rodriguez@moravian.edu",
+      studentId: "HS004",
+      degreeLevel: "BS",
+      major: "Health Sciences", 
+      concentration: "Communication Sciences & Disorders",
+      enrollmentYear: 2022,
+      expectedGraduation: "Spring 2026",
+      academicStatus: "active",
+      academicSystem: "semester",
+      preferredCreditSystem: "credit_hours",
+      gpa: "3.81", // Excellent SLP program candidate
+      createdAt: new Date()
+    });
+
     // Add sample course enrollments for the expected student to test progress calculation
     const businessCourseIds = Array.from(this.courses.values()).filter(c => 
       ['BUS101', 'ACCT201', 'ENG101', 'MATH201', 'ECON201', 'STAT201'].includes(c.courseCode)
@@ -870,7 +1506,12 @@ export class MemStorage implements IStorage {
           status: "completed",
           transferCredit: 0,
           originalCreditValue: course.creditValue,
-          originalCreditSystem: "credit_hours"
+          originalCreditSystem: "credit_hours",
+          clinicalHoursCompleted: 0,
+          clinicalSite: null,
+          preceptor: null,
+          clinicalEvaluation: null,
+          practiceHours: 0
         });
       }
     }
@@ -895,6 +1536,9 @@ export class MemStorage implements IStorage {
           originalCreditValue: course.creditValue,
           originalCreditSystem: "credit_hours",
           clinicalHoursCompleted: 0,
+          clinicalSite: null,
+          preceptor: null,
+          clinicalEvaluation: null,
           practiceHours: 0
         });
       }
@@ -963,6 +1607,9 @@ export class MemStorage implements IStorage {
           originalCreditValue: course.creditValue,
           originalCreditSystem: "credit_hours",
           clinicalHoursCompleted: courseEnrollment.clinicalHours || 0,
+          clinicalSite: null,
+          preceptor: null,
+          clinicalEvaluation: null,
           practiceHours: 0
         });
       }
@@ -1027,6 +1674,9 @@ export class MemStorage implements IStorage {
           originalCreditValue: course.creditValue,
           originalCreditSystem: "credit_hours",
           clinicalHoursCompleted: courseEnrollment.clinicalHours || 0,
+          clinicalSite: null,
+          preceptor: null,
+          clinicalEvaluation: null,
           practiceHours: 0
         });
       }
