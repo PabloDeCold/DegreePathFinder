@@ -5,6 +5,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
+import { useGamification } from "@/hooks/use-gamification";
+import AchievementToast from "@/components/AchievementToast";
+import Celebration from "@/components/Celebration";
 import {
   DndContext,
   DragEndEvent,
@@ -146,6 +149,32 @@ export default function Planning() {
   const [selectedDepartment, setSelectedDepartment] = useState("all");
   const [availableCourses] = useState<Course[]>(mockCourses);
   const [activeId, setActiveId] = useState<string | null>(null);
+  const [celebrationActive, setCelebrationActive] = useState(false);
+  const [newAchievements, setNewAchievements] = useState<any[]>([]);
+
+  // Mock student ID for API calls
+  const mockStudentId = "fc376996-defd-419b-8260-1e7bc3db4749";
+
+  // Use centralized gamification hook
+  const { triggerPlanCreated } = useGamification({
+    studentId: mockStudentId,
+    onAchievementUnlocked: (achievements) => {
+      setNewAchievements(achievements);
+      setCelebrationActive(true);
+    },
+    onCelebration: () => {
+      setCelebrationActive(true);
+    }
+  });
+
+  const handleCelebration = () => {
+    setCelebrationActive(true);
+  };
+
+  const handleCelebrationComplete = () => {
+    setCelebrationActive(false);
+    setNewAchievements([]);
+  };
   
   // Initialize semester plans for 4-year degree
   const [semesterPlans, setSemesterPlans] = useState<SemesterPlan[]>([
@@ -306,9 +335,20 @@ export default function Planning() {
           <Badge variant="outline" className="pulse-glow font-semibold" data-testid="badge-total-credits">
             {totalPlannedCredits} Credits Planned
           </Badge>
-          <Button variant="outline" data-testid="button-save-plan">
+          <Button 
+            variant="outline" 
+            data-testid="button-save-plan"
+            onClick={() => {
+              // Trigger plan_created gamification event
+              triggerPlanCreated({
+                totalCredits: totalPlannedCredits,
+                semestersPlanned: semesterPlans.filter(s => s.courses.length > 0).length
+              });
+            }}
+            disabled={gamificationEventMutation.isPending || totalPlannedCredits === 0}
+          >
             <Calendar className="h-4 w-4 mr-2" />
-            Save Plan
+            {gamificationEventMutation.isPending ? "Saving..." : "Save Plan"}
           </Button>
         </div>
       </div>
@@ -407,6 +447,19 @@ export default function Planning() {
           ) : null}
         </DragOverlay>
       </DndContext>
+
+      {/* Achievement Toast for celebrations */}
+      <AchievementToast
+        achievements={newAchievements}
+        onCelebrate={handleCelebration}
+      />
+
+      {/* Celebration effects */}
+      <Celebration
+        isActive={celebrationActive}
+        onComplete={handleCelebrationComplete}
+        intensity="medium"
+      />
     </div>
   );
 }

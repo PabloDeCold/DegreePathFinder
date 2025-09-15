@@ -4,8 +4,77 @@ import multer from "multer";
 import * as fs from "fs";
 import { storage } from "./storage";
 import { analyzeTranscript, analyzeTranscriptImage } from "./gemini";
-import { whatIfRequestSchema, uploadTranscriptRequestSchema } from "@shared/schema";
+import { whatIfRequestSchema, uploadTranscriptRequestSchema, type GamificationEvent } from "@shared/schema";
+import { z } from "zod";
+
+// Gamification validation schemas
+const gamificationEventSchema = z.object({
+  type: z.enum([
+    'transcript_uploaded', 
+    'credits_milestone', 
+    'category_complete', 
+    'gpa_milestone', 
+    'plan_created', 
+    'whatif_analysis', 
+    'course_completed', 
+    'streak_milestone', 
+    'perfect_term', 
+    'graduation'
+  ]),
+  studentId: z.string(),
+  data: z.record(z.any()).optional()
+});
 import { ZodError } from "zod";
+
+// Rate limiting store (in production, use Redis or similar)
+const rateLimitStore = new Map<string, { count: number; resetTime: number }>();
+
+// Security utilities
+function validateStudentId(studentId: string): boolean {
+  // Basic UUID format check and length validation
+  if (!studentId || typeof studentId !== 'string') return false;
+  if (studentId.length < 10 || studentId.length > 50) return false;
+  // Additional checks for suspicious patterns
+  if (studentId.includes('..') || studentId.includes('/') || studentId.includes('\\')) return false;
+  return true;
+}
+
+function checkRateLimit(identifier: string, maxRequests = 100, windowMs = 900000): boolean { // 15 minutes window
+  const now = Date.now();
+  const key = `${identifier}-${Math.floor(now / windowMs)}`;
+  
+  const current = rateLimitStore.get(key) || { count: 0, resetTime: now + windowMs };
+  
+  if (now > current.resetTime) {
+    rateLimitStore.set(key, { count: 1, resetTime: now + windowMs });
+    return true;
+  }
+  
+  if (current.count >= maxRequests) {
+    return false;
+  }
+  
+  rateLimitStore.set(key, { count: current.count + 1, resetTime: current.resetTime });
+  return true;
+}
+
+function validateGamificationEventData(type: string, data: any): boolean {
+  // Additional validation for event-specific data
+  switch (type) {
+    case 'course_completed':
+      return data?.courseId && typeof data.courseId === 'string';
+    case 'credits_milestone':
+      return data?.credits && typeof data.credits === 'number' && data.credits > 0 && data.credits <= 200;
+    case 'gpa_milestone':
+      return data?.gpa && typeof data.gpa === 'number' && data.gpa >= 0 && data.gpa <= 4.0;
+    case 'plan_created':
+      return data?.totalCredits && typeof data.totalCredits === 'number' && data.totalCredits > 0;
+    case 'category_complete':
+      return data?.category && typeof data.category === 'string' && data.category.length > 0;
+    default:
+      return true; // Allow other events for now
+  }
+}
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Configure multer for file uploads
@@ -203,6 +272,197 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching student progress:", error);
       res.status(500).json({ error: "Failed to fetch student progress" });
+    }
+  });
+
+  // =====================
+  // GAMIFICATION ROUTES
+  // =====================
+
+  // GET /api/gamification/:studentId - Get student gamification summary
+  app.get("/api/gamification/:studentId", async (req, res) => {
+    try {
+      const { studentId } = req.params;
+      
+      // Security checks
+      if (!validateStudentId(studentId)) {
+        return res.status(400).json({ error: "Invalid student ID format" });
+      }
+      
+      if (!checkRateLimit(`gamification-${studentId}`, 50, 900000)) {
+        return res.status(429).json({ error: "Rate limit exceeded. Please try again later." });
+      }
+      
+      const summary = await storage.getStudentGamificationSummary(studentId);
+      
+      if (!summary) {
+        // Initialize gamification data for new student
+        await storage.createStudentGamification({ studentId });
+        const newSummary = await storage.getStudentGamificationSummary(studentId);
+        return res.json(newSummary);
+      }
+      
+      res.json(summary);
+    } catch (error) {
+      console.error("Error fetching gamification data:", error);
+      res.status(500).json({ error: "Failed to fetch gamification data" });
+    }
+  });
+
+  // GET /api/achievements - Get all achievements catalog
+  app.get("/api/achievements", async (req, res) => {
+    try {
+      const achievements = await storage.getAllAchievements();
+      res.json(achievements);
+    } catch (error) {
+      console.error("Error fetching achievements:", error);
+      res.status(500).json({ error: "Failed to fetch achievements" });
+    }
+  });
+
+  // GET /api/achievements/:studentId - Get student achievements with status
+  app.get("/api/achievements/:studentId", async (req, res) => {
+    try {
+      const { studentId } = req.params;
+      
+      // Security checks
+      if (!validateStudentId(studentId)) {
+        return res.status(400).json({ error: "Invalid student ID format" });
+      }
+      
+      if (!checkRateLimit(`achievements-${studentId}`, 30, 900000)) {
+        return res.status(429).json({ error: "Rate limit exceeded. Please try again later." });
+      }
+      
+      const achievementsWithStatus = await storage.getStudentAchievementsWithStatus(studentId);
+      res.json(achievementsWithStatus);
+    } catch (error) {
+      console.error("Error fetching student achievements:", error);
+      res.status(500).json({ error: "Failed to fetch student achievements" });
+    }
+  });
+
+  // POST /api/gamification/event - Process gamification events
+  app.post("/api/gamification/event", async (req, res) => {
+    try {
+      // Basic security checks
+      if (!req.body || typeof req.body !== 'object') {
+        return res.status(400).json({ error: "Invalid request body" });
+      }
+      
+      // Validate request body with Zod
+      const validatedEvent = gamificationEventSchema.parse(req.body);
+      
+      // Additional security validation
+      if (!validateStudentId(validatedEvent.studentId)) {
+        return res.status(400).json({ error: "Invalid student ID format" });
+      }
+      
+      // Rate limiting for event processing (more strict)
+      if (!checkRateLimit(`event-${validatedEvent.studentId}`, 20, 900000)) {
+        return res.status(429).json({ error: "Too many events. Please slow down." });
+      }
+      
+      // Validate event-specific data
+      if (!validateGamificationEventData(validatedEvent.type, validatedEvent.data)) {
+        return res.status(400).json({ error: "Invalid event data for event type" });
+      }
+      
+      // Verify student exists before processing event
+      const student = await storage.getStudent(validatedEvent.studentId);
+      if (!student) {
+        return res.status(404).json({ error: "Student not found" });
+      }
+      
+      // Process the event
+      const result = await storage.processGamificationEvent(validatedEvent as GamificationEvent);
+      
+      res.json({
+        success: true,
+        ...result
+      });
+    } catch (error) {
+      console.error("Error processing gamification event:", error);
+      
+      if (error instanceof ZodError) {
+        return res.status(400).json({ 
+          error: "Invalid event data",
+          details: error.errors 
+        });
+      }
+      
+      if (error instanceof Error) {
+        return res.status(500).json({ 
+          error: "Failed to process event", 
+          message: error.message 
+        });
+      }
+      
+      res.status(500).json({ error: "Failed to process gamification event" });
+    }
+  });
+
+  // GET /api/leaderboard - Get student leaderboard
+  app.get("/api/leaderboard", async (req, res) => {
+    try {
+      const limit = req.query.limit ? parseInt(req.query.limit as string) : 10;
+      const leaderboard = await storage.getLeaderboard(limit);
+      res.json(leaderboard);
+    } catch (error) {
+      console.error("Error fetching leaderboard:", error);
+      res.status(500).json({ error: "Failed to fetch leaderboard" });
+    }
+  });
+
+  // GET /api/gamification/:studentId/recent-achievements - Get recent achievements for notifications
+  app.get("/api/gamification/:studentId/recent-achievements", async (req, res) => {
+    try {
+      const { studentId } = req.params;
+      
+      // Security checks
+      if (!validateStudentId(studentId)) {
+        return res.status(400).json({ error: "Invalid student ID format" });
+      }
+      
+      if (!checkRateLimit(`recent-achievements-${studentId}`, 20, 900000)) {
+        return res.status(429).json({ error: "Rate limit exceeded. Please try again later." });
+      }
+      
+      const days = req.query.days ? parseInt(req.query.days as string) : 7;
+      
+      // Validate days parameter
+      if (isNaN(days) || days < 1 || days > 90) {
+        return res.status(400).json({ error: "Invalid days parameter. Must be between 1 and 90." });
+      }
+      
+      const studentAchievements = await storage.getStudentAchievements(studentId);
+      
+      // Filter to achievements unlocked in the last N days
+      const cutoffDate = new Date();
+      cutoffDate.setDate(cutoffDate.getDate() - days);
+      
+      const recentAchievements = [];
+      for (const studentAchievement of studentAchievements) {
+        if (studentAchievement.unlockedAt && new Date(studentAchievement.unlockedAt) > cutoffDate) {
+          const achievement = await storage.getAchievement(studentAchievement.achievementId);
+          if (achievement) {
+            recentAchievements.push({
+              ...achievement,
+              unlockedAt: studentAchievement.unlockedAt
+            });
+          }
+        }
+      }
+      
+      // Sort by unlock date (most recent first)
+      recentAchievements.sort((a, b) => 
+        new Date(b.unlockedAt!).getTime() - new Date(a.unlockedAt!).getTime()
+      );
+      
+      res.json(recentAchievements);
+    } catch (error) {
+      console.error("Error fetching recent achievements:", error);
+      res.status(500).json({ error: "Failed to fetch recent achievements" });
     }
   });
 

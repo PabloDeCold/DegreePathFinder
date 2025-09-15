@@ -17,7 +17,16 @@ import {
   type ActionableInsight,
   type TranscriptAnalysis,
   type UploadTranscriptRequest,
-  type UploadTranscriptResult
+  type UploadTranscriptResult,
+  type Achievement,
+  type InsertAchievement,
+  type StudentGamification,
+  type InsertStudentGamification,
+  type StudentAchievement,
+  type InsertStudentAchievement,
+  type GamificationEvent,
+  type StudentGamificationSummary,
+  type AchievementWithStatus
 } from "@shared/schema";
 import { randomUUID } from "crypto";
 
@@ -53,6 +62,40 @@ export interface IStorage {
   
   // Transcript Analysis
   processTranscriptAnalysis(request: UploadTranscriptRequest, analysis: TranscriptAnalysis): Promise<UploadTranscriptResult>;
+  
+  // Gamification System
+  // Achievement Management
+  getAchievement(id: string): Promise<Achievement | undefined>;
+  getAchievementByCode(code: string): Promise<Achievement | undefined>;
+  getAllAchievements(): Promise<Achievement[]>;
+  createAchievement(achievement: InsertAchievement): Promise<Achievement>;
+  
+  // Student Gamification Data
+  getStudentGamification(studentId: string): Promise<StudentGamification | undefined>;
+  createStudentGamification(gamificationData: InsertStudentGamification): Promise<StudentGamification>;
+  updateStudentGamification(studentId: string, updates: Partial<InsertStudentGamification>): Promise<StudentGamification | undefined>;
+  getStudentGamificationSummary(studentId: string): Promise<StudentGamificationSummary | undefined>;
+  
+  // Student Achievements
+  getStudentAchievements(studentId: string): Promise<StudentAchievement[]>;
+  getStudentAchievementsWithStatus(studentId: string): Promise<AchievementWithStatus[]>;
+  createStudentAchievement(studentAchievement: InsertStudentAchievement): Promise<StudentAchievement>;
+  hasStudentUnlockedAchievement(studentId: string, achievementId: string): Promise<boolean>;
+  
+  // Event Processing & XP System
+  processGamificationEvent(event: GamificationEvent): Promise<{
+    xpGained: number;
+    achievementsUnlocked: Achievement[];
+    leveledUp: boolean;
+    newLevel?: number;
+  }>;
+  
+  // Leaderboard
+  getLeaderboard(limit?: number): Promise<Array<{
+    student: Student;
+    gamification: StudentGamification;
+    rank: number;
+  }>>;
 }
 
 export class MemStorage implements IStorage {
@@ -60,15 +103,23 @@ export class MemStorage implements IStorage {
   private courses: Map<string, Course>;
   private degreeRequirements: Map<string, DegreeRequirement>;
   private studentEnrollments: Map<string, StudentEnrollment>;
+  private achievements: Map<string, Achievement>;
+  private studentGamification: Map<string, StudentGamification>;
+  private studentAchievements: Map<string, StudentAchievement>;
 
   constructor() {
     this.students = new Map();
     this.courses = new Map();
     this.degreeRequirements = new Map();
     this.studentEnrollments = new Map();
+    this.achievements = new Map();
+    this.studentGamification = new Map();
+    this.studentAchievements = new Map();
     
     // Initialize with mock data for business degree requirements
     this.initializeMockData();
+    // Initialize achievements catalog
+    this.initializeAchievements();
   }
 
   // Students
@@ -774,6 +825,469 @@ export class MemStorage implements IStorage {
     }
 
     return result;
+  }
+
+  // =====================
+  // GAMIFICATION METHODS  
+  // =====================
+
+  // Achievement Management
+  async getAchievement(id: string): Promise<Achievement | undefined> {
+    return this.achievements.get(id);
+  }
+
+  async getAchievementByCode(code: string): Promise<Achievement | undefined> {
+    return Array.from(this.achievements.values()).find(
+      (achievement) => achievement.code === code
+    );
+  }
+
+  async getAllAchievements(): Promise<Achievement[]> {
+    return Array.from(this.achievements.values());
+  }
+
+  async createAchievement(insertAchievement: InsertAchievement): Promise<Achievement> {
+    const id = randomUUID();
+    const achievement: Achievement = { 
+      ...insertAchievement, 
+      id,
+      threshold: insertAchievement.threshold || null,
+      metadata: insertAchievement.metadata || null,
+      isActive: insertAchievement.isActive || 1
+    };
+    this.achievements.set(id, achievement);
+    return achievement;
+  }
+
+  // Student Gamification Data
+  async getStudentGamification(studentId: string): Promise<StudentGamification | undefined> {
+    return Array.from(this.studentGamification.values()).find(
+      (sg) => sg.studentId === studentId
+    );
+  }
+
+  async createStudentGamification(insertGamificationData: InsertStudentGamification): Promise<StudentGamification> {
+    const id = randomUUID();
+    const gamificationData: StudentGamification = { 
+      ...insertGamificationData, 
+      id,
+      xp: insertGamificationData.xp || 0,
+      level: insertGamificationData.level || 1,
+      streakDays: insertGamificationData.streakDays || 0,
+      totalAchievements: insertGamificationData.totalAchievements || 0,
+      lastActiveAt: insertGamificationData.lastActiveAt || null,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    };
+    this.studentGamification.set(id, gamificationData);
+    return gamificationData;
+  }
+
+  async updateStudentGamification(studentId: string, updates: Partial<InsertStudentGamification>): Promise<StudentGamification | undefined> {
+    const existing = await this.getStudentGamification(studentId);
+    if (!existing) return undefined;
+    
+    const updated: StudentGamification = { 
+      ...existing, 
+      ...updates, 
+      updatedAt: new Date() 
+    };
+    this.studentGamification.set(existing.id, updated);
+    return updated;
+  }
+
+  async getStudentGamificationSummary(studentId: string): Promise<StudentGamificationSummary | undefined> {
+    const gamification = await this.getStudentGamification(studentId);
+    if (!gamification) return undefined;
+
+    const recentAchievements = await this.getStudentAchievements(studentId);
+    // Sort by unlocked date and take the most recent 3
+    const sortedRecent = recentAchievements
+      .sort((a, b) => new Date(b.unlockedAt!).getTime() - new Date(a.unlockedAt!).getTime())
+      .slice(0, 3);
+
+    // Calculate XP needed for next level
+    const currentLevel = gamification.level;
+    const totalXpForNextLevel = this.calculateXpForLevel(currentLevel + 1);
+    const xpToNextLevel = totalXpForNextLevel - gamification.xp;
+
+    return {
+      studentId,
+      xp: gamification.xp,
+      level: gamification.level,
+      xpToNextLevel: Math.max(0, xpToNextLevel),
+      totalXpForNextLevel,
+      streakDays: gamification.streakDays,
+      totalAchievements: gamification.totalAchievements,
+      recentAchievements: sortedRecent
+    };
+  }
+
+  // Student Achievements
+  async getStudentAchievements(studentId: string): Promise<StudentAchievement[]> {
+    return Array.from(this.studentAchievements.values()).filter(
+      (sa) => sa.studentId === studentId
+    );
+  }
+
+  async getStudentAchievementsWithStatus(studentId: string): Promise<AchievementWithStatus[]> {
+    const allAchievements = await this.getAllAchievements();
+    const studentAchievements = await this.getStudentAchievements(studentId);
+    const progress = await this.calculateStudentProgress(studentId);
+    
+    return allAchievements.map(achievement => {
+      const unlocked = studentAchievements.find(sa => sa.achievementId === achievement.id);
+      const achievementWithStatus: AchievementWithStatus = {
+        ...achievement,
+        unlocked: !!unlocked,
+        unlockedAt: unlocked?.unlockedAt
+      };
+
+      // Calculate progress for milestone achievements
+      if (!unlocked && achievement.criteriaType === 'credits_milestone' && achievement.threshold && progress) {
+        achievementWithStatus.progress = Math.min(100, (progress.totalCreditsEarned / achievement.threshold) * 100);
+      } else if (!unlocked && achievement.criteriaType === 'gpa_milestone' && achievement.threshold && progress) {
+        achievementWithStatus.progress = Math.min(100, (progress.gpa / achievement.threshold) * 100);
+      }
+
+      return achievementWithStatus;
+    });
+  }
+
+  async createStudentAchievement(insertStudentAchievement: InsertStudentAchievement): Promise<StudentAchievement> {
+    const id = randomUUID();
+    const studentAchievement: StudentAchievement = { 
+      ...insertStudentAchievement, 
+      id,
+      unlockedAt: new Date()
+    };
+    this.studentAchievements.set(id, studentAchievement);
+    
+    // Update total achievements count
+    const gamification = await this.getStudentGamification(insertStudentAchievement.studentId);
+    if (gamification) {
+      await this.updateStudentGamification(insertStudentAchievement.studentId, {
+        totalAchievements: gamification.totalAchievements + 1
+      });
+    }
+
+    return studentAchievement;
+  }
+
+  async hasStudentUnlockedAchievement(studentId: string, achievementId: string): Promise<boolean> {
+    const studentAchievements = await this.getStudentAchievements(studentId);
+    return studentAchievements.some(sa => sa.achievementId === achievementId);
+  }
+
+  // Event Processing & XP System
+  async processGamificationEvent(event: GamificationEvent): Promise<{
+    xpGained: number;
+    achievementsUnlocked: Achievement[];
+    leveledUp: boolean;
+    newLevel?: number;
+  }> {
+    const { type, studentId, data } = event;
+    
+    // Ensure student has gamification data
+    let gamification = await this.getStudentGamification(studentId);
+    if (!gamification) {
+      gamification = await this.createStudentGamification({ studentId });
+    }
+
+    // Calculate XP for this event
+    const xpGained = this.calculateXpForEvent(type, data);
+    const newXp = gamification.xp + xpGained;
+    
+    // Check if student levels up
+    const currentLevel = gamification.level;
+    const newLevel = this.calculateLevelFromXp(newXp);
+    const leveledUp = newLevel > currentLevel;
+
+    // Update student gamification data
+    await this.updateStudentGamification(studentId, {
+      xp: newXp,
+      level: newLevel,
+      lastActiveAt: new Date()
+    });
+
+    // Check for newly unlocked achievements
+    const achievementsUnlocked = await this.checkAndUnlockAchievements(studentId, type, data);
+
+    return {
+      xpGained,
+      achievementsUnlocked,
+      leveledUp,
+      newLevel: leveledUp ? newLevel : undefined
+    };
+  }
+
+  // Leaderboard
+  async getLeaderboard(limit = 10): Promise<Array<{
+    student: Student;
+    gamification: StudentGamification;
+    rank: number;
+  }>> {
+    const allGamification = Array.from(this.studentGamification.values());
+    const sorted = allGamification.sort((a, b) => {
+      // Primary sort by level (descending)
+      if (a.level !== b.level) return b.level - a.level;
+      // Secondary sort by XP (descending)
+      return b.xp - a.xp;
+    });
+
+    const limited = sorted.slice(0, limit);
+    const result = [];
+
+    for (let i = 0; i < limited.length; i++) {
+      const gamification = limited[i];
+      const student = await this.getStudent(gamification.studentId);
+      if (student) {
+        result.push({
+          student,
+          gamification,
+          rank: i + 1
+        });
+      }
+    }
+
+    return result;
+  }
+
+  // =====================
+  // HELPER METHODS
+  // =====================
+
+  private calculateXpForEvent(type: string, data?: any): number {
+    switch (type) {
+      case 'course_completed': return 10;
+      case 'category_complete': return 50;
+      case 'credits_milestone': 
+        if (data?.credits === 30) return 25;
+        if (data?.credits === 60) return 50;
+        if (data?.credits === 90) return 75;
+        return 25;
+      case 'gpa_milestone': return 40;
+      case 'transcript_uploaded': return 25;
+      case 'plan_created': return 15;
+      case 'whatif_analysis': return 10;
+      case 'perfect_term': return 60;
+      case 'graduation': return 100;
+      default: return 5;
+    }
+  }
+
+  private calculateXpForLevel(level: number): number {
+    if (level <= 1) return 0;
+    return 100 + 25 * (level - 1);
+  }
+
+  private calculateLevelFromXp(xp: number): number {
+    let level = 1;
+    let requiredXp = 0;
+    
+    while (xp >= requiredXp + 100 + 25 * (level - 1)) {
+      requiredXp += 100 + 25 * (level - 1);
+      level++;
+    }
+    
+    return level;
+  }
+
+  private async checkAndUnlockAchievements(studentId: string, eventType: string, data?: any): Promise<Achievement[]> {
+    const allAchievements = await this.getAllAchievements();
+    const unlockedAchievements: Achievement[] = [];
+    const progress = await this.calculateStudentProgress(studentId);
+    const gamification = await this.getStudentGamification(studentId);
+
+    if (!progress || !gamification) return unlockedAchievements;
+
+    for (const achievement of allAchievements) {
+      // Skip if already unlocked
+      const alreadyUnlocked = await this.hasStudentUnlockedAchievement(studentId, achievement.id);
+      if (alreadyUnlocked) continue;
+
+      let shouldUnlock = false;
+
+      // Check achievement criteria
+      switch (achievement.criteriaType) {
+        case 'transcript_uploaded':
+          shouldUnlock = eventType === 'transcript_uploaded';
+          break;
+        case 'credits_milestone':
+          shouldUnlock = achievement.threshold ? progress.totalCreditsEarned >= achievement.threshold : false;
+          break;
+        case 'category_complete':
+          shouldUnlock = eventType === 'category_complete';
+          break;
+        case 'gpa_milestone':
+          shouldUnlock = achievement.threshold ? progress.gpa >= achievement.threshold : false;
+          break;
+        case 'plan_created':
+          shouldUnlock = eventType === 'plan_created';
+          break;
+        case 'whatif_analysis':
+          shouldUnlock = eventType === 'whatif_analysis';
+          break;
+        case 'course_completed':
+          shouldUnlock = eventType === 'course_completed';
+          break;
+        case 'streak_milestone':
+          shouldUnlock = achievement.threshold ? gamification.streakDays >= achievement.threshold : false;
+          break;
+        case 'perfect_term':
+          shouldUnlock = eventType === 'perfect_term';
+          break;
+        case 'graduation':
+          shouldUnlock = eventType === 'graduation';
+          break;
+      }
+
+      if (shouldUnlock) {
+        await this.createStudentAchievement({
+          studentId,
+          achievementId: achievement.id
+        });
+        unlockedAchievements.push(achievement);
+      }
+    }
+
+    return unlockedAchievements;
+  }
+
+  // Initialize achievements catalog
+  private async initializeAchievements() {
+    const achievements: InsertAchievement[] = [
+      {
+        code: 'transcript_tamer',
+        title: 'Transcript Tamer',
+        description: 'Upload your first transcript and begin your academic journey',
+        icon: 'Upload',
+        color: 'from-blue-400 to-purple-600',
+        points: 25,
+        rarity: 'common',
+        criteriaType: 'transcript_uploaded'
+      },
+      {
+        code: 'planner_pro',
+        title: 'Planner Pro',
+        description: 'Create your first academic plan and take control of your future',
+        icon: 'Calendar',
+        color: 'from-green-400 to-blue-500',
+        points: 15,
+        rarity: 'common',
+        criteriaType: 'plan_created'
+      },
+      {
+        code: 'what_if_explorer',
+        title: 'What-If Explorer',
+        description: 'Explore different degree paths with what-if analysis',
+        icon: 'Search',
+        color: 'from-purple-400 to-pink-600',
+        points: 10,
+        rarity: 'common',
+        criteriaType: 'whatif_analysis'
+      },
+      {
+        code: 'core_conqueror',
+        title: 'Core Conqueror',
+        description: 'Complete all core requirements for your program',
+        icon: 'Target',
+        color: 'from-orange-400 to-red-500',
+        points: 50,
+        rarity: 'rare',
+        criteriaType: 'category_complete'
+      },
+      {
+        code: 'halfway_there',
+        title: 'Halfway There',
+        description: 'Reach 60 credit hours towards your degree',
+        icon: 'TrendingUp',
+        color: 'from-yellow-400 to-orange-500',
+        points: 50,
+        rarity: 'rare',
+        criteriaType: 'credits_milestone',
+        threshold: 60
+      },
+      {
+        code: 'senior_standing',
+        title: 'Senior Standing',
+        description: 'Achieve 90+ credit hours and senior class status',
+        icon: 'GraduationCap',
+        color: 'from-indigo-400 to-purple-600',
+        points: 75,
+        rarity: 'epic',
+        criteriaType: 'credits_milestone',
+        threshold: 90
+      },
+      {
+        code: 'deans_list',
+        title: "Dean's List",
+        description: 'Maintain a GPA of 3.5 or higher',
+        icon: 'Award',
+        color: 'from-yellow-300 to-yellow-500',
+        points: 40,
+        rarity: 'epic',
+        criteriaType: 'gpa_milestone',
+        threshold: 3.5
+      },
+      {
+        code: 'marathoner',
+        title: 'Marathoner',
+        description: 'Complete courses for 7 consecutive days',
+        icon: 'Zap',
+        color: 'from-green-300 to-emerald-500',
+        points: 30,
+        rarity: 'rare',
+        criteriaType: 'streak_milestone',
+        threshold: 7
+      },
+      {
+        code: 'perfect_term',
+        title: 'Perfect Term',
+        description: 'Achieve a 4.0 GPA for a complete semester',
+        icon: 'Star',
+        color: 'from-pink-400 to-purple-500',
+        points: 60,
+        rarity: 'epic',
+        criteriaType: 'perfect_term'
+      },
+      {
+        code: 'capstone_complete',
+        title: 'Capstone Complete',
+        description: 'Successfully graduate and complete your degree program',
+        icon: 'Trophy',
+        color: 'from-amber-400 via-yellow-400 to-amber-500',
+        points: 100,
+        rarity: 'legendary',
+        criteriaType: 'graduation'
+      },
+      {
+        code: 'first_steps',
+        title: 'First Steps',
+        description: 'Complete your first college course',
+        icon: 'BookOpen',
+        color: 'from-cyan-400 to-blue-500',
+        points: 10,
+        rarity: 'common',
+        criteriaType: 'course_completed'
+      },
+      {
+        code: 'freshman_milestone',
+        title: 'Freshman Milestone',
+        description: 'Complete your first 30 credit hours',
+        icon: 'Flag',
+        color: 'from-lime-400 to-green-500',
+        points: 25,
+        rarity: 'common',
+        criteriaType: 'credits_milestone',
+        threshold: 30
+      }
+    ];
+
+    // Create all achievements
+    for (const achievementData of achievements) {
+      await this.createAchievement(achievementData);
+    }
   }
 }
 

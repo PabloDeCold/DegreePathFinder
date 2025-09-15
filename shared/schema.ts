@@ -59,6 +59,43 @@ export const studentEnrollments = pgTable("student_enrollments", {
   transferCredit: integer("transfer_credit").notNull().default(0), // 0 or 1
 });
 
+// Achievement catalog
+export const achievements = pgTable("achievements", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  code: text("code").notNull().unique(), // transcript_tamer, planner_pro, etc.
+  title: text("title").notNull(),
+  description: text("description").notNull(),
+  icon: text("icon").notNull(), // lucide icon name
+  color: text("color").notNull(), // CSS color or gradient class
+  points: integer("points").notNull(), // XP points awarded
+  rarity: text("rarity").notNull(), // common, rare, epic, legendary
+  criteriaType: text("criteria_type").notNull(), // transcript_uploaded, credits_milestone, etc.
+  threshold: integer("threshold"), // Numeric threshold for criteria (optional)
+  metadata: jsonb("metadata"), // Additional criteria data
+  isActive: integer("is_active").notNull().default(1), // 0 or 1
+});
+
+// Student gamification data
+export const studentGamification = pgTable("student_gamification", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  studentId: varchar("student_id").notNull().references(() => students.id).unique(),
+  xp: integer("xp").notNull().default(0),
+  level: integer("level").notNull().default(1),
+  streakDays: integer("streak_days").notNull().default(0),
+  lastActiveAt: timestamp("last_active_at"),
+  totalAchievements: integer("total_achievements").notNull().default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Student achievements unlocked
+export const studentAchievements = pgTable("student_achievements", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  studentId: varchar("student_id").notNull().references(() => students.id),
+  achievementId: varchar("achievement_id").notNull().references(() => achievements.id),
+  unlockedAt: timestamp("unlocked_at").defaultNow(),
+});
+
 // Create insert schemas
 export const insertStudentSchema = createInsertSchema(students).omit({
   id: true,
@@ -77,6 +114,21 @@ export const insertStudentEnrollmentSchema = createInsertSchema(studentEnrollmen
   id: true,
 });
 
+export const insertAchievementSchema = createInsertSchema(achievements).omit({
+  id: true,
+});
+
+export const insertStudentGamificationSchema = createInsertSchema(studentGamification).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertStudentAchievementSchema = createInsertSchema(studentAchievements).omit({
+  id: true,
+  unlockedAt: true,
+});
+
 // Types
 export type Student = typeof students.$inferSelect;
 export type InsertStudent = z.infer<typeof insertStudentSchema>;
@@ -90,11 +142,57 @@ export type InsertDegreeRequirement = z.infer<typeof insertDegreeRequirementSche
 export type StudentEnrollment = typeof studentEnrollments.$inferSelect;
 export type InsertStudentEnrollment = z.infer<typeof insertStudentEnrollmentSchema>;
 
+export type Achievement = typeof achievements.$inferSelect;
+export type InsertAchievement = z.infer<typeof insertAchievementSchema>;
+
+export type StudentGamification = typeof studentGamification.$inferSelect;
+export type InsertStudentGamification = z.infer<typeof insertStudentGamificationSchema>;
+
+export type StudentAchievement = typeof studentAchievements.$inferSelect;
+export type InsertStudentAchievement = z.infer<typeof insertStudentAchievementSchema>;
+
 // Additional types for frontend
 export type DegreeLevel = "AA" | "BA" | "MA" | "PhD";
 export type AcademicStatus = "active" | "inactive" | "graduated";
 export type EnrollmentStatus = "enrolled" | "completed" | "dropped" | "in_progress";
 export type RequirementType = "core" | "elective" | "major" | "general_ed";
+
+// Gamification types
+export type AchievementRarity = "common" | "rare" | "epic" | "legendary";
+export type AchievementCriteriaType = 
+  | "transcript_uploaded" 
+  | "credits_milestone" 
+  | "category_complete" 
+  | "gpa_milestone" 
+  | "plan_created" 
+  | "whatif_analysis" 
+  | "course_completed" 
+  | "streak_milestone" 
+  | "perfect_term" 
+  | "graduation";
+
+export interface GamificationEvent {
+  type: AchievementCriteriaType;
+  studentId: string;
+  data?: any; // Additional event data
+}
+
+export interface StudentGamificationSummary {
+  studentId: string;
+  xp: number;
+  level: number;
+  xpToNextLevel: number;
+  totalXpForNextLevel: number;
+  streakDays: number;
+  totalAchievements: number;
+  recentAchievements: StudentAchievement[];
+}
+
+export interface AchievementWithStatus extends Achievement {
+  unlocked: boolean;
+  unlockedAt?: Date;
+  progress?: number; // For milestone achievements (0-100)
+}
 
 export interface StudentProgress {
   totalCreditsRequired: number;

@@ -5,6 +5,11 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Separator } from "@/components/ui/separator";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import BadgeGrid from "@/components/BadgeGrid";
+import XpProgressBar from "@/components/XpProgressBar";
+import AchievementToast from "@/components/AchievementToast";
+import Celebration from "@/components/Celebration";
+import { useGamification } from "@/hooks/use-gamification";
 import { 
   Calendar,
   CheckCircle,
@@ -16,7 +21,7 @@ import {
   Award,
   Zap
 } from "lucide-react";
-import type { Course, StudentEnrollment } from "@shared/schema";
+import type { Course, StudentEnrollment, Achievement } from "@shared/schema";
 
 // Mock data for timeline visualization
 const mockTimelineData = {
@@ -169,6 +174,41 @@ interface Milestone {
 
 export default function Timeline() {
   const [selectedView, setSelectedView] = useState<"timeline" | "milestones">("timeline");
+  const [celebrationActive, setCelebrationActive] = useState(false);
+  const [newAchievements, setNewAchievements] = useState<Achievement[]>([]);
+  
+  // Mock student ID for API calls
+  const mockStudentId = "fc376996-defd-419b-8260-1e7bc3db4749";
+  
+  // Use centralized gamification hook
+  const { triggerCourseCompleted, triggerCreditsmilestone, triggerPerfectTerm } = useGamification({
+    studentId: mockStudentId,
+    onAchievementUnlocked: (achievements) => {
+      setNewAchievements(achievements);
+      setCelebrationActive(true);
+    },
+    onCelebration: () => {
+      setCelebrationActive(true);
+    }
+  });
+  
+  const handleCelebrationComplete = () => {
+    setCelebrationActive(false);
+    setNewAchievements([]);
+  };
+  
+  const handleCourseCompleted = (courseId: string, grade: string) => {
+    triggerCourseCompleted(courseId, grade);
+  };
+  
+  const handleCreditMilestone = (credits: number) => {
+    triggerCreditsmilestone(credits);
+  };
+  
+  const handlePerfectTerm = (semester: string, gpa: number) => {
+    triggerPerfectTerm(semester, gpa);
+  };
+  
   const { student, semesters, milestones } = mockTimelineData;
 
   const getStatusIcon = (status: string) => {
@@ -473,6 +513,19 @@ export default function Timeline() {
           </CardContent>
         </Card>
       )}
+      
+      {/* Achievement Toast for celebrations */}
+      <AchievementToast
+        achievements={newAchievements}
+        onCelebrate={() => setCelebrationActive(true)}
+      />
+
+      {/* Celebration effects */}
+      <Celebration
+        isActive={celebrationActive}
+        onComplete={handleCelebrationComplete}
+        intensity="medium"
+      />
     </div>
   );
 }

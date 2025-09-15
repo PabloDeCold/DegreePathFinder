@@ -78,6 +78,38 @@
   --chart-4: 220 60% 45%;
   --chart-5: 45 80% 60%;
 
+  /* Gamification System Colors */
+  --neon-purple: 270 100% 80%;
+  --neon-purple-dark: 270 100% 60%;
+  --neon-cyan: 190 100% 70%;
+  --neon-cyan-dark: 190 100% 50%;
+  --neon-pink: 320 100% 75%;
+  --neon-green: 120 100% 70%;
+  --neon-yellow: 50 100% 70%;
+  --neon-orange: 30 100% 70%;
+
+  /* Achievement Rarity Colors */
+  --achievement-common: 120 30% 50%;
+  --achievement-rare: 220 80% 55%;
+  --achievement-epic: 270 80% 60%;
+  --achievement-legendary: 45 100% 55%;
+
+  /* XP Progress Bar Colors */
+  --xp-bar-bg: 220 14% 85%;
+  --xp-bar-fill: 270 100% 70%;
+  --xp-bar-glow: 270 100% 80%;
+
+  /* Level Badge Colors */
+  --level-bg: 270 100% 15%;
+  --level-border: 270 100% 30%;
+  --level-text: 270 100% 95%;
+
+  /* Achievement Badge States */
+  --badge-unlocked-glow: 270 100% 80%;
+  --badge-locked-bg: 220 10% 80%;
+  --badge-locked-border: 220 10% 70%;
+  --badge-progress-fill: 190 100% 60%;
+
   --font-sans: 'Poppins', -apple-system, BlinkMacSystemFont, sans-serif;
   --font-serif: 'Outfit', Georgia, serif;
   --font-mono: JetBrains Mono, monospace;
@@ -195,6 +227,38 @@
   --chart-3: 210 70% 50%;
   --chart-4: 220 60% 55%;
   --chart-5: 45 80% 70%;
+
+  /* Gamification System Colors - Dark Mode */
+  --neon-purple: 270 100% 85%;
+  --neon-purple-dark: 270 100% 70%;
+  --neon-cyan: 190 100% 75%;
+  --neon-cyan-dark: 190 100% 60%;
+  --neon-pink: 320 100% 80%;
+  --neon-green: 120 100% 75%;
+  --neon-yellow: 50 100% 75%;
+  --neon-orange: 30 100% 75%;
+
+  /* Achievement Rarity Colors - Dark Mode */
+  --achievement-common: 120 30% 60%;
+  --achievement-rare: 220 80% 65%;
+  --achievement-epic: 270 80% 70%;
+  --achievement-legendary: 45 100% 65%;
+
+  /* XP Progress Bar Colors - Dark Mode */
+  --xp-bar-bg: 220 13% 25%;
+  --xp-bar-fill: 270 100% 75%;
+  --xp-bar-glow: 270 100% 85%;
+
+  /* Level Badge Colors - Dark Mode */
+  --level-bg: 270 100% 20%;
+  --level-border: 270 100% 40%;
+  --level-text: 270 100% 95%;
+
+  /* Achievement Badge States - Dark Mode */
+  --badge-unlocked-glow: 270 100% 85%;
+  --badge-locked-bg: 220 10% 25%;
+  --badge-locked-border: 220 10% 35%;
+  --badge-progress-fill: 190 100% 65%;
 
   --shadow-2xs: 0px 1px 2px 0px hsl(220 43% 2% / 0.15);
   --shadow-xs: 0px 1px 3px 0px hsl(220 43% 2% / 0.25);

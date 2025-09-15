@@ -26,7 +26,10 @@ import {
 } from "lucide-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
-import type { TranscriptAnalysis, UploadTranscriptResult } from "@shared/schema";
+import { useGamification } from "@/hooks/use-gamification";
+import AchievementToast from "@/components/AchievementToast";
+import Celebration from "@/components/Celebration";
+import type { TranscriptAnalysis, UploadTranscriptResult, Achievement } from "@shared/schema";
 
 interface UploadRequest {
   studentId: string;
@@ -47,6 +50,28 @@ export default function TranscriptUpload() {
   const [uploadProgress, setUploadProgress] = useState(0);
   const [analysisResult, setAnalysisResult] = useState<UploadTranscriptResult | null>(null);
   const [previewAnalysis, setPreviewAnalysis] = useState<TranscriptAnalysis | null>(null);
+  const [celebrationActive, setCelebrationActive] = useState(false);
+  const [newAchievements, setNewAchievements] = useState<Achievement[]>([]);
+  
+  // Mock student ID for API calls
+  const mockStudentId = "fc376996-defd-419b-8260-1e7bc3db4749";
+  
+  // Use centralized gamification hook
+  const { triggerTranscriptUploaded } = useGamification({
+    studentId: mockStudentId,
+    onAchievementUnlocked: (achievements) => {
+      setNewAchievements(achievements);
+      setCelebrationActive(true);
+    },
+    onCelebration: () => {
+      setCelebrationActive(true);
+    }
+  });
+  
+  const handleCelebrationComplete = () => {
+    setCelebrationActive(false);
+    setNewAchievements([]);
+  };
 
   const queryClient = useQueryClient();
   const { toast } = useToast();
@@ -85,6 +110,12 @@ export default function TranscriptUpload() {
         toast({
           title: "Transcript Processed Successfully!",
           description: result.message,
+        });
+        
+        // Trigger gamification event for transcript upload
+        triggerTranscriptUploaded({
+          coursesAnalyzed: result.analysis?.courses?.length || 0,
+          creditsEarned: result.analysis?.totalCredits || 0
         });
         
         // Invalidate student data queries to refresh the UI

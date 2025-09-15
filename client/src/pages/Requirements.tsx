@@ -1,7 +1,41 @@
+import { useState } from "react";
 import DegreeRequirements from "@/components/DegreeRequirements";
-import type { DegreeRequirement, Course, StudentEnrollment } from "@shared/schema";
+import BadgeGrid from "@/components/BadgeGrid";
+import AchievementToast from "@/components/AchievementToast";
+import Celebration from "@/components/Celebration";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Trophy } from "lucide-react";
+import { useGamification } from "@/hooks/use-gamification";
+import type { DegreeRequirement, Course, StudentEnrollment, AchievementWithStatus, Achievement } from "@shared/schema";
 
 export default function Requirements() {
+  const [celebrationActive, setCelebrationActive] = useState(false);
+  const [newAchievements, setNewAchievements] = useState<Achievement[]>([]);
+  
+  // Mock student ID for API calls
+  const mockStudentId = "fc376996-defd-419b-8260-1e7bc3db4749";
+  
+  // Use centralized gamification hook
+  const { triggerCategoryComplete } = useGamification({
+    studentId: mockStudentId,
+    onAchievementUnlocked: (achievements) => {
+      setNewAchievements(achievements);
+      setCelebrationActive(true);
+    },
+    onCelebration: () => {
+      setCelebrationActive(true);
+    }
+  });
+  
+  const handleCelebrationComplete = () => {
+    setCelebrationActive(false);
+    setNewAchievements([]);
+  };
+  
+  const handleCategoryComplete = (category: string) => {
+    triggerCategoryComplete(category);
+  };
+  
   // todo: remove mock functionality
   const mockRequirements: DegreeRequirement[] = [
     {
@@ -122,6 +156,20 @@ export default function Requirements() {
         courses={mockCourses}
         enrollments={mockEnrollments}
         onAddCourse={handleAddCourse}
+        onCategoryComplete={handleCategoryComplete}
+      />
+      
+      {/* Achievement Toast for celebrations */}
+      <AchievementToast
+        achievements={newAchievements}
+        onCelebrate={() => setCelebrationActive(true)}
+      />
+
+      {/* Celebration effects */}
+      <Celebration
+        isActive={celebrationActive}
+        onComplete={handleCelebrationComplete}
+        intensity="medium"
       />
     </div>
   );

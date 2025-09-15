@@ -5,19 +5,10 @@ import { useDroppable } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { Calendar, Plus, AlertTriangle, CheckCircle } from "lucide-react";
 import CourseCard from "./CourseCard";
+import type { Course } from "@shared/schema";
 
 interface PlannedCourse {
-  course: {
-    id: string;
-    courseCode: string;
-    title: string;
-    description: string;
-    creditHours: number;
-    prerequisites: string[] | null;
-    department: string;
-    level: string;
-    isActive: number;
-  };
+  course: Course;
   semester: string;
   year: number;
 }
