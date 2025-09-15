@@ -5,7 +5,16 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Progress } from "@/components/ui/progress";
 import { useGamification } from "@/hooks/use-gamification";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 import AchievementToast from "@/components/AchievementToast";
 import Celebration from "@/components/Celebration";
 import {
@@ -32,9 +41,16 @@ import {
   GraduationCap,
   Clock,
   Users,
-  Filter
+  Filter,
+  Zap,
+  Target,
+  AlertTriangle,
+  CheckCircle,
+  Info,
+  TrendingUp,
+  Settings
 } from "lucide-react";
-import type { Course, StudentEnrollment } from "@shared/schema";
+import type { Course, StudentEnrollment, PlanRequest, PlanResult, PlanningScenario, PlannedTerm } from "@shared/schema";
 import CourseCard from "@/components/CourseCard";
 import SemesterColumn from "@/components/SemesterColumn";
 
@@ -152,12 +168,23 @@ export default function Planning() {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [celebrationActive, setCelebrationActive] = useState(false);
   const [newAchievements, setNewAchievements] = useState<any[]>([]);
+  const [activeTab, setActiveTab] = useState("manual");
+  const [selectedScenario, setSelectedScenario] = useState<PlanningScenario>("on_time");
+  const [planningPreferences, setPlanningPreferences] = useState({
+    maxCreditsPerTerm: 18,
+    minCreditsPerTerm: 12,
+    includeSummerTerms: false,
+    targetGraduation: "Spring 2028"
+  });
+  const [optimizedPlan, setOptimizedPlan] = useState<PlanResult | null>(null);
 
   // Mock student ID for API calls
   const mockStudentId = "fc376996-defd-419b-8260-1e7bc3db4749";
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
 
   // Use centralized gamification hook
-  const { triggerPlanCreated } = useGamification({
+  const { triggerPlanCreated, isPending } = useGamification({
     studentId: mockStudentId,
     onAchievementUnlocked: (achievements) => {
       setNewAchievements(achievements);
@@ -167,6 +194,50 @@ export default function Planning() {
       setCelebrationActive(true);
     }
   });
+
+  // Planning optimization mutation
+  const optimizePlanMutation = useMutation({
+    mutationFn: async (request: PlanRequest) => {
+      const response = await apiRequest('POST', '/api/planning/optimize', request);
+      return response.json() as Promise<PlanResult>;
+    },
+    onSuccess: (result) => {
+      setOptimizedPlan(result);
+      setActiveTab("optimized");
+      toast({
+        title: "Plan Optimized!",
+        description: `Generated ${Object.keys(result.scenarios).length} graduation scenarios. Best option: ${result.recommendations.bestScenario} graduation.`,
+      });
+      // Trigger gamification event
+      triggerPlanCreated({
+        totalCredits: result.currentProgress.creditsRemaining,
+        semestersPlanned: result.scenarios[result.recommendations.bestScenario].totalTerms
+      });
+    },
+    onError: (error) => {
+      console.error('Plan optimization failed:', error);
+      toast({
+        title: "Optimization Failed",
+        description: "Failed to generate optimized graduation plan. Please try again.",
+        variant: "destructive",
+      });
+    }
+  });
+
+  // Generate optimized plan
+  const handleOptimizePlan = () => {
+    const request: PlanRequest = {
+      studentId: mockStudentId,
+      scenario: selectedScenario,
+      preferences: planningPreferences,
+      constraints: {
+        respectPrerequisites: true,
+        respectCourseOfferings: true,
+        balanceWorkload: true
+      }
+    };
+    optimizePlanMutation.mutate(request);
+  };
 
   const handleCelebration = () => {
     setCelebrationActive(true);
@@ -343,10 +414,10 @@ export default function Planning() {
       <div className="flex items-center justify-between slide-up">
         <div>
           <h1 className="text-3xl font-bold gradient-text" data-testid="heading-course-planning">
-            Course Planning
+            Intelligent Course Planning
           </h1>
           <p className="text-muted-foreground font-medium">
-            Drag and drop courses to plan your academic journey
+            AI-powered graduation timeline optimization with multiple scenarios
           </p>
         </div>
         <div className="flex items-center gap-4">
@@ -354,29 +425,226 @@ export default function Planning() {
             {totalPlannedCredits} Credits Planned
           </Badge>
           <Button 
+            variant="default" 
+            size="lg"
+            data-testid="button-optimize-plan"
+            onClick={handleOptimizePlan}
+            disabled={optimizePlanMutation.isPending}
+            className="hover-elevate"
+          >
+            <Zap className="h-4 w-4 mr-2" />
+            {optimizePlanMutation.isPending ? "Optimizing..." : "Generate Smart Plan"}
+          </Button>
+          <Button 
             variant="outline" 
             data-testid="button-save-plan"
             onClick={() => {
-              // Trigger plan_created gamification event
               triggerPlanCreated({
                 totalCredits: totalPlannedCredits,
                 semestersPlanned: semesterPlans.filter(s => s.courses.length > 0).length
               });
             }}
-            disabled={gamificationEventMutation.isPending || totalPlannedCredits === 0}
+            disabled={isPending || totalPlannedCredits === 0}
           >
             <Calendar className="h-4 w-4 mr-2" />
-            {gamificationEventMutation.isPending ? "Saving..." : "Save Plan"}
+            {isPending ? "Saving..." : "Save Plan"}
           </Button>
         </div>
       </div>
 
-      <DndContext
-        sensors={sensors}
-        collisionDetection={closestCenter}
-        onDragStart={handleDragStart}
-        onDragEnd={handleDragEnd}
-      >
+      {/* Planning Mode Tabs */}
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+        <TabsList className="grid w-full grid-cols-2">
+          <TabsTrigger value="manual" className="flex items-center gap-2">
+            <Users className="h-4 w-4" />
+            Manual Planning
+          </TabsTrigger>
+          <TabsTrigger value="optimized" className="flex items-center gap-2" disabled={!optimizedPlan}>
+            <Target className="h-4 w-4" />
+            Optimized Scenarios
+          </TabsTrigger>
+        </TabsList>
+
+        {/* Optimization Settings Panel */}
+        {activeTab === "manual" && (
+          <Card className="mt-4 mb-6">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Settings className="h-5 w-5" />
+                Optimization Preferences
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="scenario">Graduation Target</Label>
+                  <Select value={selectedScenario} onValueChange={(value: PlanningScenario) => setSelectedScenario(value)}>
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="early">Early Graduation</SelectItem>
+                      <SelectItem value="on_time">On-Time Graduation</SelectItem>
+                      <SelectItem value="part_time">Part-Time Track</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="maxCredits">Max Credits/Term</Label>
+                  <Input
+                    type="number"
+                    min="12"
+                    max="21"
+                    value={planningPreferences.maxCreditsPerTerm}
+                    onChange={(e) => setPlanningPreferences(prev => ({
+                      ...prev,
+                      maxCreditsPerTerm: parseInt(e.target.value) || 18
+                    }))}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="minCredits">Min Credits/Term</Label>
+                  <Input
+                    type="number"
+                    min="6"
+                    max="18"
+                    value={planningPreferences.minCreditsPerTerm}
+                    onChange={(e) => setPlanningPreferences(prev => ({
+                      ...prev,
+                      minCreditsPerTerm: parseInt(e.target.value) || 12
+                    }))}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="summer">Include Summer</Label>
+                  <div className="flex items-center space-x-2">
+                    <Switch
+                      id="summer"
+                      checked={planningPreferences.includeSummerTerms}
+                      onCheckedChange={(checked) => setPlanningPreferences(prev => ({
+                        ...prev,
+                        includeSummerTerms: checked
+                      }))}
+                    />
+                    <Label htmlFor="summer" className="text-sm">
+                      Summer Terms
+                    </Label>
+                  </div>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        <TabsContent value="optimized" className="space-y-6">
+          {optimizedPlan && (
+            <div className="space-y-6">
+              {/* Scenario Overview */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {Object.entries(optimizedPlan.scenarios).map(([scenarioKey, scenario]) => (
+                  <Card key={scenarioKey} className={`card-hover ${
+                    scenarioKey === optimizedPlan.recommendations.bestScenario ? 'ring-2 ring-primary' : ''
+                  }`}>
+                    <CardHeader className="pb-3">
+                      <div className="flex items-center justify-between">
+                        <CardTitle className="text-lg flex items-center gap-2">
+                          {scenarioKey === 'early' && <TrendingUp className="h-5 w-5 text-green-500" />}
+                          {scenarioKey === 'on_time' && <Target className="h-5 w-5 text-blue-500" />}
+                          {scenarioKey === 'part_time' && <Clock className="h-5 w-5 text-orange-500" />}
+                          {scenarioKey.replace('_', ' ').split(' ').map(word => 
+                            word.charAt(0).toUpperCase() + word.slice(1)
+                          ).join(' ')}
+                        </CardTitle>
+                        {scenarioKey === optimizedPlan.recommendations.bestScenario && (
+                          <Badge variant="default" className="text-xs">
+                            Recommended
+                          </Badge>
+                        )}
+                      </div>
+                    </CardHeader>
+                    <CardContent className="space-y-3">
+                      <div className="flex justify-between text-sm">
+                        <span className="text-muted-foreground">Graduation:</span>
+                        <span className="font-medium">{scenario.predictedGraduation}</span>
+                      </div>
+                      <div className="flex justify-between text-sm">
+                        <span className="text-muted-foreground">Total Terms:</span>
+                        <span className="font-medium">{scenario.totalTerms}</span>
+                      </div>
+                      <div className="flex justify-between text-sm">
+                        <span className="text-muted-foreground">Feasibility:</span>
+                        <div className="flex items-center gap-2">
+                          <Progress value={scenario.feasibilityScore} className="w-16 h-2" />
+                          <span className="font-medium text-xs">{scenario.feasibilityScore}%</span>
+                        </div>
+                      </div>
+                      {scenario.warnings.length > 0 && (
+                        <Alert className="mt-2">
+                          <AlertTriangle className="h-4 w-4" />
+                          <AlertDescription className="text-xs">
+                            {scenario.warnings.length} warning(s)
+                          </AlertDescription>
+                        </Alert>
+                      )}
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+
+              {/* Recommended Plan Details */}
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <CheckCircle className="h-5 w-5 text-green-500" />
+                    Recommended Path: {optimizedPlan.recommendations.bestScenario.replace('_', ' ').split(' ').map(word => 
+                      word.charAt(0).toUpperCase() + word.slice(1)
+                    ).join(' ')} Graduation
+                  </CardTitle>
+                  <p className="text-muted-foreground">{optimizedPlan.recommendations.reasoning}</p>
+                </CardHeader>
+                <CardContent>
+                  <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
+                    {optimizedPlan.scenarios[optimizedPlan.recommendations.bestScenario].terms
+                      .slice(0, 8) // Show first 8 terms
+                      .map((term) => (
+                      <Card key={term.id} className="border">
+                        <CardHeader className="pb-2">
+                          <CardTitle className="text-sm font-medium">{term.name}</CardTitle>
+                          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                            <span>{term.totalCredits} credits</span>
+                            {term.warnings.length > 0 && (
+                              <AlertTriangle className="h-3 w-3 text-orange-500" />
+                            )}
+                          </div>
+                        </CardHeader>
+                        <CardContent className="pt-0">
+                          <div className="space-y-1">
+                            {term.courses.map((course) => (
+                              <div key={course.courseId} className="flex items-center justify-between text-xs">
+                                <span className={`${!course.availableInTerm ? 'text-orange-500' : ''}`}>
+                                  {course.courseCode}
+                                </span>
+                                <span className="text-muted-foreground">{course.creditValue}cr</span>
+                              </div>
+                            ))}
+                          </div>
+                        </CardContent>
+                      </Card>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+          )}
+        </TabsContent>
+
+        <TabsContent value="manual" className="space-y-0">
+          <DndContext
+            sensors={sensors}
+            collisionDetection={closestCenter}
+            onDragStart={handleDragStart}
+            onDragEnd={handleDragEnd}
+          >
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
           {/* Available Courses Panel */}
           <div className="lg:col-span-1">
@@ -465,6 +733,8 @@ export default function Planning() {
           ) : null}
         </DragOverlay>
       </DndContext>
+        </TabsContent>
+      </Tabs>
 
       {/* Achievement Toast for celebrations */}
       <AchievementToast

@@ -453,3 +453,166 @@ export interface WhatIfResult {
   insights?: ActionableInsight[];
   generatedAt: string;
 }
+
+// Course offerings table - tracks when courses are available
+export const courseOfferings = pgTable("course_offerings", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  courseId: varchar("course_id").notNull().references(() => courses.id),
+  seasons: text("seasons").array().notNull(), // ["Fall", "Spring", "Summer"]
+  frequency: text("frequency").notNull().default("every_year"), // every_year, every_other_year, varies
+  capacity: integer("capacity").default(30),
+  isActive: integer("is_active").notNull().default(1),
+  notes: text("notes"), // Special scheduling notes
+});
+
+// Academic planning scenarios
+export type PlanningScenario = "early" | "on_time" | "part_time";
+
+// Planned course in a specific term
+export interface PlannedCourse {
+  courseId: string;
+  courseCode: string;
+  title: string;
+  creditValue: number;
+  creditSystem: CreditSystem;
+  isRequired: boolean;
+  prerequisitesMet: boolean;
+  availableInTerm: boolean;
+  priority: "high" | "medium" | "low";
+}
+
+// Planned academic term
+export interface PlannedTerm {
+  id: string;
+  name: string;
+  season: string;
+  year: number;
+  startMonth: number;
+  endMonth: number;
+  courses: PlannedCourse[];
+  totalCredits: number;
+  maxCredits: number;
+  minCredits: number;
+  isOptional: boolean; // Summer terms might be optional
+  warnings: string[];
+}
+
+// Planning request from frontend
+export const planRequestSchema = z.object({
+  studentId: z.string(),
+  scenario: z.enum(["early", "on_time", "part_time"]),
+  preferences: z.object({
+    maxCreditsPerTerm: z.number().min(6).max(21).default(18),
+    minCreditsPerTerm: z.number().min(3).max(18).default(12),
+    includeSummerTerms: z.boolean().default(false),
+    preferredStartTerm: z.string().optional(), // "Fall 2024"
+    targetGraduation: z.string().optional(), // "Spring 2028"
+    avoidCourseCodes: z.array(z.string()).default([]), // Courses to avoid
+    prioritizeCourses: z.array(z.string()).default([]), // Courses to prioritize
+  }),
+  constraints: z.object({
+    respectPrerequisites: z.boolean().default(true),
+    respectCourseOfferings: z.boolean().default(true),
+    balanceWorkload: z.boolean().default(true),
+  }).default({})
+});
+
+export type PlanRequest = z.infer<typeof planRequestSchema>;
+
+// Planning result with multiple scenarios
+export interface PlanResult {
+  requestId: string;
+  studentId: string;
+  scenarios: {
+    [K in PlanningScenario]: {
+      scenario: K;
+      terms: PlannedTerm[];
+      predictedGraduation: string;
+      totalTerms: number;
+      totalCredits: number;
+      feasibilityScore: number; // 0-100
+      bottlenecks: {
+        term: string;
+        issues: string[];
+        suggestions: string[];
+      }[];
+      warnings: string[];
+      confidence: "high" | "medium" | "low";
+    };
+  };
+  currentProgress: {
+    creditsEarned: number;
+    creditsInProgress: number;
+    creditsRemaining: number;
+    requirementsFulfilled: string[];
+    requirementsRemaining: RemainingRequirement[];
+  };
+  recommendations: {
+    bestScenario: PlanningScenario;
+    reasoning: string;
+    alternativeActions: string[];
+  };
+  generatedAt: string;
+}
+
+// Planning validation result
+export interface PlanValidationResult {
+  isValid: boolean;
+  warnings: {
+    termId: string;
+    courseCode: string;
+    message: string;
+    severity: "error" | "warning" | "info";
+  }[];
+  summary: {
+    totalCredits: number;
+    predictedGraduation: string;
+    requirementsSatisfied: boolean;
+    prerequisiteViolations: number;
+    creditLoadViolations: number;
+  };
+}
+
+// Course offering query filters
+export interface CourseOfferingFilters {
+  department?: string;
+  level?: "undergraduate" | "graduate";
+  season?: string;
+  year?: number;
+  availableOnly?: boolean;
+}
+
+// Enhanced course with offering information
+export interface CourseWithOfferings extends Course {
+  offerings: {
+    seasons: string[];
+    frequency: string;
+    capacity: number;
+    nextAvailable: string[]; // ["Fall 2024", "Spring 2025"]
+  };
+}
+
+// Planning engine internal types
+export interface PrerequisiteNode {
+  courseCode: string;
+  prerequisites: string[];
+  dependents: string[];
+  level: number; // Topological level
+  earliestTerm: number; // Earliest possible term to take
+}
+
+export interface TermPacking {
+  termId: string;
+  courses: string[];
+  totalCredits: number;
+  hasSpace: boolean;
+  conflicts: string[];
+}
+
+// Insert schemas for new tables
+export const insertCourseOfferingSchema = createInsertSchema(courseOfferings).omit({
+  id: true,
+});
+
+export type InsertCourseOffering = z.infer<typeof insertCourseOfferingSchema>;
+export type CourseOffering = typeof courseOfferings.$inferSelect;

@@ -5,11 +5,15 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Separator } from "@/components/ui/separator";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Skeleton } from "@/components/ui/skeleton";
 import BadgeGrid from "@/components/BadgeGrid";
 import XpProgressBar from "@/components/XpProgressBar";
 import AchievementToast from "@/components/AchievementToast";
 import Celebration from "@/components/Celebration";
 import { useGamification } from "@/hooks/use-gamification";
+import { useQuery } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
 import { 
   Calendar,
   CheckCircle,
@@ -19,9 +23,11 @@ import {
   GraduationCap,
   Target,
   Award,
-  Zap
+  Zap,
+  RefreshCw,
+  AlertTriangle
 } from "lucide-react";
-import type { Course, StudentEnrollment, Achievement } from "@shared/schema";
+import type { Course, StudentEnrollment, Achievement, PlanResult, StudentProgress } from "@shared/schema";
 
 // Mock data for timeline visualization
 const mockTimelineData = {
@@ -177,12 +183,12 @@ export default function Timeline() {
   const [celebrationActive, setCelebrationActive] = useState(false);
   const [newAchievements, setNewAchievements] = useState<Achievement[]>([]);
   
-  // Mock student ID for API calls
-  const mockStudentId = "fc376996-defd-419b-8260-1e7bc3db4749";
+  // Student ID for API calls
+  const studentId = "fc376996-defd-419b-8260-1e7bc3db4749";
   
   // Use centralized gamification hook
   const { triggerCourseCompleted, triggerCreditsmilestone, triggerPerfectTerm } = useGamification({
-    studentId: mockStudentId,
+    studentId,
     onAchievementUnlocked: (achievements) => {
       setNewAchievements(achievements);
       setCelebrationActive(true);
@@ -190,6 +196,37 @@ export default function Timeline() {
     onCelebration: () => {
       setCelebrationActive(true);
     }
+  });
+
+  // Fetch student progress
+  const { data: studentProgress, isLoading: progressLoading, error: progressError } = useQuery({
+    queryKey: ['/api/students', studentId, 'progress'],
+    enabled: !!studentId
+  });
+
+  // Fetch optimized graduation plans  
+  const { data: optimizedPlan, isLoading: planLoading, refetch: refetchPlan } = useQuery({
+    queryKey: ['/api/planning/optimize', studentId],
+    queryFn: async () => {
+      const response = await apiRequest('POST', '/api/planning/optimize', {
+        studentId,
+        scenario: "on_time",
+        preferences: {
+          maxCreditsPerTerm: 18,
+          minCreditsPerTerm: 12,
+          includeSummerTerms: false,
+          targetGraduation: "Spring 2028"
+        },
+        constraints: {
+          respectPrerequisites: true,
+          respectCourseOfferings: true,
+          balanceWorkload: true
+        }
+      });
+      return response.json() as Promise<PlanResult>;
+    },
+    enabled: !!studentId && !!studentProgress,
+    retry: 1
   });
   
   const handleCelebrationComplete = () => {
@@ -209,7 +246,16 @@ export default function Timeline() {
     triggerPerfectTerm(semester, gpa);
   };
   
-  const { student, semesters, milestones } = mockTimelineData;
+  // Use real data if available, fallback to mock data
+  const student = studentProgress ? {
+    ...mockTimelineData.student,
+    totalCreditsRequired: studentProgress.totalCreditsRequired,
+    totalCreditsEarned: studentProgress.totalCreditsEarned,
+    currentGPA: studentProgress.gpa,
+    expectedGraduation: studentProgress.estimatedGraduation
+  } : mockTimelineData.student;
+
+  const { semesters, milestones } = mockTimelineData;
 
   const getStatusIcon = (status: string) => {
     switch (status) {
@@ -367,6 +413,157 @@ export default function Timeline() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Graduation Predictions Section */}
+      {(optimizedPlan || planLoading) && (
+        <Card className="card-hover" data-testid="card-graduation-predictions">
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <CardTitle className="flex items-center gap-2">
+                <TrendingUp className="h-5 w-5 text-green-500" />
+                Graduation Predictions
+              </CardTitle>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => refetchPlan()}
+                disabled={planLoading}
+                data-testid="button-refresh-predictions"
+              >
+                <RefreshCw className={`h-4 w-4 mr-2 ${planLoading ? 'animate-spin' : ''}`} />
+                {planLoading ? 'Updating...' : 'Refresh'}
+              </Button>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {planLoading ? (
+              <div className="space-y-3">
+                <Skeleton className="h-16 w-full" />
+                <Skeleton className="h-16 w-full" />
+                <Skeleton className="h-16 w-full" />
+              </div>
+            ) : optimizedPlan ? (
+              <>
+                {/* Scenario Comparison */}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  {Object.entries(optimizedPlan.scenarios).map(([scenarioKey, scenario]) => (
+                    <Card key={scenarioKey} className={`border ${
+                      scenarioKey === optimizedPlan.recommendations.bestScenario 
+                        ? 'ring-2 ring-primary border-primary' 
+                        : ''
+                    }`} data-testid={`card-scenario-${scenarioKey}`}>
+                      <CardContent className="p-4">
+                        <div className="flex items-center gap-2 mb-2">
+                          {scenarioKey === 'early' && <TrendingUp className="h-4 w-4 text-green-500" />}
+                          {scenarioKey === 'on_time' && <Target className="h-4 w-4 text-blue-500" />}
+                          {scenarioKey === 'part_time' && <Clock className="h-4 w-4 text-orange-500" />}
+                          <span className="font-medium text-sm">
+                            {scenarioKey.replace('_', ' ').split(' ').map(word => 
+                              word.charAt(0).toUpperCase() + word.slice(1)
+                            ).join(' ')}
+                          </span>
+                          {scenarioKey === optimizedPlan.recommendations.bestScenario && (
+                            <Badge variant="default" className="text-xs">Best</Badge>
+                          )}
+                        </div>
+                        <div className="space-y-1 text-xs">
+                          <div className="flex justify-between">
+                            <span className="text-muted-foreground">Graduation:</span>
+                            <span className="font-medium" data-testid={`text-graduation-${scenarioKey}`}>
+                              {scenario.predictedGraduation}
+                            </span>
+                          </div>
+                          <div className="flex justify-between">
+                            <span className="text-muted-foreground">Terms:</span>
+                            <span className="font-medium">{scenario.totalTerms}</span>
+                          </div>
+                          <div className="flex justify-between items-center">
+                            <span className="text-muted-foreground">Feasibility:</span>
+                            <div className="flex items-center gap-1">
+                              <Progress value={scenario.feasibilityScore} className="w-12 h-1.5" />
+                              <span className="font-medium">{scenario.feasibilityScore}%</span>
+                            </div>
+                          </div>
+                          {scenario.warnings.length > 0 && (
+                            <div className="flex items-center gap-1 text-orange-500 mt-2">
+                              <AlertTriangle className="h-3 w-3" />
+                              <span>{scenario.warnings.length} warning(s)</span>
+                            </div>
+                          )}
+                        </div>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+
+                {/* Bottlenecks Alert */}
+                {optimizedPlan.scenarios[optimizedPlan.recommendations.bestScenario].bottlenecks.length > 0 && (
+                  <Alert data-testid="alert-bottlenecks">
+                    <AlertTriangle className="h-4 w-4" />
+                    <AlertDescription>
+                      <strong>Potential Bottlenecks:</strong>
+                      <ul className="mt-1 text-sm">
+                        {optimizedPlan.scenarios[optimizedPlan.recommendations.bestScenario].bottlenecks.map((bottleneck, index) => (
+                          <li key={index} className="ml-4">
+                            <strong>{bottleneck.term}:</strong> {bottleneck.issues.join(', ')}
+                          </li>
+                        ))}
+                      </ul>
+                    </AlertDescription>
+                  </Alert>
+                )}
+
+                {/* Current Progress Summary */}
+                <div className="mt-4 p-4 bg-muted/50 rounded-lg" data-testid="section-current-progress">
+                  <h4 className="font-medium mb-2">Current Progress Summary</h4>
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
+                    <div>
+                      <span className="text-muted-foreground">Credits Earned:</span>
+                      <div className="font-medium" data-testid="text-credits-earned">
+                        {optimizedPlan.currentProgress.creditsEarned}
+                      </div>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground">In Progress:</span>
+                      <div className="font-medium" data-testid="text-credits-in-progress">
+                        {optimizedPlan.currentProgress.creditsInProgress}
+                      </div>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground">Remaining:</span>
+                      <div className="font-medium" data-testid="text-credits-remaining">
+                        {optimizedPlan.currentProgress.creditsRemaining}
+                      </div>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground">Requirements:</span>
+                      <div className="font-medium" data-testid="text-requirements-remaining">
+                        {optimizedPlan.currentProgress.requirementsRemaining.length} remaining
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </>
+            ) : (
+              <div className="text-center py-8 text-muted-foreground">
+                <GraduationCap className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                <p>No graduation predictions available</p>
+                <p className="text-sm mt-1">Generate an optimized plan to see predictions</p>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Error Display */}
+      {progressError && (
+        <Alert variant="destructive" data-testid="alert-progress-error">
+          <AlertTriangle className="h-4 w-4" />
+          <AlertDescription>
+            Failed to load student progress. Please try refreshing the page.
+          </AlertDescription>
+        </Alert>
+      )}
 
       {/* Main Content */}
       {selectedView === "timeline" ? (

@@ -9,7 +9,10 @@ import {
   uploadTranscriptRequestSchema, 
   creditConversionRequestSchema,
   generateTermsRequestSchema,
-  type GamificationEvent 
+  planRequestSchema,
+  type GamificationEvent,
+  type PlanRequest,
+  type CourseOfferingFilters 
 } from "@shared/schema";
 import { z } from "zod";
 
@@ -597,6 +600,165 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error validating credit load:", error);
       res.status(500).json({ error: "Failed to validate credit load" });
+    }
+  });
+
+  // ============================================================================
+  // PLANNING ENGINE API ENDPOINTS
+  // ============================================================================
+
+  // POST /api/planning/optimize - Generate optimized graduation plans
+  app.post("/api/planning/optimize", async (req, res) => {
+    try {
+      // Validate request body
+      const validatedRequest = planRequestSchema.parse(req.body);
+      
+      // Validate student ID for security
+      if (!validateStudentId(validatedRequest.studentId)) {
+        return res.status(400).json({ error: "Invalid student ID format" });
+      }
+      
+      // Check rate limiting
+      if (!checkRateLimit(`planning-${validatedRequest.studentId}`, 20, 300000)) { // 20 requests per 5 minutes
+        return res.status(429).json({ error: "Too many planning requests. Please try again later." });
+      }
+      
+      // Generate optimized plan
+      const planResult = await storage.optimizePlan(validatedRequest);
+      
+      res.json(planResult);
+    } catch (error) {
+      console.error("Error optimizing plan:", error);
+      
+      if (error instanceof ZodError) {
+        return res.status(400).json({ 
+          error: "Invalid request data", 
+          details: error.errors 
+        });
+      }
+      
+      if (error instanceof Error && error.message === "Student not found") {
+        return res.status(404).json({ error: "Student not found" });
+      }
+      
+      res.status(500).json({ error: "Failed to optimize graduation plan" });
+    }
+  });
+
+  // POST /api/planning/validate - Validate student course plans
+  app.post("/api/planning/validate", async (req, res) => {
+    try {
+      const { studentId, terms } = req.body;
+      
+      // Validate inputs
+      if (!validateStudentId(studentId)) {
+        return res.status(400).json({ error: "Invalid student ID format" });
+      }
+      
+      if (!Array.isArray(terms)) {
+        return res.status(400).json({ error: "Terms must be an array" });
+      }
+      
+      // Check rate limiting
+      if (!checkRateLimit(`validation-${studentId}`, 50, 300000)) { // 50 requests per 5 minutes
+        return res.status(429).json({ error: "Too many validation requests. Please try again later." });
+      }
+      
+      // Validate the plan
+      const validationResult = await storage.validatePlan(studentId, terms);
+      
+      res.json(validationResult);
+    } catch (error) {
+      console.error("Error validating plan:", error);
+      res.status(500).json({ error: "Failed to validate course plan" });
+    }
+  });
+
+  // GET /api/planning/offerings - Get available course offerings
+  app.get("/api/planning/offerings", async (req, res) => {
+    try {
+      const filters: CourseOfferingFilters = {};
+      
+      // Parse query parameters
+      if (req.query.department) {
+        filters.department = req.query.department as string;
+      }
+      
+      if (req.query.level) {
+        if (!['undergraduate', 'graduate'].includes(req.query.level as string)) {
+          return res.status(400).json({ error: "Invalid level. Must be 'undergraduate' or 'graduate'" });
+        }
+        filters.level = req.query.level as 'undergraduate' | 'graduate';
+      }
+      
+      if (req.query.season) {
+        filters.season = req.query.season as string;
+      }
+      
+      if (req.query.year) {
+        const year = parseInt(req.query.year as string);
+        if (isNaN(year) || year < 2020 || year > 2030) {
+          return res.status(400).json({ error: "Invalid year. Must be between 2020-2030" });
+        }
+        filters.year = year;
+      }
+      
+      if (req.query.availableOnly) {
+        filters.availableOnly = req.query.availableOnly === 'true';
+      }
+      
+      // Get courses with offering information
+      const coursesWithOfferings = await storage.getCoursesWithOfferings(filters);
+      
+      res.json(coursesWithOfferings);
+    } catch (error) {
+      console.error("Error fetching course offerings:", error);
+      res.status(500).json({ error: "Failed to fetch course offerings" });
+    }
+  });
+
+  // POST /api/planning/remaining-requirements - Get remaining degree requirements
+  app.post("/api/planning/remaining-requirements", async (req, res) => {
+    try {
+      const { studentId } = req.body;
+      
+      // Validate student ID
+      if (!validateStudentId(studentId)) {
+        return res.status(400).json({ error: "Invalid student ID format" });
+      }
+      
+      // Check rate limiting
+      if (!checkRateLimit(`requirements-${studentId}`, 30, 300000)) { // 30 requests per 5 minutes
+        return res.status(429).json({ error: "Too many requirements requests. Please try again later." });
+      }
+      
+      // Compute remaining requirements
+      const remainingRequirements = await storage.computeRemainingRequirements(studentId);
+      
+      res.json(remainingRequirements);
+    } catch (error) {
+      console.error("Error computing remaining requirements:", error);
+      res.status(500).json({ error: "Failed to compute remaining requirements" });
+    }
+  });
+
+  // GET /api/planning/course-offerings/:courseId - Get offerings for a specific course
+  app.get("/api/planning/course-offerings/:courseId", async (req, res) => {
+    try {
+      const { courseId } = req.params;
+      
+      // Basic validation
+      if (!courseId || typeof courseId !== 'string') {
+        return res.status(400).json({ error: "Invalid course ID" });
+      }
+      
+      // Get course offerings
+      const offerings = await storage.getCourseOfferingsByCourse(courseId);
+      
+      res.json(offerings);
+    } catch (error) {
+      console.error("Error fetching course offerings:", error);
+      res.status(500).json({ error: "Failed to fetch course offerings" });
     }
   });
 

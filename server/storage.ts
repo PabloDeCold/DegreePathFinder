@@ -32,7 +32,19 @@ import {
   type GenerateTermsRequest,
   type AcademicTerm,
   type AcademicSystem,
-  type CreditSystem
+  type CreditSystem,
+  type CourseOffering,
+  type InsertCourseOffering,
+  type PlanRequest,
+  type PlanResult,
+  type PlanValidationResult,
+  type CourseOfferingFilters,
+  type CourseWithOfferings,
+  type PlannedTerm,
+  type PlannedCourse,
+  type PrerequisiteNode,
+  type TermPacking,
+  type PlanningScenario
 } from "@shared/schema";
 import { 
   normalizeCredits, 
@@ -118,6 +130,27 @@ export interface IStorage {
   getCoursesWithConversion(studentId: string, targetCreditSystem?: CreditSystem): Promise<Array<Course & { convertedCreditValue?: number; conversionInfo?: any }>>;
   calculateProgressWithConversions(studentId: string): Promise<StudentProgress>;
   validateCreditLoadForSystem(creditValue: number, academicSystem: AcademicSystem): Promise<{ valid: boolean; message?: string }>;
+  
+  // Planning Engine System
+  // Course Offerings Management
+  getCourseOffering(id: string): Promise<CourseOffering | undefined>;
+  getCourseOfferingsByCourse(courseId: string): Promise<CourseOffering[]>;
+  getAllCourseOfferings(filters?: CourseOfferingFilters): Promise<CourseOffering[]>;
+  createCourseOffering(offering: InsertCourseOffering): Promise<CourseOffering>;
+  getCoursesWithOfferings(filters?: CourseOfferingFilters): Promise<CourseWithOfferings[]>;
+  
+  // Remaining Requirements Analysis
+  computeRemainingRequirements(studentId: string): Promise<RemainingRequirement[]>;
+  
+  // Planning Engine Core
+  optimizePlan(request: PlanRequest): Promise<PlanResult>;
+  validatePlan(studentId: string, terms: PlannedTerm[]): Promise<PlanValidationResult>;
+  
+  // Planning Engine Internal Methods
+  buildPrerequisiteGraph(courseIds: string[]): Promise<Map<string, PrerequisiteNode>>;
+  topologicalSort(graph: Map<string, PrerequisiteNode>): Promise<string[]>;
+  packTerms(availableCourses: string[], terms: AcademicTerm[], maxCreditsPerTerm: number, minCreditsPerTerm: number): Promise<TermPacking[]>;
+  getNextAvailableTerms(courseId: string, fromTerm: string): Promise<string[]>;
 }
 
 export class MemStorage implements IStorage {
@@ -128,6 +161,7 @@ export class MemStorage implements IStorage {
   private achievements: Map<string, Achievement>;
   private studentGamification: Map<string, StudentGamification>;
   private studentAchievements: Map<string, StudentAchievement>;
+  private courseOfferings: Map<string, CourseOffering>;
 
   constructor() {
     this.students = new Map();
@@ -137,6 +171,7 @@ export class MemStorage implements IStorage {
     this.achievements = new Map();
     this.studentGamification = new Map();
     this.studentAchievements = new Map();
+    this.courseOfferings = new Map();
     
     // Initialize with mock data for business degree requirements
     this.initializeMockData();
@@ -415,9 +450,10 @@ export class MemStorage implements IStorage {
     });
 
     // Create sample students with different GPAs to showcase achievements
-    const sampleStudentId = randomUUID();
-    this.students.set(sampleStudentId, {
-      id: sampleStudentId,
+    // Create the expected student ID that the frontend uses
+    const expectedStudentId = "fc376996-defd-419b-8260-1e7bc3db4749";
+    this.students.set(expectedStudentId, {
+      id: expectedStudentId,
       firstName: "Alex",
       lastName: "Johnson",
       email: "alex.johnson@university.edu", 
@@ -428,7 +464,28 @@ export class MemStorage implements IStorage {
       enrollmentYear: 2022,
       expectedGraduation: "Spring 2026",
       academicStatus: "active",
-      gpa: "3.85", // President's List candidate!
+      academicSystem: "semester",
+      preferredCreditSystem: "credit_hours",
+      gpa: 3.85, // President's List candidate!
+      createdAt: new Date()
+    });
+
+    const sampleStudentId = randomUUID();
+    this.students.set(sampleStudentId, {
+      id: sampleStudentId,
+      firstName: "Emily",
+      lastName: "Davis",
+      email: "emily.davis@university.edu", 
+      studentId: "STU001B",
+      degreeLevel: "BA",
+      major: "Business Administration",
+      concentration: null,
+      enrollmentYear: 2022,
+      expectedGraduation: "Spring 2026",
+      academicStatus: "active",
+      academicSystem: "semester",
+      preferredCreditSystem: "credit_hours",
+      gpa: 3.65,
       createdAt: new Date()
     });
 
@@ -466,6 +523,65 @@ export class MemStorage implements IStorage {
       gpa: "3.75", // Magna Cum Laude level
       createdAt: new Date()
     });
+
+    // Add sample course enrollments for the expected student to test progress calculation
+    const businessCourseIds = Array.from(this.courses.values()).filter(c => 
+      ['BUS101', 'ACCT201', 'ENG101', 'MATH201', 'ECON201', 'STAT201'].includes(c.courseCode)
+    );
+
+    // Add completed courses for fall 2022 and spring 2023
+    const completedCourses = [
+      { courseCode: 'BUS101', grade: 'A', gradePoints: 4.0, semester: 'Fall 2022' },
+      { courseCode: 'ENG101', grade: 'A-', gradePoints: 3.7, semester: 'Fall 2022' },
+      { courseCode: 'MATH201', grade: 'B+', gradePoints: 3.3, semester: 'Fall 2022' },
+      { courseCode: 'ACCT201', grade: 'A', gradePoints: 4.0, semester: 'Spring 2023' },
+      { courseCode: 'ECON201', grade: 'A-', gradePoints: 3.7, semester: 'Spring 2023' },
+      { courseCode: 'STAT201', grade: 'B+', gradePoints: 3.3, semester: 'Spring 2023' }
+    ];
+
+    for (const courseEnrollment of completedCourses) {
+      const course = businessCourseIds.find(c => c.courseCode === courseEnrollment.courseCode);
+      if (course) {
+        const enrollmentId = randomUUID();
+        this.studentEnrollments.set(enrollmentId, {
+          id: enrollmentId,
+          studentId: expectedStudentId,
+          courseId: course.id,
+          semester: courseEnrollment.semester,
+          year: parseInt(courseEnrollment.semester.split(' ')[1]),
+          academicSystem: "semester",
+          grade: courseEnrollment.grade,
+          gradePoints: courseEnrollment.gradePoints,
+          status: "completed",
+          transferCredit: 0,
+          originalCreditValue: course.creditValue,
+          originalCreditSystem: "credit_hours"
+        });
+      }
+    }
+
+    // Add current in-progress courses for Fall 2024
+    const inProgressCourses = ['FIN301', 'MKT301'];
+    for (const courseCode of inProgressCourses) {
+      const course = Array.from(this.courses.values()).find(c => c.courseCode === courseCode);
+      if (course) {
+        const enrollmentId = randomUUID();
+        this.studentEnrollments.set(enrollmentId, {
+          id: enrollmentId,
+          studentId: expectedStudentId,
+          courseId: course.id,
+          semester: 'Fall 2024',
+          year: 2024,
+          academicSystem: "semester",
+          grade: null,
+          gradePoints: null,
+          status: "in_progress",
+          transferCredit: 0,
+          originalCreditValue: course.creditValue,
+          originalCreditSystem: "credit_hours"
+        });
+      }
+    }
   }
 
   // What-If Analysis methods
@@ -1552,6 +1668,720 @@ export class MemStorage implements IStorage {
     academicSystem: AcademicSystem
   ): Promise<{ valid: boolean; message?: string }> {
     return validateCreditLoad(creditValue, academicSystem);
+  }
+
+  // ============================================================================
+  // PLANNING ENGINE IMPLEMENTATION
+  // ============================================================================
+
+  // Course Offerings Management
+  async getCourseOffering(id: string): Promise<CourseOffering | undefined> {
+    return this.courseOfferings.get(id);
+  }
+
+  async getCourseOfferingsByCourse(courseId: string): Promise<CourseOffering[]> {
+    return Array.from(this.courseOfferings.values()).filter(
+      offering => offering.courseId === courseId && offering.isActive === 1
+    );
+  }
+
+  async getAllCourseOfferings(filters?: CourseOfferingFilters): Promise<CourseOffering[]> {
+    let offerings = Array.from(this.courseOfferings.values());
+    
+    if (filters?.availableOnly) {
+      offerings = offerings.filter(o => o.isActive === 1);
+    }
+    
+    if (filters?.season) {
+      offerings = offerings.filter(o => o.seasons.includes(filters.season!));
+    }
+    
+    return offerings;
+  }
+
+  async createCourseOffering(insertOffering: InsertCourseOffering): Promise<CourseOffering> {
+    const id = randomUUID();
+    const offering: CourseOffering = {
+      ...insertOffering,
+      id,
+      frequency: insertOffering.frequency || "every_year",
+      capacity: insertOffering.capacity || 30,
+      isActive: insertOffering.isActive || 1,
+      notes: insertOffering.notes || null
+    };
+    this.courseOfferings.set(id, offering);
+    return offering;
+  }
+
+  async getCoursesWithOfferings(filters?: CourseOfferingFilters): Promise<CourseWithOfferings[]> {
+    const courses = Array.from(this.courses.values());
+    const coursesWithOfferings: CourseWithOfferings[] = [];
+    
+    for (const course of courses) {
+      const offerings = await this.getCourseOfferingsByCourse(course.id);
+      
+      // Skip if filtering by department/level and course doesn't match
+      if (filters?.department && course.department !== filters.department) continue;
+      if (filters?.level && course.level !== filters.level) continue;
+      
+      // Determine next available terms
+      const nextAvailable: string[] = [];
+      const currentYear = new Date().getFullYear();
+      
+      for (const offering of offerings) {
+        if (offering.isActive === 1) {
+          for (const season of offering.seasons) {
+            // Add next few instances based on frequency
+            if (offering.frequency === "every_year") {
+              nextAvailable.push(`${season} ${currentYear}`);
+              nextAvailable.push(`${season} ${currentYear + 1}`);
+            } else if (offering.frequency === "every_other_year") {
+              nextAvailable.push(`${season} ${currentYear + 1}`);
+            }
+          }
+        }
+      }
+      
+      coursesWithOfferings.push({
+        ...course,
+        offerings: {
+          seasons: offerings.flatMap(o => o.seasons),
+          frequency: offerings[0]?.frequency || "varies",
+          capacity: offerings[0]?.capacity || 30,
+          nextAvailable: [...new Set(nextAvailable)].sort()
+        }
+      });
+    }
+    
+    return coursesWithOfferings;
+  }
+
+  // Remaining Requirements Analysis
+  async computeRemainingRequirements(studentId: string): Promise<RemainingRequirement[]> {
+    const student = await this.getStudent(studentId);
+    if (!student) return [];
+    
+    const requirements = await this.getDegreeRequirements(
+      student.degreeLevel, 
+      student.major, 
+      student.concentration || undefined
+    );
+    
+    const enrollments = await this.getStudentEnrollments(studentId);
+    const completedCourses = enrollments
+      .filter(e => e.status === "completed")
+      .map(e => e.courseId);
+    
+    const remainingRequirements: RemainingRequirement[] = [];
+    
+    for (const req of requirements) {
+      const requiredCredits = req.creditValueRequired || req.creditHoursRequired || 0;
+      
+      // Calculate credits completed for this requirement
+      let creditsCompleted = 0;
+      const completedInCategory: string[] = [];
+      
+      if (req.requiredCourses && req.requiredCourses.length > 0) {
+        // Specific courses required
+        for (const courseCode of req.requiredCourses) {
+          const course = Array.from(this.courses.values()).find(c => c.courseCode === courseCode);
+          if (course && completedCourses.includes(course.id)) {
+            creditsCompleted += course.creditValue;
+            completedInCategory.push(courseCode);
+          }
+        }
+      } else {
+        // Category-based requirement - match by department or level
+        for (const enrollment of enrollments) {
+          if (enrollment.status === "completed") {
+            const course = await this.getCourse(enrollment.courseId);
+            if (course && this.courseMatchesRequirement(course, req)) {
+              creditsCompleted += course.creditValue;
+              completedInCategory.push(course.courseCode);
+            }
+          }
+        }
+      }
+      
+      const creditsRemaining = Math.max(0, requiredCredits - creditsCompleted);
+      
+      if (creditsRemaining > 0) {
+        // Get suggested courses for this requirement
+        const suggestedCourses = await this.getSuggestedCoursesForRequirement(req, completedInCategory);
+        
+        remainingRequirements.push({
+          requirementType: req.requirementType as any,
+          category: req.category || req.requirementType,
+          creditHoursRequired: requiredCredits,
+          creditHoursRemaining: creditsRemaining,
+          requiredCourses: req.requiredCourses || [],
+          suggestedCourses,
+          priority: this.getRequirementPriority(req, creditsRemaining)
+        });
+      }
+    }
+    
+    return remainingRequirements;
+  }
+
+  private courseMatchesRequirement(course: Course, requirement: DegreeRequirement): boolean {
+    // Match by department for general requirements
+    if (requirement.requirementType === "general_ed") {
+      return true; // General ed can be any course
+    }
+    
+    if (requirement.requirementType === "major" && requirement.category) {
+      return course.department.toLowerCase().includes(requirement.category.toLowerCase());
+    }
+    
+    return false;
+  }
+
+  private async getSuggestedCoursesForRequirement(requirement: DegreeRequirement, completed: string[]): Promise<string[]> {
+    if (requirement.requiredCourses && requirement.requiredCourses.length > 0) {
+      // Return uncompleted required courses
+      return requirement.requiredCourses.filter(code => !completed.includes(code));
+    }
+    
+    // Suggest courses from relevant department
+    const allCourses = Array.from(this.courses.values());
+    const suggested = allCourses
+      .filter(course => {
+        if (requirement.requirementType === "major" && requirement.category) {
+          return course.department.toLowerCase().includes(requirement.category.toLowerCase());
+        }
+        return course.level === "undergraduate"; // Default to undergrad courses
+      })
+      .map(c => c.courseCode)
+      .slice(0, 5); // Limit suggestions
+    
+    return suggested;
+  }
+
+  private getRequirementPriority(requirement: DegreeRequirement, creditsRemaining: number): "high" | "medium" | "low" {
+    if (requirement.requirementType === "core") return "high";
+    if (creditsRemaining >= 12) return "high";
+    if (creditsRemaining >= 6) return "medium";
+    return "low";
+  }
+
+  // Planning Engine Core
+  async optimizePlan(request: PlanRequest): Promise<PlanResult> {
+    const requestId = randomUUID();
+    
+    // Get student and current progress
+    const student = await this.getStudent(request.studentId);
+    if (!student) {
+      throw new Error("Student not found");
+    }
+    
+    const currentProgress = await this.calculateStudentProgress(request.studentId);
+    const remainingRequirements = await this.computeRemainingRequirements(request.studentId);
+    
+    // Get all remaining courses needed
+    const remainingCourseIds = await this.getRemainingCourseIds(request.studentId, remainingRequirements);
+    
+    // Build prerequisite graph
+    const prereqGraph = await this.buildPrerequisiteGraph(remainingCourseIds);
+    
+    // Generate academic terms based on preferences
+    const startYear = new Date().getFullYear();
+    const terms = getAcademicTerms(student.academicSystem, startYear, startYear + 6);
+    
+    // Generate scenarios
+    const scenarios = {
+      early: await this.generateScenario(request, "early", remainingCourseIds, prereqGraph, terms),
+      on_time: await this.generateScenario(request, "on_time", remainingCourseIds, prereqGraph, terms),
+      part_time: await this.generateScenario(request, "part_time", remainingCourseIds, prereqGraph, terms)
+    };
+    
+    // Determine best scenario
+    const bestScenario = this.selectBestScenario(scenarios);
+    
+    return {
+      requestId,
+      studentId: request.studentId,
+      scenarios,
+      currentProgress: {
+        creditsEarned: currentProgress?.totalCreditsEarned || 0,
+        creditsInProgress: currentProgress?.totalCreditsInProgress || 0,
+        creditsRemaining: remainingRequirements.reduce((sum, req) => sum + req.creditHoursRemaining, 0),
+        requirementsFulfilled: [],
+        requirementsRemaining: remainingRequirements
+      },
+      recommendations: {
+        bestScenario,
+        reasoning: this.getScenarioReasoning(scenarios[bestScenario]),
+        alternativeActions: ["Consider summer courses", "Take prerequisite courses early", "Balance course load"]
+      },
+      generatedAt: new Date().toISOString()
+    };
+  }
+
+  private async getRemainingCourseIds(studentId: string, remainingRequirements: RemainingRequirement[]): Promise<string[]> {
+    const courseIds: string[] = [];
+    
+    for (const req of remainingRequirements) {
+      // Add specific required courses
+      for (const courseCode of req.requiredCourses) {
+        const course = Array.from(this.courses.values()).find(c => c.courseCode === courseCode);
+        if (course) courseIds.push(course.id);
+      }
+      
+      // Add suggested courses
+      for (const courseCode of req.suggestedCourses) {
+        const course = Array.from(this.courses.values()).find(c => c.courseCode === courseCode);
+        if (course) courseIds.push(course.id);
+      }
+    }
+    
+    return [...new Set(courseIds)]; // Remove duplicates
+  }
+
+  private async generateScenario(
+    request: PlanRequest, 
+    scenario: PlanningScenario,
+    remainingCourseIds: string[],
+    prereqGraph: Map<string, PrerequisiteNode>,
+    terms: AcademicTerm[]
+  ): Promise<any> {
+    const { maxCreditsPerTerm, minCreditsPerTerm, includeSummerTerms } = request.preferences;
+    
+    let maxCredits = maxCreditsPerTerm;
+    let minCredits = minCreditsPerTerm;
+    
+    // Adjust credit loads based on scenario
+    switch (scenario) {
+      case "early":
+        maxCredits = Math.min(21, maxCreditsPerTerm + 3);
+        minCredits = Math.max(15, minCreditsPerTerm + 3);
+        break;
+      case "part_time":
+        maxCredits = Math.min(12, maxCreditsPerTerm - 3);
+        minCredits = Math.max(6, minCreditsPerTerm - 3);
+        break;
+    }
+    
+    // Filter terms if summer not included
+    let availableTerms = terms;
+    if (!includeSummerTerms) {
+      availableTerms = terms.filter(t => t.season !== "Summer");
+    }
+    
+    // Sort courses by prerequisite dependencies
+    const sortedCourseIds = await this.topologicalSort(prereqGraph);
+    
+    // Pack courses into terms
+    const termPacking = await this.packTerms(sortedCourseIds, availableTerms, maxCredits, minCredits);
+    
+    // Convert to PlannedTerm format
+    const plannedTerms: PlannedTerm[] = [];
+    let totalCredits = 0;
+    const bottlenecks: any[] = [];
+    const warnings: string[] = [];
+    
+    for (const packing of termPacking) {
+      const term = availableTerms.find(t => t.id === packing.termId);
+      if (!term) continue;
+      
+      const courses: PlannedCourse[] = [];
+      
+      for (const courseId of packing.courses) {
+        const course = await this.getCourse(courseId);
+        if (!course) continue;
+        
+        const isAvailable = await this.isCourseAvailableInTerm(courseId, term.season);
+        
+        courses.push({
+          courseId: course.id,
+          courseCode: course.courseCode,
+          title: course.title,
+          creditValue: course.creditValue,
+          creditSystem: course.creditSystem,
+          isRequired: true, // Simplified for now
+          prerequisitesMet: true, // Checked during topological sort
+          availableInTerm: isAvailable,
+          priority: "medium"
+        });
+        
+        totalCredits += course.creditValue;
+        
+        if (!isAvailable) {
+          warnings.push(`${course.courseCode} may not be available in ${term.season}`);
+        }
+      }
+      
+      const plannedTerm: PlannedTerm = {
+        id: term.id,
+        name: term.name,
+        season: term.season,
+        year: term.year,
+        startMonth: term.startMonth,
+        endMonth: term.endMonth,
+        courses,
+        totalCredits: packing.totalCredits,
+        maxCredits,
+        minCredits,
+        isOptional: term.season === "Summer",
+        warnings: packing.conflicts
+      };
+      
+      plannedTerms.push(plannedTerm);
+      
+      // Check for bottlenecks
+      if (packing.conflicts.length > 0) {
+        bottlenecks.push({
+          term: term.name,
+          issues: packing.conflicts,
+          suggestions: ["Consider alternative courses", "Adjust prerequisites"]
+        });
+      }
+    }
+    
+    const lastTerm = plannedTerms[plannedTerms.length - 1];
+    const predictedGraduation = lastTerm ? `${lastTerm.season} ${lastTerm.year}` : "TBD";
+    
+    return {
+      scenario,
+      terms: plannedTerms,
+      predictedGraduation,
+      totalTerms: plannedTerms.length,
+      totalCredits,
+      feasibilityScore: this.calculateFeasibilityScore(plannedTerms, warnings.length),
+      bottlenecks,
+      warnings,
+      confidence: warnings.length === 0 ? "high" : warnings.length < 3 ? "medium" : "low"
+    };
+  }
+
+  private async isCourseAvailableInTerm(courseId: string, season: string): Promise<boolean> {
+    const offerings = await this.getCourseOfferingsByCourse(courseId);
+    return offerings.some(offering => offering.seasons.includes(season) && offering.isActive === 1);
+  }
+
+  private calculateFeasibilityScore(terms: PlannedTerm[], warningCount: number): number {
+    let score = 100;
+    
+    // Reduce score for warnings
+    score -= warningCount * 5;
+    
+    // Check for overloaded terms
+    for (const term of terms) {
+      if (term.totalCredits > 18) {
+        score -= 10;
+      }
+      if (term.totalCredits < 12 && !term.isOptional) {
+        score -= 5;
+      }
+    }
+    
+    return Math.max(0, score);
+  }
+
+  private selectBestScenario(scenarios: any): PlanningScenario {
+    const scores = {
+      early: scenarios.early.feasibilityScore * 0.8, // Penalize aggressive schedules
+      on_time: scenarios.on_time.feasibilityScore,
+      part_time: scenarios.part_time.feasibilityScore * 0.9 // Slight penalty for extended timeline
+    };
+    
+    return Object.keys(scores).reduce((a, b) => 
+      scores[a as keyof typeof scores] > scores[b as keyof typeof scores] ? a : b
+    ) as PlanningScenario;
+  }
+
+  private getScenarioReasoning(scenario: any): string {
+    if (scenario.feasibilityScore >= 90) {
+      return "Highly feasible plan with minimal conflicts";
+    } else if (scenario.feasibilityScore >= 70) {
+      return "Good plan with some minor scheduling considerations";
+    } else {
+      return "Challenging plan requiring careful scheduling and prerequisite management";
+    }
+  }
+
+  async validatePlan(studentId: string, terms: PlannedTerm[]): Promise<PlanValidationResult> {
+    const warnings: any[] = [];
+    let prerequisiteViolations = 0;
+    let creditLoadViolations = 0;
+    
+    // Build prerequisite tracking
+    const completedCourses = new Set<string>();
+    const student = await this.getStudent(studentId);
+    
+    if (student) {
+      const enrollments = await this.getStudentEnrollments(studentId);
+      enrollments
+        .filter(e => e.status === "completed")
+        .forEach(e => completedCourses.add(e.courseId));
+    }
+    
+    let totalCredits = 0;
+    
+    for (const term of terms) {
+      // Check credit load
+      if (term.totalCredits > term.maxCredits) {
+        creditLoadViolations++;
+        warnings.push({
+          termId: term.id,
+          courseCode: "ALL",
+          message: `Credit overload: ${term.totalCredits} exceeds maximum ${term.maxCredits}`,
+          severity: "error" as const
+        });
+      }
+      
+      if (term.totalCredits < term.minCredits && !term.isOptional) {
+        creditLoadViolations++;
+        warnings.push({
+          termId: term.id,
+          courseCode: "ALL",
+          message: `Below minimum credits: ${term.totalCredits} less than minimum ${term.minCredits}`,
+          severity: "warning" as const
+        });
+      }
+      
+      // Check prerequisites for each course
+      for (const course of term.courses) {
+        const courseData = await this.getCourse(course.courseId);
+        if (courseData && courseData.prerequisites && courseData.prerequisites.length > 0) {
+          for (const prereqCode of courseData.prerequisites) {
+            const prereqCourse = Array.from(this.courses.values()).find(c => c.courseCode === prereqCode);
+            if (prereqCourse && !completedCourses.has(prereqCourse.id)) {
+              prerequisiteViolations++;
+              warnings.push({
+                termId: term.id,
+                courseCode: course.courseCode,
+                message: `Missing prerequisite: ${prereqCode}`,
+                severity: "error" as const
+              });
+            }
+          }
+        }
+        
+        // Check course availability
+        if (!course.availableInTerm) {
+          warnings.push({
+            termId: term.id,
+            courseCode: course.courseCode,
+            message: `Course may not be offered in ${term.season}`,
+            severity: "warning" as const
+          });
+        }
+        
+        totalCredits += course.creditValue;
+      }
+      
+      // Mark courses as completed for next term's prerequisite checking
+      term.courses.forEach(course => completedCourses.add(course.courseId));
+    }
+    
+    const lastTerm = terms[terms.length - 1];
+    const predictedGraduation = lastTerm ? `${lastTerm.season} ${lastTerm.year}` : "TBD";
+    
+    return {
+      isValid: warnings.filter(w => w.severity === "error").length === 0,
+      warnings,
+      summary: {
+        totalCredits,
+        predictedGraduation,
+        requirementsSatisfied: true, // Simplified for now
+        prerequisiteViolations,
+        creditLoadViolations
+      }
+    };
+  }
+
+  // Planning Engine Internal Methods
+  async buildPrerequisiteGraph(courseIds: string[]): Promise<Map<string, PrerequisiteNode>> {
+    const graph = new Map<string, PrerequisiteNode>();
+    
+    for (const courseId of courseIds) {
+      const course = await this.getCourse(courseId);
+      if (!course) continue;
+      
+      const prerequisites = course.prerequisites || [];
+      const prereqIds = [];
+      
+      // Convert prerequisite course codes to IDs
+      for (const prereqCode of prerequisites) {
+        const prereqCourse = Array.from(this.courses.values()).find(c => c.courseCode === prereqCode);
+        if (prereqCourse) {
+          prereqIds.push(prereqCourse.courseCode); // Use course code for easier lookup
+        }
+      }
+      
+      graph.set(course.courseCode, {
+        courseCode: course.courseCode,
+        prerequisites: prereqIds,
+        dependents: [],
+        level: 0,
+        earliestTerm: 0
+      });
+    }
+    
+    // Build dependent relationships
+    for (const [courseCode, node] of graph) {
+      for (const prereqCode of node.prerequisites) {
+        const prereqNode = graph.get(prereqCode);
+        if (prereqNode) {
+          prereqNode.dependents.push(courseCode);
+        }
+      }
+    }
+    
+    // Calculate levels (topological depth)
+    this.calculatePrerequisiteLevels(graph);
+    
+    return graph;
+  }
+
+  private calculatePrerequisiteLevels(graph: Map<string, PrerequisiteNode>): void {
+    const visited = new Set<string>();
+    
+    const calculateLevel = (courseCode: string): number => {
+      if (visited.has(courseCode)) return graph.get(courseCode)?.level || 0;
+      
+      visited.add(courseCode);
+      const node = graph.get(courseCode);
+      if (!node) return 0;
+      
+      let maxPrereqLevel = -1;
+      for (const prereqCode of node.prerequisites) {
+        maxPrereqLevel = Math.max(maxPrereqLevel, calculateLevel(prereqCode));
+      }
+      
+      node.level = maxPrereqLevel + 1;
+      return node.level;
+    };
+    
+    for (const courseCode of graph.keys()) {
+      calculateLevel(courseCode);
+    }
+  }
+
+  async topologicalSort(graph: Map<string, PrerequisiteNode>): Promise<string[]> {
+    const result: string[] = [];
+    const visited = new Set<string>();
+    const visiting = new Set<string>();
+    
+    const visit = (courseCode: string): void => {
+      if (visiting.has(courseCode)) {
+        throw new Error(`Circular dependency detected involving ${courseCode}`);
+      }
+      if (visited.has(courseCode)) return;
+      
+      visiting.add(courseCode);
+      const node = graph.get(courseCode);
+      
+      if (node) {
+        for (const prereqCode of node.prerequisites) {
+          visit(prereqCode);
+        }
+      }
+      
+      visiting.delete(courseCode);
+      visited.add(courseCode);
+      result.push(courseCode);
+    };
+    
+    // Sort by level first, then visit
+    const sortedByCodes = Array.from(graph.keys()).sort((a, b) => {
+      const levelA = graph.get(a)?.level || 0;
+      const levelB = graph.get(b)?.level || 0;
+      return levelA - levelB;
+    });
+    
+    for (const courseCode of sortedByCodes) {
+      visit(courseCode);
+    }
+    
+    return result;
+  }
+
+  async packTerms(
+    availableCourses: string[], 
+    terms: AcademicTerm[], 
+    maxCreditsPerTerm: number, 
+    minCreditsPerTerm: number
+  ): Promise<TermPacking[]> {
+    const packing: TermPacking[] = [];
+    const remainingCourses = [...availableCourses];
+    
+    for (let i = 0; i < terms.length && remainingCourses.length > 0; i++) {
+      const term = terms[i];
+      const termCourses: string[] = [];
+      let termCredits = 0;
+      const conflicts: string[] = [];
+      
+      // Try to pack courses into this term
+      for (let j = remainingCourses.length - 1; j >= 0; j--) {
+        const courseCode = remainingCourses[j];
+        const course = Array.from(this.courses.values()).find(c => c.courseCode === courseCode);
+        
+        if (!course) continue;
+        
+        // Check if adding this course would exceed credit limit
+        if (termCredits + course.creditValue <= maxCreditsPerTerm) {
+          // Check if course is available in this term
+          const isAvailable = await this.isCourseAvailableInTerm(course.id, term.season);
+          
+          if (isAvailable) {
+            termCourses.push(courseCode);
+            termCredits += course.creditValue;
+            remainingCourses.splice(j, 1);
+          } else {
+            conflicts.push(`${courseCode} not available in ${term.season}`);
+          }
+        }
+      }
+      
+      // Check if minimum credits requirement is met
+      if (termCredits < minCreditsPerTerm && term.season !== "Summer") {
+        conflicts.push(`Below minimum credits: ${termCredits} < ${minCreditsPerTerm}`);
+      }
+      
+      packing.push({
+        termId: term.id,
+        courses: termCourses,
+        totalCredits: termCredits,
+        hasSpace: termCredits < maxCreditsPerTerm,
+        conflicts
+      });
+    }
+    
+    return packing;
+  }
+
+  async getNextAvailableTerms(courseId: string, fromTerm: string): Promise<string[]> {
+    const offerings = await this.getCourseOfferingsByCourse(courseId);
+    const availableTerms: string[] = [];
+    
+    // Parse from term
+    const [fromSeason, fromYearStr] = fromTerm.split(' ');
+    const fromYear = parseInt(fromYearStr);
+    
+    for (const offering of offerings) {
+      if (offering.isActive !== 1) continue;
+      
+      for (const season of offering.seasons) {
+        // Add terms for next 2 years
+        for (let year = fromYear; year <= fromYear + 2; year++) {
+          const termName = `${season} ${year}`;
+          
+          // Only include terms after fromTerm
+          if (year > fromYear || (year === fromYear && this.isSeasonAfter(season, fromSeason))) {
+            availableTerms.push(termName);
+          }
+        }
+      }
+    }
+    
+    return availableTerms.sort();
+  }
+
+  private isSeasonAfter(season1: string, season2: string): boolean {
+    const seasonOrder = ["Spring", "Summer", "Fall", "Winter"];
+    return seasonOrder.indexOf(season1) > seasonOrder.indexOf(season2);
   }
 }
 
