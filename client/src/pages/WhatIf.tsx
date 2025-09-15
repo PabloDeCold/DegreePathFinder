@@ -202,7 +202,7 @@ export default function WhatIf() {
                       <SelectItem key={major} value={major}>{major}</SelectItem>
                     ))
                   ) : (
-                    <SelectItem value="" disabled>No majors available for this degree level</SelectItem>
+                    <SelectItem value="no-majors" disabled>No majors available for this degree level</SelectItem>
                   )}
                 </SelectContent>
               </Select>
@@ -227,7 +227,7 @@ export default function WhatIf() {
                       <SelectItem key={concentration} value={concentration}>{concentration}</SelectItem>
                     ))
                   ) : (
-                    <SelectItem value="" disabled>No concentrations available</SelectItem>
+                    <SelectItem value="no-concentrations" disabled>No concentrations available</SelectItem>
                   )}
                 </SelectContent>
               </Select>
