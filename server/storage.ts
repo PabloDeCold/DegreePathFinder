@@ -244,7 +244,7 @@ export class MemStorage implements IStorage {
       id,
       description: insertCourse.description || null,
       prerequisites: insertCourse.prerequisites || null,
-      creditValue: insertCourse.creditValue || insertCourse.creditHours || 3,
+      creditValue: (insertCourse.creditValue || insertCourse.creditHours || 3).toString(),
       creditSystem: insertCourse.creditSystem || "credit_hours",
       isActive: insertCourse.isActive ?? 1
     };
@@ -271,7 +271,7 @@ export class MemStorage implements IStorage {
       description: insertRequirement.description || null,
       requiredCourses: insertRequirement.requiredCourses || null,
       creditHoursRequired: insertRequirement.creditHoursRequired || null,
-      creditValueRequired: insertRequirement.creditValueRequired || insertRequirement.creditHoursRequired || null,
+      creditValueRequired: insertRequirement.creditValueRequired ? insertRequirement.creditValueRequired.toString() : (insertRequirement.creditHoursRequired ? insertRequirement.creditHoursRequired.toString() : null),
       creditSystem: insertRequirement.creditSystem || "credit_hours",
       category: insertRequirement.category || null
     };
@@ -296,7 +296,7 @@ export class MemStorage implements IStorage {
       gradePoints: insertEnrollment.gradePoints || null,
       status: insertEnrollment.status || "enrolled",
       transferCredit: insertEnrollment.transferCredit ?? 0,
-      originalCreditValue: insertEnrollment.originalCreditValue || null,
+      originalCreditValue: insertEnrollment.originalCreditValue ? insertEnrollment.originalCreditValue.toString() : null,
       originalCreditSystem: insertEnrollment.originalCreditSystem || null
     };
     this.studentEnrollments.set(id, enrollment);
@@ -307,7 +307,11 @@ export class MemStorage implements IStorage {
     const enrollment = this.studentEnrollments.get(id);
     if (!enrollment) return undefined;
     
-    const updated = { ...enrollment, ...updateData };
+    const updated = { 
+      ...enrollment, 
+      ...updateData,
+      originalCreditValue: updateData.originalCreditValue ? updateData.originalCreditValue.toString() : enrollment.originalCreditValue
+    };
     this.studentEnrollments.set(id, updated);
     return updated;
   }
@@ -356,6 +360,8 @@ export class MemStorage implements IStorage {
       totalCreditsRequired,
       totalCreditsEarned,
       totalCreditsInProgress,
+      academicSystem: student.academicSystem as AcademicSystem,
+      preferredCreditSystem: student.preferredCreditSystem as CreditSystem,
       gpa: parseFloat(student.gpa || "0"),
       requirementProgress,
       estimatedGraduation: student.expectedGraduation || "TBD"
@@ -401,6 +407,8 @@ export class MemStorage implements IStorage {
         id,
         description: course.description || null,
         prerequisites: course.prerequisites || null,
+        creditValue: course.creditHours.toString(),
+        creditSystem: "credit_hours",
         isActive: 1
       });
     });
@@ -441,10 +449,13 @@ export class MemStorage implements IStorage {
       this.degreeRequirements.set(id, {
         ...req,
         id,
+        academicSystem: "semester",
+        creditSystem: "credit_hours",
         description: req.description || null,
         concentration: null,
         category: req.category || null,
         creditHoursRequired: req.creditHoursRequired || null,
+        creditValueRequired: req.creditHoursRequired ? req.creditHoursRequired.toString() : null,
         requiredCourses: req.requiredCourses || null
       });
     });
@@ -466,7 +477,7 @@ export class MemStorage implements IStorage {
       academicStatus: "active",
       academicSystem: "semester",
       preferredCreditSystem: "credit_hours",
-      gpa: 3.85, // President's List candidate!
+      gpa: "3.85", // President's List candidate!
       createdAt: new Date()
     });
 
@@ -485,7 +496,7 @@ export class MemStorage implements IStorage {
       academicStatus: "active",
       academicSystem: "semester",
       preferredCreditSystem: "credit_hours",
-      gpa: 3.65,
+      gpa: "3.65",
       createdAt: new Date()
     });
 
@@ -503,6 +514,8 @@ export class MemStorage implements IStorage {
       enrollmentYear: 2021,
       expectedGraduation: "Spring 2025",
       academicStatus: "active",
+      academicSystem: "semester",
+      preferredCreditSystem: "credit_hours",
       gpa: "4.0", // Perfect Scholar!
       createdAt: new Date()
     });
@@ -520,6 +533,8 @@ export class MemStorage implements IStorage {
       enrollmentYear: 2023,
       expectedGraduation: "Spring 2025",
       academicStatus: "active",
+      academicSystem: "semester",
+      preferredCreditSystem: "credit_hours",
       gpa: "3.75", // Magna Cum Laude level
       createdAt: new Date()
     });
@@ -551,7 +566,7 @@ export class MemStorage implements IStorage {
           year: parseInt(courseEnrollment.semester.split(' ')[1]),
           academicSystem: "semester",
           grade: courseEnrollment.grade,
-          gradePoints: courseEnrollment.gradePoints,
+          gradePoints: courseEnrollment.gradePoints.toString(),
           status: "completed",
           transferCredit: 0,
           originalCreditValue: course.creditValue,
@@ -608,7 +623,9 @@ export class MemStorage implements IStorage {
         degreeLevel: req.degreeLevel as any,
         major: req.major,
         concentration: req.concentration || undefined,
+        academicSystem: req.academicSystem as AcademicSystem,
         totalCreditsRequired: totalCredits,
+        creditSystem: req.creditSystem as CreditSystem,
         description: `${req.degreeLevel} in ${req.major}${req.concentration ? ` - ${req.concentration}` : ''}`,
         isActive: true
       });
@@ -734,6 +751,9 @@ export class MemStorage implements IStorage {
         courseCode: course.courseCode,
         courseTitle: course.title,
         creditHours: course.creditHours,
+        creditValue: parseFloat(course.creditValue),
+        originalCreditSystem: course.creditSystem as CreditSystem,
+        targetCreditSystem: course.creditSystem as CreditSystem,
         currentRequirementCategory: currentCategory,
         targetRequirementCategory: targetCategory,
         transferable,
@@ -1567,8 +1587,8 @@ export class MemStorage implements IStorage {
         return course;
       }
 
-      const convertedValue = normalizeCredits(course.creditValue, course.creditSystem, targetSystem);
-      const conversionInfo = getConversionInfo(course.creditValue, course.creditSystem);
+      const convertedValue = normalizeCredits(parseFloat(course.creditValue), course.creditSystem as CreditSystem, targetSystem as CreditSystem);
+      const conversionInfo = getConversionInfo(parseFloat(course.creditValue), course.creditSystem as CreditSystem);
 
       return {
         ...course,
@@ -1597,11 +1617,11 @@ export class MemStorage implements IStorage {
       const course = await this.getCourse(enrollment.courseId);
       if (!course) continue;
       
-      let creditValue = course.creditValue;
+      let creditValue = parseFloat(course.creditValue);
       
       // Convert credits if systems don't match
       if (course.creditSystem !== targetCreditSystem) {
-        creditValue = normalizeCredits(course.creditValue, course.creditSystem, targetCreditSystem);
+        creditValue = normalizeCredits(parseFloat(course.creditValue), course.creditSystem as CreditSystem, targetCreditSystem as CreditSystem);
         hasConversions = true;
       }
       
@@ -1618,11 +1638,11 @@ export class MemStorage implements IStorage {
       const key = `${req.requirementType}-${req.category || 'general'}`;
       
       if (!requirementProgress[key]) {
-        let requiredCredits = req.creditValueRequired || req.creditHoursRequired || 0;
+        let requiredCredits = parseFloat(req.creditValueRequired || '0') || req.creditHoursRequired || 0;
         
         // Convert requirement credits if systems don't match
         if (req.creditSystem !== targetCreditSystem) {
-          requiredCredits = normalizeCredits(requiredCredits, req.creditSystem, targetCreditSystem);
+          requiredCredits = normalizeCredits(requiredCredits, req.creditSystem as CreditSystem, targetCreditSystem as CreditSystem);
           hasConversions = true;
         }
         
@@ -1645,8 +1665,8 @@ export class MemStorage implements IStorage {
       totalCreditsRequired,
       totalCreditsEarned,
       totalCreditsInProgress,
-      academicSystem: student.academicSystem,
-      preferredCreditSystem: student.preferredCreditSystem,
+      academicSystem: student.academicSystem as AcademicSystem,
+      preferredCreditSystem: student.preferredCreditSystem as CreditSystem,
       gpa: parseFloat(student.gpa || "0"),
       requirementProgress,
       estimatedGraduation: student.expectedGraduation || "TBD"
@@ -1748,7 +1768,7 @@ export class MemStorage implements IStorage {
           seasons: offerings.flatMap(o => o.seasons),
           frequency: offerings[0]?.frequency || "varies",
           capacity: offerings[0]?.capacity || 30,
-          nextAvailable: [...new Set(nextAvailable)].sort()
+          nextAvailable: Array.from(new Set(nextAvailable)).sort()
         }
       });
     }
@@ -1775,7 +1795,7 @@ export class MemStorage implements IStorage {
     const remainingRequirements: RemainingRequirement[] = [];
     
     for (const req of requirements) {
-      const requiredCredits = req.creditValueRequired || req.creditHoursRequired || 0;
+      const requiredCredits = parseFloat(req.creditValueRequired || '0') || req.creditHoursRequired || 0;
       
       // Calculate credits completed for this requirement
       let creditsCompleted = 0;
@@ -1786,7 +1806,7 @@ export class MemStorage implements IStorage {
         for (const courseCode of req.requiredCourses) {
           const course = Array.from(this.courses.values()).find(c => c.courseCode === courseCode);
           if (course && completedCourses.includes(course.id)) {
-            creditsCompleted += course.creditValue;
+            creditsCompleted += parseFloat(course.creditValue);
             completedInCategory.push(courseCode);
           }
         }
@@ -1796,7 +1816,7 @@ export class MemStorage implements IStorage {
           if (enrollment.status === "completed") {
             const course = await this.getCourse(enrollment.courseId);
             if (course && this.courseMatchesRequirement(course, req)) {
-              creditsCompleted += course.creditValue;
+              creditsCompleted += parseFloat(course.creditValue);
               completedInCategory.push(course.courseCode);
             }
           }
@@ -1812,7 +1832,7 @@ export class MemStorage implements IStorage {
         remainingRequirements.push({
           requirementType: req.requirementType as any,
           category: req.category || req.requirementType,
-          creditHoursRequired: requiredCredits,
+          creditHoursRequired: Math.round(requiredCredits),
           creditHoursRemaining: creditsRemaining,
           requiredCourses: req.requiredCourses || [],
           suggestedCourses,
@@ -1886,7 +1906,7 @@ export class MemStorage implements IStorage {
     
     // Generate academic terms based on preferences
     const startYear = new Date().getFullYear();
-    const terms = getAcademicTerms(student.academicSystem, startYear, startYear + 6);
+    const terms = getAcademicTerms(student.academicSystem as AcademicSystem, startYear, startYear + 6);
     
     // Generate scenarios
     const scenarios = {
@@ -1935,7 +1955,7 @@ export class MemStorage implements IStorage {
       }
     }
     
-    return [...new Set(courseIds)]; // Remove duplicates
+    return Array.from(new Set(courseIds)); // Remove duplicates
   }
 
   private async generateScenario(
@@ -1996,15 +2016,15 @@ export class MemStorage implements IStorage {
           courseId: course.id,
           courseCode: course.courseCode,
           title: course.title,
-          creditValue: course.creditValue,
-          creditSystem: course.creditSystem,
+          creditValue: parseFloat(course.creditValue),
+          creditSystem: course.creditSystem as CreditSystem,
           isRequired: true, // Simplified for now
           prerequisitesMet: true, // Checked during topological sort
           availableInTerm: isAvailable,
           priority: "medium"
         });
         
-        totalCredits += course.creditValue;
+        totalCredits += parseFloat(course.creditValue);
         
         if (!isAvailable) {
           warnings.push(`${course.courseCode} may not be available in ${term.season}`);
@@ -2220,7 +2240,7 @@ export class MemStorage implements IStorage {
     }
     
     // Build dependent relationships
-    for (const [courseCode, node] of graph) {
+    for (const [courseCode, node] of Array.from(graph.entries())) {
       for (const prereqCode of node.prerequisites) {
         const prereqNode = graph.get(prereqCode);
         if (prereqNode) {
@@ -2254,7 +2274,7 @@ export class MemStorage implements IStorage {
       return node.level;
     };
     
-    for (const courseCode of graph.keys()) {
+    for (const courseCode of Array.from(graph.keys())) {
       calculateLevel(courseCode);
     }
   }
@@ -2321,13 +2341,13 @@ export class MemStorage implements IStorage {
         if (!course) continue;
         
         // Check if adding this course would exceed credit limit
-        if (termCredits + course.creditValue <= maxCreditsPerTerm) {
+        if (termCredits + parseFloat(course.creditValue) <= maxCreditsPerTerm) {
           // Check if course is available in this term
           const isAvailable = await this.isCourseAvailableInTerm(course.id, term.season);
           
           if (isAvailable) {
             termCourses.push(courseCode);
-            termCredits += course.creditValue;
+            termCredits += parseFloat(course.creditValue);
             remainingCourses.splice(j, 1);
           } else {
             conflicts.push(`${courseCode} not available in ${term.season}`);
