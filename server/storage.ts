@@ -386,34 +386,324 @@ export class MemStorage implements IStorage {
 
   // Initialize mock data
   private initializeMockData() {
-    // Mock courses for business program
+    // PHASE 1A: Comprehensive Business & Economics Department Course Catalog
+    // Moravian University Business Programs: Accounting (BA), Business Administration (BA), 
+    // Economics (BA), Marketing Analytics (BA), Marketing Management (BA)
+    
+    // Foundation Business Courses
+    const businessFoundationCourses = [
+      { courseCode: "BUS100", title: "Introduction to Business and Economics", creditHours: 3, department: "Business", level: "undergraduate", description: "Overview of business principles, economic systems, and career opportunities in business" },
+      { courseCode: "BUS200", title: "Business Communication", creditHours: 3, department: "Business", level: "undergraduate", description: "Written and oral communication skills for business professionals", prerequisites: ["ENG101"] },
+      { courseCode: "BUS320", title: "Business Ethics", creditHours: 3, department: "Business", level: "undergraduate", description: "Ethical decision-making in business contexts, corporate social responsibility" },
+      { courseCode: "BUS330", title: "International Business", creditHours: 3, department: "Business", level: "undergraduate", description: "Global business environment, international trade, cultural considerations", prerequisites: ["BUS100", "ECON201"] },
+      { courseCode: "BUS400", title: "Business Policy and Strategy", creditHours: 3, department: "Business", level: "undergraduate", description: "Capstone course integrating business disciplines, strategic planning and implementation", prerequisites: ["MGT301", "MKT201", "FIN301"] },
+      { courseCode: "BUS410", title: "Entrepreneurship and Small Business Management", creditHours: 3, department: "Business", level: "undergraduate", description: "Starting and managing small businesses, business plan development, innovation" },
+    ];
+
+    // Accounting Program Courses (CPA Preparation Track)
+    const accountingCourses = [
+      { courseCode: "ACCT201", title: "Principles of Financial Accounting", creditHours: 3, department: "Accounting", level: "undergraduate", description: "Fundamental accounting principles, financial statement preparation and analysis" },
+      { courseCode: "ACCT202", title: "Principles of Managerial Accounting", creditHours: 3, department: "Accounting", level: "undergraduate", description: "Cost accounting, budgeting, performance evaluation for management decisions", prerequisites: ["ACCT201"] },
+      { courseCode: "ACCT301", title: "Intermediate Financial Accounting I", creditHours: 3, department: "Accounting", level: "undergraduate", description: "Advanced financial accounting concepts, complex transactions, financial reporting", prerequisites: ["ACCT201"] },
+      { courseCode: "ACCT302", title: "Intermediate Financial Accounting II", creditHours: 3, department: "Accounting", level: "undergraduate", description: "Advanced accounting for assets, liabilities, and equity, cash flows", prerequisites: ["ACCT301"] },
+      { courseCode: "ACCT305", title: "Cost Accounting", creditHours: 3, department: "Accounting", level: "undergraduate", description: "Product costing, activity-based costing, performance measurement systems", prerequisites: ["ACCT202"] },
+      { courseCode: "ACCT401", title: "Advanced Financial Accounting", creditHours: 3, department: "Accounting", level: "undergraduate", description: "Business combinations, consolidations, partnership accounting", prerequisites: ["ACCT302"] },
+      { courseCode: "ACCT403", title: "Auditing", creditHours: 3, department: "Accounting", level: "undergraduate", description: "Audit principles, procedures, professional standards, internal controls", prerequisites: ["ACCT302", "ACCT305"] },
+      { courseCode: "ACCT405", title: "Federal Income Tax Accounting", creditHours: 3, department: "Accounting", level: "undergraduate", description: "Individual and business tax preparation, tax planning strategies", prerequisites: ["ACCT201"] },
+      { courseCode: "ACCT407", title: "Advanced Taxation", creditHours: 3, department: "Accounting", level: "undergraduate", description: "Corporate, partnership, and estate taxation", prerequisites: ["ACCT405"] },
+      { courseCode: "ACCT411", title: "Accounting Information Systems", creditHours: 3, department: "Accounting", level: "undergraduate", description: "Computerized accounting systems, internal controls, systems design", prerequisites: ["ACCT202", "CIS200"] },
+      { courseCode: "ACCT420", title: "Governmental and Nonprofit Accounting", creditHours: 3, department: "Accounting", level: "undergraduate", description: "Fund accounting, budgeting, financial reporting for public sector", prerequisites: ["ACCT302"] },
+      { courseCode: "ACCT490", title: "Accounting Internship", creditHours: 3, department: "Accounting", level: "undergraduate", description: "Supervised work experience in accounting practice", prerequisites: ["ACCT302", "Senior standing"] },
+    ];
+
+    // Management Courses 
+    const managementCourses = [
+      { courseCode: "MGT201", title: "Principles of Management", creditHours: 3, department: "Management", level: "undergraduate", description: "Management functions, organizational behavior, leadership principles", prerequisites: ["BUS100"] },
+      { courseCode: "MGT301", title: "Human Resource Management", creditHours: 3, department: "Management", level: "undergraduate", description: "Employee recruitment, selection, training, performance evaluation, compensation", prerequisites: ["MGT201"] },
+      { courseCode: "MGT302", title: "Organizational Behavior", creditHours: 3, department: "Management", level: "undergraduate", description: "Individual and group behavior in organizations, motivation, leadership", prerequisites: ["MGT201", "PSYC120"] },
+      { courseCode: "MGT350", title: "Operations Management", creditHours: 3, department: "Management", level: "undergraduate", description: "Production planning, quality control, supply chain management", prerequisites: ["MGT201", "STAT240"] },
+      { courseCode: "MGT401", title: "Strategic Management", creditHours: 3, department: "Management", level: "undergraduate", description: "Strategic planning, competitive analysis, implementation and control", prerequisites: ["MGT301", "MKT201", "FIN301"] },
+      { courseCode: "MGT410", title: "Leadership and Team Dynamics", creditHours: 3, department: "Management", level: "undergraduate", description: "Leadership theories, team building, conflict resolution, change management", prerequisites: ["MGT302"] },
+    ];
+
+    // Marketing Courses (Analytics and Management Tracks)  
+    const marketingCourses = [
+      { courseCode: "MKT201", title: "Principles of Marketing", creditHours: 3, department: "Marketing", level: "undergraduate", description: "Marketing concepts, consumer behavior, market research, marketing mix", prerequisites: ["BUS100"] },
+      { courseCode: "MKT301", title: "Consumer Behavior", creditHours: 3, department: "Marketing", level: "undergraduate", description: "Psychological and sociological factors influencing consumer decisions", prerequisites: ["MKT201", "PSYC120"] },
+      { courseCode: "MKT305", title: "Marketing Research", creditHours: 3, department: "Marketing", level: "undergraduate", description: "Research methodology, data collection and analysis for marketing decisions", prerequisites: ["MKT201", "STAT240"] },
+      { courseCode: "MKT310", title: "Digital Marketing", creditHours: 3, department: "Marketing", level: "undergraduate", description: "Online marketing strategies, social media, SEO, digital analytics", prerequisites: ["MKT201", "CIS200"] },
+      { courseCode: "MKT315", title: "Brand Management", creditHours: 3, department: "Marketing", level: "undergraduate", description: "Brand strategy, positioning, brand equity, brand portfolio management", prerequisites: ["MKT301"] },
+      { courseCode: "MKT320", title: "Marketing Analytics", creditHours: 3, department: "Marketing", level: "undergraduate", description: "Data-driven marketing, predictive analytics, customer segmentation, ROI analysis", prerequisites: ["MKT305", "CIS300"], specialRequirements: ["Marketing Analytics track"] },
+      { courseCode: "MKT325", title: "Sales Management", creditHours: 3, department: "Marketing", level: "undergraduate", description: "Sales strategy, sales force management, relationship selling", prerequisites: ["MKT201"] },
+      { courseCode: "MKT401", title: "Strategic Marketing Management", creditHours: 3, department: "Marketing", level: "undergraduate", description: "Marketing strategy development, competitive analysis, marketing planning", prerequisites: ["MKT301", "MKT305"] },
+      { courseCode: "MKT405", title: "International Marketing", creditHours: 3, department: "Marketing", level: "undergraduate", description: "Global marketing strategies, cultural adaptation, international market entry", prerequisites: ["MKT201", "BUS330"] },
+      { courseCode: "MKT410", title: "Marketing Internship", creditHours: 3, department: "Marketing", level: "undergraduate", description: "Supervised work experience in marketing practice", prerequisites: ["MKT301", "Junior standing"] },
+      { courseCode: "MKT420", title: "Advanced Marketing Analytics", creditHours: 3, department: "Marketing", level: "undergraduate", description: "Machine learning applications, predictive modeling, marketing automation", prerequisites: ["MKT320"], specialRequirements: ["Marketing Analytics track"] },
+    ];
+
+    // Finance Courses
+    const financeCourses = [
+      { courseCode: "FIN201", title: "Personal Financial Planning", creditHours: 3, department: "Finance", level: "undergraduate", description: "Personal budgeting, investing, insurance, retirement planning" },
+      { courseCode: "FIN301", title: "Principles of Finance", creditHours: 3, department: "Finance", level: "undergraduate", description: "Time value of money, risk and return, capital budgeting, financial markets", prerequisites: ["ACCT201", "MATH200"] },
+      { courseCode: "FIN401", title: "Corporate Finance", creditHours: 3, department: "Finance", level: "undergraduate", description: "Capital structure decisions, dividend policy, mergers and acquisitions", prerequisites: ["FIN301"] },
+      { courseCode: "FIN403", title: "Investment Analysis", creditHours: 3, department: "Finance", level: "undergraduate", description: "Security analysis, portfolio theory, market efficiency, derivatives", prerequisites: ["FIN301", "STAT240"] },
+      { courseCode: "FIN405", title: "Financial Markets and Institutions", creditHours: 3, department: "Finance", level: "undergraduate", description: "Money and capital markets, banking system, monetary policy", prerequisites: ["FIN301", "ECON202"] },
+      { courseCode: "FIN407", title: "International Finance", creditHours: 3, department: "Finance", level: "undergraduate", description: "Exchange rates, international capital flows, multinational financial management", prerequisites: ["FIN301", "ECON202"] },
+    ];
+
+    // Economics Program Courses
+    const economicsCourses = [
+      { courseCode: "ECON201", title: "Principles of Microeconomics", creditHours: 3, department: "Economics", level: "undergraduate", description: "Individual consumer and firm behavior, market structures, resource allocation" },
+      { courseCode: "ECON202", title: "Principles of Macroeconomics", creditHours: 3, department: "Economics", level: "undergraduate", description: "National income, inflation, unemployment, fiscal and monetary policy", prerequisites: ["ECON201"] },
+      { courseCode: "ECON301", title: "Intermediate Microeconomics", creditHours: 3, department: "Economics", level: "undergraduate", description: "Advanced microeconomic theory, consumer choice, production, market failure", prerequisites: ["ECON201", "MATH200"] },
+      { courseCode: "ECON302", title: "Intermediate Macroeconomics", creditHours: 3, department: "Economics", level: "undergraduate", description: "Advanced macroeconomic models, economic growth, business cycles", prerequisites: ["ECON202", "MATH200"] },
+      { courseCode: "ECON305", title: "Econometrics", creditHours: 3, department: "Economics", level: "undergraduate", description: "Statistical methods for economic analysis, regression analysis, forecasting", prerequisites: ["ECON202", "STAT240"] },
+      { courseCode: "ECON310", title: "Money and Banking", creditHours: 3, department: "Economics", level: "undergraduate", description: "Monetary system, Federal Reserve, banking regulation, monetary policy", prerequisites: ["ECON202"] },
+      { courseCode: "ECON315", title: "Public Economics", creditHours: 3, department: "Economics", level: "undergraduate", description: "Government spending, taxation, public goods, welfare economics", prerequisites: ["ECON301"] },
+      { courseCode: "ECON320", title: "Labor Economics", creditHours: 3, department: "Economics", level: "undergraduate", description: "Labor supply and demand, wage determination, unemployment, labor unions", prerequisites: ["ECON301"] },
+      { courseCode: "ECON325", title: "Industrial Organization", creditHours: 3, department: "Economics", level: "undergraduate", description: "Market structure, competition policy, regulation, antitrust", prerequisites: ["ECON301"] },
+      { courseCode: "ECON330", title: "International Economics", creditHours: 3, department: "Economics", level: "undergraduate", description: "International trade theory, trade policy, balance of payments", prerequisites: ["ECON201", "ECON202"] },
+      { courseCode: "ECON401", title: "Economic Development", creditHours: 3, department: "Economics", level: "undergraduate", description: "Developing economies, growth strategies, poverty, sustainability", prerequisites: ["ECON302"] },
+      { courseCode: "ECON405", title: "Environmental Economics", creditHours: 3, department: "Economics", level: "undergraduate", description: "Economic analysis of environmental problems, policy instruments, sustainability", prerequisites: ["ECON301"] },
+      { courseCode: "ECON410", title: "Economic Research Methods", creditHours: 3, department: "Economics", level: "undergraduate", description: "Research design, data analysis, econometric applications", prerequisites: ["ECON305"] },
+      { courseCode: "ECON490", title: "Senior Thesis in Economics", creditHours: 3, department: "Economics", level: "undergraduate", description: "Independent research project under faculty supervision", prerequisites: ["ECON305", "Senior standing"] },
+    ];
+
+    // Computer Information Systems Courses (Supporting Business Programs)
+    const cisCourses = [
+      { courseCode: "CIS200", title: "Introduction to Information Systems", creditHours: 3, department: "Computer Information Systems", level: "undergraduate", description: "Business applications of technology, databases, systems analysis" },
+      { courseCode: "CIS300", title: "Business Data Analytics", creditHours: 3, department: "Computer Information Systems", level: "undergraduate", description: "Data analysis tools, Excel advanced functions, business intelligence", prerequisites: ["CIS200", "STAT240"] },
+      { courseCode: "CIS350", title: "Database Management Systems", creditHours: 3, department: "Computer Information Systems", level: "undergraduate", description: "Database design, SQL, data warehousing for business applications", prerequisites: ["CIS200"] },
+    ];
+
+    // Supporting Mathematics and Statistics Courses
+    const businessMathStatsCourses = [
+      { courseCode: "MATH200", title: "Business Calculus", creditHours: 3, department: "Mathematics", level: "undergraduate", description: "Differential and integral calculus with business applications" },
+      { courseCode: "STAT240", title: "Business Statistics", creditHours: 3, department: "Statistics", level: "undergraduate", description: "Descriptive statistics, probability, hypothesis testing, regression for business", prerequisites: ["MATH200"] },
+      { courseCode: "STAT340", title: "Advanced Business Statistics", creditHours: 3, department: "Statistics", level: "undergraduate", description: "Multivariate analysis, time series, quality control", prerequisites: ["STAT240"] },
+    ];
+
+    // Graduate MBA Courses
+    const mbaCourses = [
+      { courseCode: "MBA501", title: "Managerial Economics", creditHours: 3, department: "Business", level: "graduate", description: "Economic analysis for management decisions, pricing, market analysis" },
+      { courseCode: "MBA502", title: "Financial Management", creditHours: 3, department: "Finance", level: "graduate", description: "Advanced corporate finance, capital structure, investment decisions" },
+      { courseCode: "MBA503", title: "Marketing Management", creditHours: 3, department: "Marketing", level: "graduate", description: "Strategic marketing, market analysis, brand management" },
+      { courseCode: "MBA504", title: "Operations and Supply Chain Management", creditHours: 3, department: "Management", level: "graduate", description: "Production planning, logistics, quality management" },
+      { courseCode: "MBA505", title: "Human Resource Management", creditHours: 3, department: "Management", level: "graduate", description: "Strategic HR, talent management, organizational development" },
+      { courseCode: "MBA506", title: "Management Information Systems", creditHours: 3, department: "Computer Information Systems", level: "graduate", description: "IT strategy, business intelligence, systems implementation" },
+      { courseCode: "MBA601", title: "Strategic Management", creditHours: 3, department: "Business", level: "graduate", description: "Business strategy, competitive analysis, strategic implementation" },
+      { courseCode: "MBA602", title: "Business Ethics and Social Responsibility", creditHours: 3, department: "Business", level: "graduate", description: "Ethical decision-making, sustainability, stakeholder management" },
+      { courseCode: "MBA701", title: "MBA Capstone Project", creditHours: 6, department: "Business", level: "graduate", description: "Comprehensive business strategy project integrating MBA curriculum" },
+      // MBA Specialization Tracks
+      { courseCode: "MBA610", title: "Healthcare Management", creditHours: 3, department: "Business", level: "graduate", description: "Healthcare industry analysis, policy, quality improvement", specialRequirements: ["MBA Healthcare Management track"] },
+      { courseCode: "MBA615", title: "Cybersecurity Management", creditHours: 3, department: "Business", level: "graduate", description: "Information security strategy, risk management, compliance", specialRequirements: ["MBA Cybersecurity track"] },
+    ];
+
+    // Combine all business courses
     const businessCourses = [
-      { courseCode: "BUS101", title: "Introduction to Business", creditHours: 3, department: "Business", level: "undergraduate", description: "Fundamental concepts of business operations" },
-      { courseCode: "ACCT201", title: "Financial Accounting", creditHours: 3, department: "Accounting", level: "undergraduate", description: "Basic principles of financial accounting" },
-      { courseCode: "ACCT202", title: "Managerial Accounting", creditHours: 3, department: "Accounting", level: "undergraduate", description: "Cost accounting and budgeting principles", prerequisites: ["ACCT201"] },
-      { courseCode: "FIN301", title: "Corporate Finance", creditHours: 3, department: "Finance", level: "undergraduate", description: "Financial management and investment decisions", prerequisites: ["ACCT201"] },
-      { courseCode: "MKT301", title: "Marketing Principles", creditHours: 3, department: "Marketing", level: "undergraduate", description: "Fundamentals of marketing strategy" },
-      { courseCode: "MGT401", title: "Strategic Management", creditHours: 3, department: "Management", level: "undergraduate", description: "Business strategy and organizational leadership", prerequisites: ["BUS101"] },
-      { courseCode: "ECON201", title: "Microeconomics", creditHours: 3, department: "Economics", level: "undergraduate", description: "Individual and firm economic behavior" },
-      { courseCode: "ECON202", title: "Macroeconomics", creditHours: 3, department: "Economics", level: "undergraduate", description: "National and international economic systems" },
-      { courseCode: "STAT201", title: "Business Statistics", creditHours: 3, department: "Statistics", level: "undergraduate", description: "Statistical analysis for business applications" },
-      { courseCode: "ENG101", title: "College Writing", creditHours: 3, department: "English", level: "undergraduate", description: "Academic writing and communication skills" },
-      { courseCode: "MATH201", title: "Business Mathematics", creditHours: 3, department: "Mathematics", level: "undergraduate", description: "Mathematical applications in business" },
-      // Graduate courses
-      { courseCode: "MBA501", title: "Advanced Financial Management", creditHours: 3, department: "Finance", level: "graduate", description: "Advanced corporate finance and investment theory" },
-      { courseCode: "MBA502", title: "Strategic Marketing", creditHours: 3, department: "Marketing", level: "graduate", description: "Advanced marketing strategy and consumer behavior" },
-      { courseCode: "MBA701", title: "Capstone Project", creditHours: 6, department: "Business", level: "graduate", description: "Comprehensive business strategy project" },
-      // Computer Science courses
-      { courseCode: "CS101", title: "Introduction to Computer Science", creditHours: 3, department: "Computer Science", level: "undergraduate", description: "Fundamentals of programming and computational thinking" },
-      { courseCode: "CS201", title: "Data Structures", creditHours: 3, department: "Computer Science", level: "undergraduate", description: "Arrays, lists, trees, and algorithms", prerequisites: ["CS101"] },
-      { courseCode: "CS301", title: "Software Engineering", creditHours: 3, department: "Computer Science", level: "undergraduate", description: "Software development methodologies", prerequisites: ["CS201"] },
-      { courseCode: "CS401", title: "Database Systems", creditHours: 3, department: "Computer Science", level: "undergraduate", description: "Database design and management", prerequisites: ["CS201"] },
-      { courseCode: "MATH301", title: "Discrete Mathematics", creditHours: 3, department: "Mathematics", level: "undergraduate", description: "Mathematical foundations for computer science" },
-      // Psychology courses
-      { courseCode: "PSYC101", title: "Introduction to Psychology", creditHours: 3, department: "Psychology", level: "undergraduate", description: "Overview of psychological principles and research" },
-      { courseCode: "PSYC201", title: "Research Methods", creditHours: 3, department: "Psychology", level: "undergraduate", description: "Psychological research design and statistics", prerequisites: ["PSYC101"] },
-      { courseCode: "PSYC301", title: "Abnormal Psychology", creditHours: 3, department: "Psychology", level: "undergraduate", description: "Mental health disorders and treatments", prerequisites: ["PSYC101"] },
-      { courseCode: "BIO101", title: "General Biology", creditHours: 3, department: "Biology", level: "undergraduate", description: "Fundamentals of biological sciences" }
+      ...businessFoundationCourses,
+      ...accountingCourses,
+      ...managementCourses, 
+      ...marketingCourses,
+      ...financeCourses,
+      ...economicsCourses,
+      ...cisCourses,
+      ...businessMathStatsCourses,
+      ...mbaCourses,
+      // General Liberal Arts & Sciences Courses (LinC Program - Moravian's Core Curriculum)
+      { courseCode: "ENG101", title: "Academic Writing", creditHours: 3, department: "English", level: "undergraduate", description: "Academic writing and critical thinking skills, research methods" },
+      { courseCode: "ENG102", title: "Literature and Writing", creditHours: 3, department: "English", level: "undergraduate", description: "Literary analysis and advanced composition", prerequisites: ["ENG101"] },
+      { courseCode: "MATH110", title: "College Algebra", creditHours: 3, department: "Mathematics", level: "undergraduate", description: "Algebraic concepts and functions for college-level mathematics" },
+      { courseCode: "MATH115", title: "Precalculus", creditHours: 3, department: "Mathematics", level: "undergraduate", description: "Preparation for calculus, trigonometry and functions", prerequisites: ["MATH110"] },
+      { courseCode: "MATH201", title: "Calculus I", creditHours: 4, department: "Mathematics", level: "undergraduate", description: "Differential calculus and applications", prerequisites: ["MATH115"] },
+      { courseCode: "PHIL101", title: "Introduction to Philosophy", creditHours: 3, department: "Philosophy", level: "undergraduate", description: "Major philosophical questions and methods of inquiry" },
+      { courseCode: "RELI101", title: "Introduction to Religious Studies", creditHours: 3, department: "Religion", level: "undergraduate", description: "World religions and religious thought" },
+      { courseCode: "HIST101", title: "Western Civilization I", creditHours: 3, department: "History", level: "undergraduate", description: "European history from ancient times to 1648" },
+      { courseCode: "HIST102", title: "Western Civilization II", creditHours: 3, department: "History", level: "undergraduate", description: "European history from 1648 to present" },
+      { courseCode: "POLS201", title: "American Government", creditHours: 3, department: "Political Science", level: "undergraduate", description: "Structure and function of American political system" },
+      { courseCode: "SOCI101", title: "Introduction to Sociology", creditHours: 3, department: "Sociology", level: "undergraduate", description: "Social structure, institutions, and social change" },
+      
+      // PHASE 1B: Sciences & Mathematics Department Courses
+      // Biology Program Courses (BA/BS with Pre-Med preparation)
+      { courseCode: "BIO101", title: "General Biology I", creditHours: 4, department: "Biology", level: "undergraduate", description: "Introduction to biological principles, cell biology, genetics", labHours: 3, courseType: "lab" },
+      { courseCode: "BIO102", title: "General Biology II", creditHours: 4, department: "Biology", level: "undergraduate", description: "Evolution, ecology, animal and plant diversity", prerequisites: ["BIO101"], labHours: 3, courseType: "lab" },
+      { courseCode: "BIO201", title: "Cell Biology", creditHours: 4, department: "Biology", level: "undergraduate", description: "Cellular structure and function, biochemical processes", prerequisites: ["BIO101", "CHEM201"], labHours: 3, courseType: "lab" },
+      { courseCode: "BIO202", title: "Genetics", creditHours: 4, department: "Biology", level: "undergraduate", description: "Principles of heredity, molecular genetics, genomics", prerequisites: ["BIO101"], labHours: 3, courseType: "lab" },
+      { courseCode: "BIO301", title: "Molecular Biology", creditHours: 4, department: "Biology", level: "undergraduate", description: "DNA, RNA, protein synthesis, gene regulation", prerequisites: ["BIO201", "BIO202"], labHours: 3, courseType: "lab" },
+      { courseCode: "BIO302", title: "Evolution", creditHours: 3, department: "Biology", level: "undergraduate", description: "Evolutionary theory, population genetics, speciation", prerequisites: ["BIO102", "BIO202"] },
+      { courseCode: "BIO310", title: "Ecology", creditHours: 4, department: "Biology", level: "undergraduate", description: "Population, community, and ecosystem ecology", prerequisites: ["BIO102"], labHours: 3, courseType: "lab" },
+      { courseCode: "BIO320", title: "Microbiology", creditHours: 4, department: "Biology", level: "undergraduate", description: "Bacteria, viruses, fungi, and microbe-host interactions", prerequisites: ["BIO201"], labHours: 3, courseType: "lab" },
+      { courseCode: "BIO330", title: "Developmental Biology", creditHours: 4, department: "Biology", level: "undergraduate", description: "Animal development, embryology, stem cells", prerequisites: ["BIO201"], labHours: 3, courseType: "lab" },
+      { courseCode: "BIO340", title: "Plant Biology", creditHours: 4, department: "Biology", level: "undergraduate", description: "Plant structure, function, and diversity", prerequisites: ["BIO102"], labHours: 3, courseType: "lab" },
+      { courseCode: "BIO401", title: "Biochemistry", creditHours: 4, department: "Biology", level: "undergraduate", description: "Biomolecules, metabolism, enzyme kinetics", prerequisites: ["BIO201", "CHEM301"], labHours: 3, courseType: "lab" },
+      { courseCode: "BIO410", title: "Research Methods in Biology", creditHours: 4, department: "Biology", level: "undergraduate", description: "Experimental design, data analysis, scientific writing", prerequisites: ["BIO201", "STAT240"], labHours: 6, courseType: "lab" },
+      { courseCode: "BIO490", title: "Senior Thesis in Biology", creditHours: 4, department: "Biology", level: "undergraduate", description: "Independent research project under faculty supervision", prerequisites: ["BIO410", "Senior standing"] },
+
+      // Chemistry Courses (Supporting Biology and Pre-Health)
+      { courseCode: "CHEM201", title: "General Chemistry I", creditHours: 4, department: "Chemistry", level: "undergraduate", description: "Atomic structure, bonding, stoichiometry", prerequisites: ["MATH115"], labHours: 3, courseType: "lab" },
+      { courseCode: "CHEM202", title: "General Chemistry II", creditHours: 4, department: "Chemistry", level: "undergraduate", description: "Chemical kinetics, equilibrium, thermodynamics", prerequisites: ["CHEM201"], labHours: 3, courseType: "lab" },
+      { courseCode: "CHEM301", title: "Organic Chemistry I", creditHours: 4, department: "Chemistry", level: "undergraduate", description: "Structure and reactions of organic compounds", prerequisites: ["CHEM202"], labHours: 3, courseType: "lab" },
+      { courseCode: "CHEM302", title: "Organic Chemistry II", creditHours: 4, department: "Chemistry", level: "undergraduate", description: "Advanced organic chemistry and synthesis", prerequisites: ["CHEM301"], labHours: 3, courseType: "lab" },
+
+      // Expanded Psychology Program Courses (BA with Clinical/Research tracks)
+      { courseCode: "PSYC101", title: "Introduction to Psychology", creditHours: 3, department: "Psychology", level: "undergraduate", description: "Overview of psychological principles, research methods, and major areas" },
+      { courseCode: "PSYC201", title: "Research Methods in Psychology", creditHours: 3, department: "Psychology", level: "undergraduate", description: "Experimental design, statistical analysis, APA writing", prerequisites: ["PSYC101", "STAT240"] },
+      { courseCode: "PSYC202", title: "Statistical Methods in Psychology", creditHours: 3, department: "Psychology", level: "undergraduate", description: "Descriptive and inferential statistics for psychological research", prerequisites: ["PSYC101", "MATH110"] },
+      { courseCode: "PSYC210", title: "Developmental Psychology", creditHours: 3, department: "Psychology", level: "undergraduate", description: "Human development across the lifespan", prerequisites: ["PSYC101"] },
+      { courseCode: "PSYC220", title: "Social Psychology", creditHours: 3, department: "Psychology", level: "undergraduate", description: "Individual behavior in social contexts, attitudes, group dynamics", prerequisites: ["PSYC101"] },
+      { courseCode: "PSYC230", title: "Cognitive Psychology", creditHours: 3, department: "Psychology", level: "undergraduate", description: "Memory, learning, perception, and thinking processes", prerequisites: ["PSYC101"] },
+      { courseCode: "PSYC240", title: "Abnormal Psychology", creditHours: 3, department: "Psychology", level: "undergraduate", description: "Mental disorders, symptoms, and treatment approaches", prerequisites: ["PSYC101"] },
+      { courseCode: "PSYC250", title: "Personality Psychology", creditHours: 3, department: "Psychology", level: "undergraduate", description: "Theories of personality development and individual differences", prerequisites: ["PSYC101"] },
+      { courseCode: "PSYC301", title: "Clinical Psychology", creditHours: 3, department: "Psychology", level: "undergraduate", description: "Assessment, diagnosis, and therapeutic interventions", prerequisites: ["PSYC240"], specialRequirements: ["Clinical track"] },
+      { courseCode: "PSYC310", title: "Behavioral Neuroscience", creditHours: 3, department: "Psychology", level: "undergraduate", description: "Biological bases of behavior, brain-behavior relationships", prerequisites: ["PSYC101", "BIO101"] },
+      { courseCode: "PSYC320", title: "Learning and Memory", creditHours: 3, department: "Psychology", level: "undergraduate", description: "Theories and research on learning processes and memory", prerequisites: ["PSYC230"] },
+      { courseCode: "PSYC401", title: "Advanced Research in Psychology", creditHours: 3, department: "Psychology", level: "undergraduate", description: "Independent research design and implementation", prerequisites: ["PSYC201", "PSYC202"] },
+      { courseCode: "PSYC490", title: "Senior Thesis in Psychology", creditHours: 3, department: "Psychology", level: "undergraduate", description: "Capstone research project and thesis", prerequisites: ["PSYC401", "Senior standing"] },
+
+      // Mathematics Program Courses (BA with Pure/Applied tracks)
+      { courseCode: "MATH202", title: "Calculus II", creditHours: 4, department: "Mathematics", level: "undergraduate", description: "Integral calculus and applications", prerequisites: ["MATH201"] },
+      { courseCode: "MATH203", title: "Calculus III", creditHours: 4, department: "Mathematics", level: "undergraduate", description: "Multivariable calculus and vector analysis", prerequisites: ["MATH202"] },
+      { courseCode: "MATH301", title: "Linear Algebra", creditHours: 3, department: "Mathematics", level: "undergraduate", description: "Vector spaces, matrices, linear transformations", prerequisites: ["MATH202"] },
+      { courseCode: "MATH302", title: "Differential Equations", creditHours: 3, department: "Mathematics", level: "undergraduate", description: "Ordinary differential equations and applications", prerequisites: ["MATH203", "MATH301"] },
+      { courseCode: "MATH310", title: "Discrete Mathematics", creditHours: 3, department: "Mathematics", level: "undergraduate", description: "Logic, set theory, combinatorics, graph theory", prerequisites: ["MATH201"] },
+      { courseCode: "MATH320", title: "Probability and Statistics", creditHours: 3, department: "Mathematics", level: "undergraduate", description: "Probability theory and statistical inference", prerequisites: ["MATH203"] },
+      { courseCode: "MATH401", title: "Abstract Algebra", creditHours: 3, department: "Mathematics", level: "undergraduate", description: "Groups, rings, and fields", prerequisites: ["MATH301"] },
+      { courseCode: "MATH402", title: "Real Analysis", creditHours: 3, department: "Mathematics", level: "undergraduate", description: "Rigorous foundations of calculus", prerequisites: ["MATH203", "MATH310"] },
+      { courseCode: "MATH410", title: "Number Theory", creditHours: 3, department: "Mathematics", level: "undergraduate", description: "Properties of integers, congruences, cryptography", prerequisites: ["MATH301"] },
+      { courseCode: "MATH490", title: "Senior Seminar in Mathematics", creditHours: 3, department: "Mathematics", level: "undergraduate", description: "Advanced topics and capstone project", prerequisites: ["MATH401", "Senior standing"] },
+
+      // Environmental Studies Program Courses (BA with Sustainability focus)
+      { courseCode: "ENVS101", title: "Introduction to Environmental Studies", creditHours: 3, department: "Environmental Studies", level: "undergraduate", description: "Interdisciplinary approach to environmental issues" },
+      { courseCode: "ENVS201", title: "Environmental Science", creditHours: 4, department: "Environmental Studies", level: "undergraduate", description: "Scientific principles of environmental systems", prerequisites: ["ENVS101", "CHEM201"], labHours: 3, courseType: "lab" },
+      { courseCode: "ENVS220", title: "Environmental Policy", creditHours: 3, department: "Environmental Studies", level: "undergraduate", description: "Environmental law, regulation, and policy analysis", prerequisites: ["ENVS101"] },
+      { courseCode: "ENVS301", title: "Ecology and Conservation", creditHours: 4, department: "Environmental Studies", level: "undergraduate", description: "Ecosystem dynamics and conservation biology", prerequisites: ["ENVS201", "BIO102"], labHours: 3, courseType: "lab" },
+      { courseCode: "ENVS320", title: "Climate Change Science and Policy", creditHours: 3, department: "Environmental Studies", level: "undergraduate", description: "Climate science, impacts, and mitigation strategies", prerequisites: ["ENVS201"] },
+      { courseCode: "ENVS330", title: "Sustainable Development", creditHours: 3, department: "Environmental Studies", level: "undergraduate", description: "Economic development and environmental sustainability", prerequisites: ["ENVS101", "ECON201"] },
+      { courseCode: "ENVS401", title: "Environmental Research Methods", creditHours: 4, department: "Environmental Studies", level: "undergraduate", description: "Field and laboratory research techniques", prerequisites: ["ENVS201", "STAT240"], labHours: 6, courseType: "lab" },
+      { courseCode: "ENVS490", title: "Environmental Studies Capstone", creditHours: 4, department: "Environmental Studies", level: "undergraduate", description: "Integrated project addressing environmental challenge", prerequisites: ["ENVS401", "Senior standing"] },
+
+      // Environmental Policy & Economics Program Courses (BA Interdisciplinary)
+      { courseCode: "ENPE101", title: "Introduction to Environmental Policy and Economics", creditHours: 3, department: "Environmental Studies", level: "undergraduate", description: "Economic approaches to environmental policy", prerequisites: ["ECON201"] },
+      { courseCode: "ENPE301", title: "Environmental Economics", creditHours: 3, department: "Environmental Studies", level: "undergraduate", description: "Market failures, externalities, cost-benefit analysis", prerequisites: ["ECON301", "ENVS101"] },
+      { courseCode: "ENPE320", title: "Natural Resource Economics", creditHours: 3, department: "Environmental Studies", level: "undergraduate", description: "Economics of renewable and non-renewable resources", prerequisites: ["ENPE301"] },
+      { courseCode: "ENPE410", title: "Environmental Impact Assessment", creditHours: 3, department: "Environmental Studies", level: "undergraduate", description: "Policy analysis and environmental assessment methods", prerequisites: ["ENPE301", "ENVS220"] },
+
+      // Computer Science Courses (Expanded from existing)
+      { courseCode: "CS101", title: "Introduction to Computer Science", creditHours: 3, department: "Computer Science", level: "undergraduate", description: "Programming fundamentals, problem-solving, computational thinking" },
+      { courseCode: "CS201", title: "Data Structures and Algorithms", creditHours: 3, department: "Computer Science", level: "undergraduate", description: "Arrays, lists, trees, sorting, searching algorithms", prerequisites: ["CS101"] },
+      { courseCode: "CS301", title: "Software Engineering", creditHours: 3, department: "Computer Science", level: "undergraduate", description: "Software development lifecycle, design patterns", prerequisites: ["CS201"] },
+      { courseCode: "CS302", title: "Computer Organization", creditHours: 3, department: "Computer Science", level: "undergraduate", description: "Computer architecture, assembly language, operating systems", prerequisites: ["CS201"] },
+      { courseCode: "CS401", title: "Database Systems", creditHours: 3, department: "Computer Science", level: "undergraduate", description: "Database design, SQL, data modeling", prerequisites: ["CS201"] },
+      { courseCode: "CS410", title: "Artificial Intelligence", creditHours: 3, department: "Computer Science", level: "undergraduate", description: "AI algorithms, machine learning, neural networks", prerequisites: ["CS201", "MATH301"] },
+
+      // PHASE 1C: Arts & Humanities Department Courses
+      
+      // Art Program Courses (BA/BFA with 5 tracks)
+      { courseCode: "ART101", title: "Introduction to Visual Arts", creditHours: 3, department: "Art", level: "undergraduate", description: "Survey of visual arts history, theory, and practice" },
+      { courseCode: "ART110", title: "Drawing I", creditHours: 3, department: "Art", level: "undergraduate", description: "Fundamental drawing techniques and observational skills", labHours: 4, courseType: "studio" },
+      { courseCode: "ART111", title: "Drawing II", creditHours: 3, department: "Art", level: "undergraduate", description: "Advanced drawing methods and experimental approaches", prerequisites: ["ART110"], labHours: 4, courseType: "studio" },
+      { courseCode: "ART120", title: "2D Design", creditHours: 3, department: "Art", level: "undergraduate", description: "Elements and principles of two-dimensional design", labHours: 4, courseType: "studio" },
+      { courseCode: "ART121", title: "3D Design", creditHours: 3, department: "Art", level: "undergraduate", description: "Three-dimensional form, space, and materials", labHours: 4, courseType: "studio" },
+      { courseCode: "ART130", title: "Color Theory", creditHours: 3, department: "Art", level: "undergraduate", description: "Color relationships, harmony, and psychological effects", prerequisites: ["ART120"], labHours: 4, courseType: "studio" },
+      { courseCode: "ART201", title: "Art History I", creditHours: 3, department: "Art", level: "undergraduate", description: "Ancient through Medieval art", prerequisites: ["ART101"] },
+      { courseCode: "ART202", title: "Art History II", creditHours: 3, department: "Art", level: "undergraduate", description: "Renaissance through Modern art", prerequisites: ["ART201"] },
+      { courseCode: "ART203", title: "Contemporary Art", creditHours: 3, department: "Art", level: "undergraduate", description: "20th and 21st century art movements", prerequisites: ["ART202"] },
+      
+      // Studio Art Track Courses
+      { courseCode: "ART210", title: "Painting I", creditHours: 3, department: "Art", level: "undergraduate", description: "Introduction to painting techniques and materials", prerequisites: ["ART111", "ART130"], labHours: 4, courseType: "studio", specialRequirements: ["Studio Art track"] },
+      { courseCode: "ART211", title: "Painting II", creditHours: 3, department: "Art", level: "undergraduate", description: "Advanced painting methods and personal expression", prerequisites: ["ART210"], labHours: 4, courseType: "studio", specialRequirements: ["Studio Art track"] },
+      { courseCode: "ART220", title: "Sculpture I", creditHours: 3, department: "Art", level: "undergraduate", description: "Three-dimensional art using various materials", prerequisites: ["ART121"], labHours: 4, courseType: "studio", specialRequirements: ["Studio Art track"] },
+      { courseCode: "ART221", title: "Sculpture II", creditHours: 3, department: "Art", level: "undergraduate", description: "Advanced sculptural concepts and techniques", prerequisites: ["ART220"], labHours: 4, courseType: "studio", specialRequirements: ["Studio Art track"] },
+      { courseCode: "ART230", title: "Printmaking", creditHours: 3, department: "Art", level: "undergraduate", description: "Relief, intaglio, and planographic printing methods", prerequisites: ["ART111"], labHours: 4, courseType: "studio", specialRequirements: ["Studio Art track"] },
+      
+      // Photography-Media Track Courses
+      { courseCode: "ART250", title: "Photography I", creditHours: 3, department: "Art", level: "undergraduate", description: "Digital photography fundamentals, composition, and editing", labHours: 4, courseType: "studio", specialRequirements: ["Photography-Media track"] },
+      { courseCode: "ART251", title: "Photography II", creditHours: 3, department: "Art", level: "undergraduate", description: "Advanced photography techniques and artistic development", prerequisites: ["ART250"], labHours: 4, courseType: "studio", specialRequirements: ["Photography-Media track"] },
+      { courseCode: "ART260", title: "Digital Media Arts", creditHours: 3, department: "Art", level: "undergraduate", description: "Digital art creation, video, and multimedia", prerequisites: ["ART120"], labHours: 4, courseType: "studio", specialRequirements: ["Photography-Media track"] },
+      { courseCode: "ART261", title: "Video Production", creditHours: 3, department: "Art", level: "undergraduate", description: "Video creation, editing, and storytelling", prerequisites: ["ART260"], labHours: 4, courseType: "studio", specialRequirements: ["Photography-Media track"] },
+      
+      // Graphic and Information Design Track Courses
+      { courseCode: "ART270", title: "Graphic Design I", creditHours: 3, department: "Art", level: "undergraduate", description: "Typography, layout, and visual communication", prerequisites: ["ART120", "ART130"], labHours: 4, courseType: "studio", specialRequirements: ["Graphic Design track"] },
+      { courseCode: "ART271", title: "Graphic Design II", creditHours: 3, department: "Art", level: "undergraduate", description: "Brand identity, publication design, and design systems", prerequisites: ["ART270"], labHours: 4, courseType: "studio", specialRequirements: ["Graphic Design track"] },
+      { courseCode: "ART272", title: "Web Design", creditHours: 3, department: "Art", level: "undergraduate", description: "User interface design and web development", prerequisites: ["ART270"], labHours: 4, courseType: "studio", specialRequirements: ["Graphic Design track"] },
+      { courseCode: "ART370", title: "Portfolio and Professional Practice", creditHours: 3, department: "Art", level: "undergraduate", description: "Portfolio development and art career preparation", prerequisites: ["Junior standing"], labHours: 2, courseType: "studio", specialRequirements: ["Graphic Design track"] },
+      
+      // Art History and Criticism Track Courses
+      { courseCode: "ART301", title: "Methods in Art History", creditHours: 3, department: "Art", level: "undergraduate", description: "Art historical research methods and critical writing", prerequisites: ["ART202"], specialRequirements: ["Art History track"] },
+      { courseCode: "ART310", title: "American Art", creditHours: 3, department: "Art", level: "undergraduate", description: "American art from colonial period to present", prerequisites: ["ART202"], specialRequirements: ["Art History track"] },
+      { courseCode: "ART320", title: "Women in Art", creditHours: 3, department: "Art", level: "undergraduate", description: "Women artists and feminist perspectives in art history", prerequisites: ["ART202"], specialRequirements: ["Art History track"] },
+      { courseCode: "ART401", title: "Senior Seminar in Art History", creditHours: 3, department: "Art", level: "undergraduate", description: "Capstone research project in art history", prerequisites: ["ART301", "Senior standing"], specialRequirements: ["Art History track"] },
+      
+      // Art Education Track Courses  
+      { courseCode: "ART380", title: "Art Education Methods", creditHours: 3, department: "Art", level: "undergraduate", description: "Teaching methods for K-12 art education", prerequisites: ["ART202", "EDUC160"], clinicalHours: 20, courseType: "clinical", practicum: 1, specialRequirements: ["Art Education track", "Education minor required"] },
+      { courseCode: "ART490", title: "Student Teaching in Art", creditHours: 6, department: "Art", level: "undergraduate", description: "Supervised art teaching experience", prerequisites: ["ART380", "EDUC360"], clinicalHours: 300, courseType: "student_teaching", practicum: 1, specialRequirements: ["Art Education track", "Teaching certification"] },
+
+      // English Language and Literature Program Courses (BA)
+      { courseCode: "ENGL201", title: "Introduction to Literary Studies", creditHours: 3, department: "English", level: "undergraduate", description: "Literary analysis, critical thinking, and research methods", prerequisites: ["ENG102"] },
+      { courseCode: "ENGL210", title: "Creative Writing I", creditHours: 3, department: "English", level: "undergraduate", description: "Introduction to poetry, fiction, and creative nonfiction", prerequisites: ["ENG102"] },
+      { courseCode: "ENGL211", title: "Creative Writing II", creditHours: 3, department: "English", level: "undergraduate", description: "Advanced creative writing workshop", prerequisites: ["ENGL210"] },
+      { courseCode: "ENGL220", title: "World Literature I", creditHours: 3, department: "English", level: "undergraduate", description: "Global literary traditions through 1600", prerequisites: ["ENG102"] },
+      { courseCode: "ENGL221", title: "World Literature II", creditHours: 3, department: "English", level: "undergraduate", description: "Global literature from 1600 to present", prerequisites: ["ENGL220"] },
+      { courseCode: "ENGL301", title: "British Literature I", creditHours: 3, department: "English", level: "undergraduate", description: "Medieval through 18th century British literature", prerequisites: ["ENGL201"] },
+      { courseCode: "ENGL302", title: "British Literature II", creditHours: 3, department: "English", level: "undergraduate", description: "Romantic through contemporary British literature", prerequisites: ["ENGL301"] },
+      { courseCode: "ENGL310", title: "American Literature I", creditHours: 3, department: "English", level: "undergraduate", description: "Colonial through Civil War American literature", prerequisites: ["ENGL201"] },
+      { courseCode: "ENGL311", title: "American Literature II", creditHours: 3, department: "English", level: "undergraduate", description: "Civil War through contemporary American literature", prerequisites: ["ENGL310"] },
+      { courseCode: "ENGL320", title: "Shakespeare", creditHours: 3, department: "English", level: "undergraduate", description: "Major plays and sonnets of William Shakespeare", prerequisites: ["ENGL201"] },
+      { courseCode: "ENGL340", title: "Literary Theory and Criticism", creditHours: 3, department: "English", level: "undergraduate", description: "Major approaches to literary interpretation", prerequisites: ["ENGL201"] },
+      { courseCode: "ENGL401", title: "Advanced Studies in Literature", creditHours: 3, department: "English", level: "undergraduate", description: "Special topics in literary study", prerequisites: ["ENGL340", "Junior standing"] },
+      { courseCode: "ENGL490", title: "Senior Seminar in English", creditHours: 3, department: "English", level: "undergraduate", description: "Capstone research project and thesis", prerequisites: ["ENGL401", "Senior standing"] },
+
+      // French and Francophone Studies Program Courses (BA)  
+      { courseCode: "FREN101", title: "Elementary French I", creditHours: 3, department: "French", level: "undergraduate", description: "Introduction to French language and culture" },
+      { courseCode: "FREN102", title: "Elementary French II", creditHours: 3, department: "French", level: "undergraduate", description: "Continued study of French language fundamentals", prerequisites: ["FREN101"] },
+      { courseCode: "FREN201", title: "Intermediate French I", creditHours: 3, department: "French", level: "undergraduate", description: "Intermediate grammar and conversation", prerequisites: ["FREN102"] },
+      { courseCode: "FREN202", title: "Intermediate French II", creditHours: 3, department: "French", level: "undergraduate", description: "Advanced intermediate language skills", prerequisites: ["FREN201"] },
+      { courseCode: "FREN301", title: "Advanced French Grammar and Composition", creditHours: 3, department: "French", level: "undergraduate", description: "Advanced language skills and written expression", prerequisites: ["FREN202"] },
+      { courseCode: "FREN302", title: "French Conversation and Pronunciation", creditHours: 3, department: "French", level: "undergraduate", description: "Advanced oral communication skills", prerequisites: ["FREN202"] },
+      { courseCode: "FREN310", title: "Introduction to French Literature", creditHours: 3, department: "French", level: "undergraduate", description: "Survey of French literary tradition", prerequisites: ["FREN301"] },
+      { courseCode: "FREN320", title: "French Civilization and Culture", creditHours: 3, department: "French", level: "undergraduate", description: "French history, society, and cultural institutions", prerequisites: ["FREN301"] },
+      { courseCode: "FREN330", title: "Francophone Studies", creditHours: 3, department: "French", level: "undergraduate", description: "French-speaking cultures outside France", prerequisites: ["FREN310"] },
+      { courseCode: "FREN401", title: "Advanced French Literature", creditHours: 3, department: "French", level: "undergraduate", description: "Special topics in French literary study", prerequisites: ["FREN310"] },
+      { courseCode: "FREN410", title: "Study Abroad in France", creditHours: 12, department: "French", level: "undergraduate", description: "Semester study at French university", prerequisites: ["FREN301", "Junior standing"], specialRequirements: ["Required for French major", "Study abroad component"] },
+      { courseCode: "FREN490", title: "Senior Capstone in French Studies", creditHours: 3, department: "French", level: "undergraduate", description: "Independent research project in French", prerequisites: ["FREN401", "Senior standing"] },
+
+      // History Program Courses (BA)
+      { courseCode: "HIST201", title: "Introduction to Historical Methods", creditHours: 3, department: "History", level: "undergraduate", description: "Historical research and writing methods", prerequisites: ["HIST101"] },
+      { courseCode: "HIST210", title: "American History I", creditHours: 3, department: "History", level: "undergraduate", description: "Colonial America through Civil War" },
+      { courseCode: "HIST211", title: "American History II", creditHours: 3, department: "History", level: "undergraduate", description: "Reconstruction through present", prerequisites: ["HIST210"] },
+      { courseCode: "HIST220", title: "Modern European History", creditHours: 3, department: "History", level: "undergraduate", description: "European history from 1789 to present" },
+      { courseCode: "HIST230", title: "World History I", creditHours: 3, department: "History", level: "undergraduate", description: "Global civilizations to 1500" },
+      { courseCode: "HIST231", title: "World History II", creditHours: 3, department: "History", level: "undergraduate", description: "Global civilizations from 1500 to present", prerequisites: ["HIST230"] },
+      { courseCode: "HIST301", title: "Ancient History", creditHours: 3, department: "History", level: "undergraduate", description: "Greece, Rome, and Mediterranean civilizations", prerequisites: ["HIST201"] },
+      { courseCode: "HIST310", title: "Medieval History", creditHours: 3, department: "History", level: "undergraduate", description: "European Middle Ages, 400-1400 CE", prerequisites: ["HIST201"] },
+      { courseCode: "HIST320", title: "Renaissance and Reformation", creditHours: 3, department: "History", level: "undergraduate", description: "European history 1400-1650", prerequisites: ["HIST201"] },
+      { courseCode: "HIST330", title: "African American History", creditHours: 3, department: "History", level: "undergraduate", description: "African American experience from slavery to present", prerequisites: ["HIST201"] },
+      { courseCode: "HIST340", title: "Women in History", creditHours: 3, department: "History", level: "undergraduate", description: "Women's roles and experiences across cultures and time", prerequisites: ["HIST201"] },
+      { courseCode: "HIST401", title: "Advanced Seminar in History", creditHours: 3, department: "History", level: "undergraduate", description: "Special topics with original research", prerequisites: ["HIST201", "Junior standing"] },
+      { courseCode: "HIST490", title: "Senior Thesis in History", creditHours: 3, department: "History", level: "undergraduate", description: "Independent research and thesis project", prerequisites: ["HIST401", "Senior standing"] },
+
+      // Music Program Courses (BA/BMus)
+      { courseCode: "MUS101", title: "Music Theory I", creditHours: 3, department: "Music", level: "undergraduate", description: "Fundamentals of music theory, notation, and harmony" },
+      { courseCode: "MUS102", title: "Music Theory II", creditHours: 3, department: "Music", level: "undergraduate", description: "Advanced harmony, voice leading, and analysis", prerequisites: ["MUS101"] },
+      { courseCode: "MUS110", title: "Aural Skills I", creditHours: 1, department: "Music", level: "undergraduate", description: "Ear training and sight-singing fundamentals", corequisites: ["MUS101"] },
+      { courseCode: "MUS111", title: "Aural Skills II", creditHours: 1, department: "Music", level: "undergraduate", description: "Advanced aural skills development", prerequisites: ["MUS110"], corequisites: ["MUS102"] },
+      { courseCode: "MUS120", title: "Music History I", creditHours: 3, department: "Music", level: "undergraduate", description: "Western music from medieval through baroque periods" },
+      { courseCode: "MUS121", title: "Music History II", creditHours: 3, department: "Music", level: "undergraduate", description: "Classical through contemporary periods", prerequisites: ["MUS120"] },
+      { courseCode: "MUS130", title: "World Music", creditHours: 3, department: "Music", level: "undergraduate", description: "Non-Western musical traditions and cultures" },
+      
+      // Performance Courses (Applied Lessons)
+      { courseCode: "MUS200", title: "Private Piano Lessons", creditHours: 2, department: "Music", level: "undergraduate", description: "Individual piano instruction", practicum: 1, specialRequirements: ["Performance track", "Weekly lesson and practice requirements"] },
+      { courseCode: "MUS201", title: "Private Voice Lessons", creditHours: 2, department: "Music", level: "undergraduate", description: "Individual vocal instruction", practicum: 1, specialRequirements: ["Performance track", "Weekly lesson and practice requirements"] },
+      { courseCode: "MUS210", title: "Moravian College Choir", creditHours: 1, department: "Music", level: "undergraduate", description: "Mixed chorus with regular performances", practicum: 1, specialRequirements: ["Audition required", "Semester commitment"] },
+      { courseCode: "MUS220", title: "Chamber Orchestra", creditHours: 1, department: "Music", level: "undergraduate", description: "Small orchestra with varied repertoire", practicum: 1, specialRequirements: ["Audition required", "Instrumental proficiency"] },
+      
+      // Advanced Music Courses
+      { courseCode: "MUS301", title: "Music Theory III", creditHours: 3, department: "Music", level: "undergraduate", description: "Chromatic harmony and 20th century techniques", prerequisites: ["MUS102"] },
+      { courseCode: "MUS302", title: "Counterpoint", creditHours: 3, department: "Music", level: "undergraduate", description: "Species counterpoint and Bach chorales", prerequisites: ["MUS102"] },
+      { courseCode: "MUS310", title: "Conducting", creditHours: 3, department: "Music", level: "undergraduate", description: "Choral and instrumental conducting techniques", prerequisites: ["MUS102"] },
+      { courseCode: "MUS320", title: "Composition", creditHours: 3, department: "Music", level: "undergraduate", description: "Original music composition and analysis", prerequisites: ["MUS301"] },
+      { courseCode: "MUS401", title: "Music Education Methods", creditHours: 3, department: "Music", level: "undergraduate", description: "Teaching methods for K-12 music education", prerequisites: ["MUS102", "EDUC160"], clinicalHours: 20, courseType: "clinical", practicum: 1, specialRequirements: ["Music Education track"] },
+      { courseCode: "MUS490", title: "Senior Recital", creditHours: 2, department: "Music", level: "undergraduate", description: "Solo performance recital and program notes", prerequisites: ["Senior standing", "4 semesters private lessons"], practicum: 1, specialRequirements: ["Performance track", "Faculty approval"] },
     ];
 
     // Moravian University BSN Program - Science Prerequisites
@@ -550,7 +840,20 @@ export class MemStorage implements IStorage {
     ];
 
     // Combine all courses
-    const allCourses = [...businessCourses, ...nursingPrerequisites, ...nursingCourses, ...healthSciencesBiologyCourses, ...healthSciencesCourses, ...healthSciencesSupportingCourses, ...educFoundationCourses, ...studentTeachingCourses, ...specialEducationCourses, ...methodsCourses, ...graduateEducationCourses, ...educationSupportingCourses];
+    const allCourses = [
+      ...businessCourses,
+      ...nursingPrerequisites, 
+      ...nursingCourses, 
+      ...healthSciencesBiologyCourses, 
+      ...healthSciencesCourses, 
+      ...healthSciencesSupportingCourses, 
+      ...educFoundationCourses, 
+      ...studentTeachingCourses, 
+      ...specialEducationCourses, 
+      ...methodsCourses, 
+      ...graduateEducationCourses, 
+      ...educationSupportingCourses
+    ];
 
     allCourses.forEach((course: any) => {
       const id = randomUUID();
@@ -577,6 +880,84 @@ export class MemStorage implements IStorage {
       { degreeLevel: "BA", major: "Business Administration", requirementType: "major", category: "Major Electives", creditHoursRequired: 15, description: "Business concentration courses" },
       { degreeLevel: "BA", major: "Business Administration", requirementType: "general_ed", category: "General Education", creditHoursRequired: 39, description: "Liberal arts and sciences", requiredCourses: ["ENG101", "MATH201", "ECON201", "ECON202"] },
       { degreeLevel: "BA", major: "Business Administration", requirementType: "elective", category: "Free Electives", creditHoursRequired: 48, description: "Additional courses of student's choice" }
+    ];
+
+    // MISSING DEGREE REQUIREMENTS - Add requirements for majors that have courses but no degree programs
+
+    // Art Program Degree Requirements (BA)
+    const artDegreeRequirements = [
+      { degreeLevel: "BA", major: "Art", requirementType: "core", category: "Art Foundation", creditHoursRequired: 18, description: "Foundation art courses", requiredCourses: ["ART101", "ART110", "ART111", "ART120", "ART121", "ART130"] },
+      { degreeLevel: "BA", major: "Art", requirementType: "major", category: "Art History", creditHoursRequired: 9, description: "Art history requirement", requiredCourses: ["ART201", "ART202", "ART203"] },
+      { degreeLevel: "BA", major: "Art", requirementType: "major", category: "Track Specialization", creditHoursRequired: 18, description: "Specialized art track courses" },
+      { degreeLevel: "BA", major: "Art", requirementType: "general_ed", category: "Liberal Arts Core", creditHoursRequired: 60, description: "Liberal arts and sciences foundation" },
+      { degreeLevel: "BA", major: "Art", requirementType: "elective", category: "Free Electives", creditHoursRequired: 15, description: "Additional courses of student's choice" }
+    ];
+
+    // English Literature Degree Requirements (BA)
+    const englishDegreeRequirements = [
+      { degreeLevel: "BA", major: "English", requirementType: "core", category: "English Foundation", creditHoursRequired: 12, description: "Core English courses", requiredCourses: ["ENGL201", "ENGL220", "ENGL221", "ENGL340"] },
+      { degreeLevel: "BA", major: "English", requirementType: "major", category: "Literature Studies", creditHoursRequired: 18, description: "Literature concentration", requiredCourses: ["ENGL301", "ENGL302", "ENGL310", "ENGL311", "ENGL320", "ENGL401"] },
+      { degreeLevel: "BA", major: "English", requirementType: "major", category: "Capstone", creditHoursRequired: 3, description: "Senior research project", requiredCourses: ["ENGL490"] },
+      { degreeLevel: "BA", major: "English", requirementType: "general_ed", category: "Liberal Arts Core", creditHoursRequired: 60, description: "Liberal arts and sciences foundation" },
+      { degreeLevel: "BA", major: "English", requirementType: "elective", category: "Free Electives", creditHoursRequired: 27, description: "Additional courses of student's choice" }
+    ];
+
+    // French and Francophone Studies Degree Requirements (BA)
+    const frenchDegreeRequirements = [
+      { degreeLevel: "BA", major: "French", requirementType: "core", category: "Language Foundation", creditHoursRequired: 12, description: "Elementary and intermediate French", requiredCourses: ["FREN101", "FREN102", "FREN201", "FREN202"] },
+      { degreeLevel: "BA", major: "French", requirementType: "major", category: "Advanced Language", creditHoursRequired: 6, description: "Advanced French skills", requiredCourses: ["FREN301", "FREN302"] },
+      { degreeLevel: "BA", major: "French", requirementType: "major", category: "Literature and Culture", creditHoursRequired: 12, description: "French cultural studies", requiredCourses: ["FREN310", "FREN320", "FREN330", "FREN401"] },
+      { degreeLevel: "BA", major: "French", requirementType: "major", category: "Study Abroad", creditHoursRequired: 12, description: "Required study abroad experience", requiredCourses: ["FREN410"], specialNotes: "Study abroad in France or francophone country required" },
+      { degreeLevel: "BA", major: "French", requirementType: "major", category: "Capstone", creditHoursRequired: 3, description: "Senior research project", requiredCourses: ["FREN490"] },
+      { degreeLevel: "BA", major: "French", requirementType: "general_ed", category: "Liberal Arts Core", creditHoursRequired: 60, description: "Liberal arts and sciences foundation" },
+      { degreeLevel: "BA", major: "French", requirementType: "elective", category: "Free Electives", creditHoursRequired: 15, description: "Additional courses of student's choice" }
+    ];
+
+    // History Degree Requirements (BA)
+    const historyDegreeRequirements = [
+      { degreeLevel: "BA", major: "History", requirementType: "core", category: "History Foundation", creditHoursRequired: 6, description: "Historical methods and introduction", requiredCourses: ["HIST101", "HIST201"] },
+      { degreeLevel: "BA", major: "History", requirementType: "major", category: "American History", creditHoursRequired: 6, description: "American historical studies", requiredCourses: ["HIST210", "HIST211"] },
+      { degreeLevel: "BA", major: "History", requirementType: "major", category: "Global History", creditHoursRequired: 18, description: "World and European history", requiredCourses: ["HIST220", "HIST301", "HIST302", "HIST401", "HIST410", "HIST420"] },
+      { degreeLevel: "BA", major: "History", requirementType: "major", category: "Capstone", creditHoursRequired: 3, description: "Senior thesis", requiredCourses: ["HIST490"] },
+      { degreeLevel: "BA", major: "History", requirementType: "general_ed", category: "Liberal Arts Core", creditHoursRequired: 60, description: "Liberal arts and sciences foundation" },
+      { degreeLevel: "BA", major: "History", requirementType: "elective", category: "Free Electives", creditHoursRequired: 27, description: "Additional courses of student's choice" }
+    ];
+
+    // Music Degree Requirements (BA)
+    const musicDegreeRequirements = [
+      { degreeLevel: "BA", major: "Music", requirementType: "core", category: "Music Theory", creditHoursRequired: 6, description: "Music theory foundation", requiredCourses: ["MUS101", "MUS102"] },
+      { degreeLevel: "BA", major: "Music", requirementType: "major", category: "Music History", creditHoursRequired: 6, description: "Music history studies", requiredCourses: ["MUS201", "MUS202"] },
+      { degreeLevel: "BA", major: "Music", requirementType: "major", category: "Performance", creditHoursRequired: 8, description: "Applied music lessons and ensembles", requiredCourses: ["MUS110", "MUS111", "MUS210", "MUS211"] },
+      { degreeLevel: "BA", major: "Music", requirementType: "major", category: "Advanced Studies", creditHoursRequired: 9, description: "Upper-level music courses", requiredCourses: ["MUS301", "MUS302", "MUS310"] },
+      { degreeLevel: "BA", major: "Music", requirementType: "general_ed", category: "Liberal Arts Core", creditHoursRequired: 60, description: "Liberal arts and sciences foundation" },
+      { degreeLevel: "BA", major: "Music", requirementType: "elective", category: "Free Electives", creditHoursRequired: 31, description: "Additional courses of student's choice" }
+    ];
+
+    // Biology Degree Requirements (BA)
+    const biologyDegreeRequirements = [
+      { degreeLevel: "BA", major: "Biology", requirementType: "core", category: "Biology Foundation", creditHoursRequired: 16, description: "Core biology courses", requiredCourses: ["BIO101", "BIO102", "BIO201", "BIO202"] },
+      { degreeLevel: "BA", major: "Biology", requirementType: "major", category: "Advanced Biology", creditHoursRequired: 12, description: "Upper-level biology courses", requiredCourses: ["BIO301", "BIO302", "BIO401", "BIO490"] },
+      { degreeLevel: "BA", major: "Biology", requirementType: "major", category: "Supporting Sciences", creditHoursRequired: 12, description: "Chemistry and math support", requiredCourses: ["CHEM201", "CHEM202", "MATH201", "STAT240"] },
+      { degreeLevel: "BA", major: "Biology", requirementType: "general_ed", category: "Liberal Arts Core", creditHoursRequired: 60, description: "Liberal arts and sciences foundation" },
+      { degreeLevel: "BA", major: "Biology", requirementType: "elective", category: "Free Electives", creditHoursRequired: 20, description: "Additional courses of student's choice" }
+    ];
+
+    // Mathematics Degree Requirements (BA)
+    const mathematicsDegreeRequirements = [
+      { degreeLevel: "BA", major: "Mathematics", requirementType: "core", category: "Mathematics Foundation", creditHoursRequired: 12, description: "Core mathematics courses", requiredCourses: ["MATH201", "MATH202", "MATH301", "MATH302"] },
+      { degreeLevel: "BA", major: "Mathematics", requirementType: "major", category: "Advanced Mathematics", creditHoursRequired: 18, description: "Upper-level mathematics", requiredCourses: ["MATH401", "MATH410", "MATH420", "MATH430", "MATH440", "MATH490"] },
+      { degreeLevel: "BA", major: "Mathematics", requirementType: "major", category: "Supporting Sciences", creditHoursRequired: 6, description: "Science or computer science support", alternativeCourses: ["PHYS201", "CS201", "STAT301"] },
+      { degreeLevel: "BA", major: "Mathematics", requirementType: "general_ed", category: "Liberal Arts Core", creditHoursRequired: 60, description: "Liberal arts and sciences foundation" },
+      { degreeLevel: "BA", major: "Mathematics", requirementType: "elective", category: "Free Electives", creditHoursRequired: 24, description: "Additional courses of student's choice" }
+    ];
+
+    // Environmental Studies Degree Requirements (BA)
+    const environmentalStudiesDegreeRequirements = [
+      { degreeLevel: "BA", major: "Environmental Studies", requirementType: "core", category: "Environmental Foundation", creditHoursRequired: 12, description: "Core environmental courses", requiredCourses: ["ENVS101", "ENVS201", "ENVS220", "ENVS301"] },
+      { degreeLevel: "BA", major: "Environmental Studies", requirementType: "major", category: "Advanced Environmental Studies", creditHoursRequired: 12, description: "Upper-level environmental courses", requiredCourses: ["ENVS320", "ENVS330", "ENVS401", "ENVS490"] },
+      { degreeLevel: "BA", major: "Environmental Studies", requirementType: "major", category: "Supporting Sciences", creditHoursRequired: 12, description: "Science and economics support", requiredCourses: ["BIO102", "CHEM201", "ECON201", "STAT240"] },
+      { degreeLevel: "BA", major: "Environmental Studies", requirementType: "general_ed", category: "Liberal Arts Core", creditHoursRequired: 60, description: "Liberal arts and sciences foundation" },
+      { degreeLevel: "BA", major: "Environmental Studies", requirementType: "elective", category: "Free Electives", creditHoursRequired: 24, description: "Additional courses of student's choice" }
     ];
 
     // Mock requirements for MBA
@@ -2365,8 +2746,347 @@ export class MemStorage implements IStorage {
       }
     ];
 
+    // PHASE 2: Comprehensive Degree Requirements for All Academic Programs
+    
+    // PHASE 2A: Business & Economics Department Degree Requirements
+    
+    // Accounting (BA) Degree Requirements - CPA Preparation Track
+    const accountingBARequirements = [
+      // Liberal Arts Core (LinC Program)
+      { 
+        degreeLevel: "BA", 
+        major: "Accounting", 
+        requirementType: "general_ed", 
+        category: "Liberal Arts Core (LinC)", 
+        creditHoursRequired: 60, 
+        sequenceOrder: 1,
+        description: "Moravian University's Liberal Arts Core curriculum including writing, mathematics, sciences, and humanities", 
+        requiredCourses: ["ENG101", "ENG102", "MATH110", "PHIL101", "RELI101", "HIST101", "POLS201", "STAT240"],
+        minGradeRequired: "D",
+        specialNotes: "Core liberal arts foundation required for all BA degrees"
+      },
+      
+      // Business Foundation Requirements  
+      { 
+        degreeLevel: "BA", 
+        major: "Accounting", 
+        requirementType: "core", 
+        category: "Business Foundation", 
+        creditHoursRequired: 21, 
+        sequenceOrder: 2,
+        description: "Core business courses required for all business majors", 
+        requiredCourses: ["BUS100", "BUS200", "BUS320", "BUS400", "ECON201", "ECON202", "MKT201"],
+        minGradeRequired: "C",
+        specialNotes: "Foundation courses for business curriculum"
+      },
+      
+      // Accounting Major Requirements
+      { 
+        degreeLevel: "BA", 
+        major: "Accounting", 
+        requirementType: "major", 
+        category: "Accounting Core", 
+        creditHoursRequired: 27, 
+        sequenceOrder: 3,
+        description: "Core accounting courses leading to CPA preparation", 
+        requiredCourses: ["ACCT201", "ACCT202", "ACCT301", "ACCT302", "ACCT305", "ACCT401", "ACCT402", "ACCT410", "ACCT415"],
+        minGradeRequired: "C",
+        specialNotes: "150 credit hours required for CPA eligibility - consider MBA or additional courses"
+      },
+      
+      // Supporting Business Courses
+      { 
+        degreeLevel: "BA", 
+        major: "Accounting", 
+        requirementType: "major", 
+        category: "Business Support", 
+        creditHoursRequired: 15, 
+        sequenceOrder: 4,
+        description: "Supporting business disciplines for accounting majors", 
+        requiredCourses: ["FIN301", "MGT301", "CIS201", "BUS330", "BLAW301"],
+        minGradeRequired: "C",
+        specialNotes: "Enhances understanding of business environment for accountants"
+      },
+      
+      // Free Electives
+      { 
+        degreeLevel: "BA", 
+        major: "Accounting", 
+        requirementType: "elective", 
+        category: "Free Electives", 
+        creditHoursRequired: 9, 
+        sequenceOrder: 1,
+        description: "Additional courses to reach 120 minimum credits", 
+        specialNotes: "May be used for minor, double major, or CPA preparation courses"
+      }
+    ];
+
+    // Economics (BA) Degree Requirements
+    const economicsBARequirements = [
+      // Liberal Arts Core (LinC Program)
+      { 
+        degreeLevel: "BA", 
+        major: "Economics", 
+        requirementType: "general_ed", 
+        category: "Liberal Arts Core (LinC)", 
+        creditHoursRequired: 60, 
+        sequenceOrder: 1,
+        description: "Liberal arts foundation with emphasis on social sciences and quantitative reasoning", 
+        requiredCourses: ["ENG101", "ENG102", "MATH115", "MATH201", "PHIL101", "HIST101", "POLS201", "SOCI101"],
+        minGradeRequired: "D",
+        specialNotes: "Strong mathematics foundation required for economics"
+      },
+      
+      // Economics Core Requirements
+      { 
+        degreeLevel: "BA", 
+        major: "Economics", 
+        requirementType: "major", 
+        category: "Economics Foundation", 
+        creditHoursRequired: 18, 
+        sequenceOrder: 2,
+        description: "Core economic theory and analytical methods", 
+        requiredCourses: ["ECON201", "ECON202", "ECON301", "ECON302", "ECON310", "STAT240"],
+        minGradeRequired: "C",
+        specialNotes: "Foundation courses in micro and macroeconomic theory"
+      },
+      
+      // Advanced Economics & Policy
+      { 
+        degreeLevel: "BA", 
+        major: "Economics", 
+        requirementType: "major", 
+        category: "Applied Economics", 
+        creditHoursRequired: 15, 
+        sequenceOrder: 3,
+        description: "Applied economics, policy analysis, and research methods", 
+        requiredCourses: ["ECON315", "ECON320", "ECON410", "ECON415", "ECON490"],
+        minGradeRequired: "C",
+        specialNotes: "Senior capstone project required for graduation"
+      },
+      
+      // Quantitative Methods Support
+      { 
+        degreeLevel: "BA", 
+        major: "Economics", 
+        requirementType: "major", 
+        category: "Quantitative Methods", 
+        creditHoursRequired: 9, 
+        sequenceOrder: 2,
+        description: "Mathematical and statistical tools for economic analysis", 
+        requiredCourses: ["MATH202", "STAT340", "CIS201"],
+        minGradeRequired: "C",
+        specialNotes: "Essential analytical tools for economists"
+      },
+      
+      // Business Context
+      { 
+        degreeLevel: "BA", 
+        major: "Economics", 
+        requirementType: "elective", 
+        category: "Business Foundation", 
+        creditHoursRequired: 9, 
+        sequenceOrder: 3,
+        description: "Business context for applied economics", 
+        requiredCourses: ["BUS100", "ACCT201", "FIN301"],
+        specialNotes: "Provides business applications for economic theory"
+      },
+      
+      // Free Electives
+      { 
+        degreeLevel: "BA", 
+        major: "Economics", 
+        requirementType: "elective", 
+        category: "Free Electives", 
+        creditHoursRequired: 9, 
+        sequenceOrder: 1,
+        description: "Additional courses for specialization", 
+        specialNotes: "Recommended: additional mathematics, political science, or international studies"
+      }
+    ];
+
+    // Marketing Analytics (BA) Degree Requirements  
+    const marketingAnalyticsBARequirements = [
+      // Liberal Arts Core (LinC Program)
+      { 
+        degreeLevel: "BA", 
+        major: "Marketing Analytics", 
+        requirementType: "general_ed", 
+        category: "Liberal Arts Core (LinC)", 
+        creditHoursRequired: 60, 
+        sequenceOrder: 1,
+        description: "Liberal arts core with emphasis on quantitative reasoning and communication", 
+        requiredCourses: ["ENG101", "ENG102", "MATH110", "MATH115", "PHIL101", "PSYC101", "SOCI101"],
+        minGradeRequired: "D",
+        specialNotes: "Psychology and sociology provide consumer behavior foundation"
+      },
+      
+      // Business Foundation
+      { 
+        degreeLevel: "BA", 
+        major: "Marketing Analytics", 
+        requirementType: "core", 
+        category: "Business Foundation", 
+        creditHoursRequired: 21, 
+        sequenceOrder: 2,
+        description: "Essential business knowledge for marketing professionals", 
+        requiredCourses: ["BUS100", "BUS200", "ACCT201", "ECON201", "ECON202", "MGT301", "FIN301"],
+        minGradeRequired: "C",
+        specialNotes: "Business context for marketing decisions"
+      },
+      
+      // Marketing Core
+      { 
+        degreeLevel: "BA", 
+        major: "Marketing Analytics", 
+        requirementType: "major", 
+        category: "Marketing Foundation", 
+        creditHoursRequired: 15, 
+        sequenceOrder: 3,
+        description: "Core marketing principles and consumer behavior", 
+        requiredCourses: ["MKT201", "MKT301", "MKT310", "MKT320", "MKT401"],
+        minGradeRequired: "C",
+        specialNotes: "Foundation in marketing theory and practice"
+      },
+      
+      // Analytics & Data Science Specialization
+      { 
+        degreeLevel: "BA", 
+        major: "Marketing Analytics", 
+        requirementType: "major", 
+        category: "Analytics Specialization", 
+        creditHoursRequired: 18, 
+        sequenceOrder: 4,
+        description: "Data analysis, digital marketing, and marketing research", 
+        requiredCourses: ["STAT240", "STAT340", "CIS201", "MKT350", "MKT360", "MKT490"],
+        minGradeRequired: "C",
+        specialNotes: "Data-driven approach to marketing decisions and measurement"
+      },
+      
+      // Free Electives
+      { 
+        degreeLevel: "BA", 
+        major: "Marketing Analytics", 
+        requirementType: "elective", 
+        category: "Free Electives", 
+        creditHoursRequired: 6, 
+        sequenceOrder: 1,
+        description: "Additional courses for specialization", 
+        specialNotes: "Recommended: additional computer science, psychology, or business courses"
+      }
+    ];
+
+    // Marketing Management (BA) Degree Requirements
+    const marketingManagementBARequirements = [
+      // Liberal Arts Core (LinC Program)
+      { 
+        degreeLevel: "BA", 
+        major: "Marketing Management", 
+        requirementType: "general_ed", 
+        category: "Liberal Arts Core (LinC)", 
+        creditHoursRequired: 60, 
+        sequenceOrder: 1,
+        description: "Liberal arts foundation with communication and social science emphasis", 
+        requiredCourses: ["ENG101", "ENG102", "MATH110", "PHIL101", "PSYC101", "SOCI101", "HIST101"],
+        minGradeRequired: "D",
+        specialNotes: "Strong communication skills essential for marketing management"
+      },
+      
+      // Business Foundation
+      { 
+        degreeLevel: "BA", 
+        major: "Marketing Management", 
+        requirementType: "core", 
+        category: "Business Foundation", 
+        creditHoursRequired: 21, 
+        sequenceOrder: 2,
+        description: "Business fundamentals for marketing managers", 
+        requiredCourses: ["BUS100", "BUS200", "ACCT201", "ECON201", "ECON202", "MGT301", "FIN301"],
+        minGradeRequired: "C",
+        specialNotes: "Business context for strategic marketing decisions"
+      },
+      
+      // Marketing Core
+      { 
+        degreeLevel: "BA", 
+        major: "Marketing Management", 
+        requirementType: "major", 
+        category: "Marketing Foundation", 
+        creditHoursRequired: 15, 
+        sequenceOrder: 3,
+        description: "Core marketing principles and strategy", 
+        requiredCourses: ["MKT201", "MKT301", "MKT310", "MKT330", "MKT401"],
+        minGradeRequired: "C",
+        specialNotes: "Strategic marketing and brand management focus"
+      },
+      
+      // Management & Strategy Specialization
+      { 
+        degreeLevel: "BA", 
+        major: "Marketing Management", 
+        requirementType: "major", 
+        category: "Management Specialization", 
+        creditHoursRequired: 18, 
+        sequenceOrder: 4,
+        description: "Marketing management, strategy, and leadership", 
+        requiredCourses: ["MKT340", "MGT310", "BUS330", "BUS320", "BUS400", "MKT490"],
+        minGradeRequired: "C",
+        specialNotes: "Prepares for marketing leadership and management roles"
+      },
+      
+      // Free Electives
+      { 
+        degreeLevel: "BA", 
+        major: "Marketing Management", 
+        requirementType: "elective", 
+        category: "Free Electives", 
+        creditHoursRequired: 6, 
+        sequenceOrder: 1,
+        description: "Additional courses for specialization or breadth", 
+        specialNotes: "May include international business, entrepreneurship, or communications courses"
+      }
+    ];
+
     // Combine all requirements
-    const allRequirements = [...baBusinessRequirements, ...mbaRequirements, ...csRequirements, ...psychRequirements, ...bsnRequirements, ...bsnAcceleratedRequirements, ...rnToBsnRequirements, ...hsPreAthleticTrainingRequirements, ...hsPrePhysicalTherapyRequirements, ...hsPreOccupationalTherapyRequirements, ...hsCommunicationSciencesRequirements, ...baEducationEarlyChildhoodRequirements, ...baEducationMiddleLevelRequirements, ...baEducationSecondaryRequirements, ...baArtEducationRequirements, ...baMusicEducationRequirements, ...baWorldLanguageEducationRequirements, ...baSpecialEducationRequirements, ...baBiologyEducationRequirements, ...baEnglishEducationRequirements, ...baMathematicsEducationRequirements, ...baSocialStudiesEducationRequirements, ...medCurriculumInstructionRequirements, ...matRequirements];
+    const allRequirements = [
+      ...baBusinessRequirements,
+      ...artDegreeRequirements,
+      ...englishDegreeRequirements,
+      ...frenchDegreeRequirements,
+      ...historyDegreeRequirements,
+      ...musicDegreeRequirements,
+      ...biologyDegreeRequirements,
+      ...mathematicsDegreeRequirements,
+      ...environmentalStudiesDegreeRequirements,
+      ...mbaRequirements, 
+      ...csRequirements, 
+      ...psychRequirements, 
+      ...bsnRequirements, 
+      ...bsnAcceleratedRequirements, 
+      ...rnToBsnRequirements, 
+      ...hsPreAthleticTrainingRequirements, 
+      ...hsPrePhysicalTherapyRequirements, 
+      ...hsPreOccupationalTherapyRequirements, 
+      ...hsCommunicationSciencesRequirements, 
+      ...baEducationEarlyChildhoodRequirements, 
+      ...baEducationMiddleLevelRequirements, 
+      ...baEducationSecondaryRequirements, 
+      ...baArtEducationRequirements, 
+      ...baMusicEducationRequirements, 
+      ...baWorldLanguageEducationRequirements, 
+      ...baSpecialEducationRequirements, 
+      ...baBiologyEducationRequirements, 
+      ...baEnglishEducationRequirements, 
+      ...baMathematicsEducationRequirements, 
+      ...baSocialStudiesEducationRequirements, 
+      ...medCurriculumInstructionRequirements, 
+      ...matRequirements,
+      // PHASE 2A: Business & Economics Degree Requirements
+      ...accountingBARequirements,
+      ...economicsBARequirements,
+      ...marketingAnalyticsBARequirements,
+      ...marketingManagementBARequirements
+    ];
 
     allRequirements.forEach((req: any) => {
       const id = randomUUID();
