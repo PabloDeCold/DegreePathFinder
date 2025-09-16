@@ -11,7 +11,7 @@ export interface PerplexityMessage {
 }
 
 export interface PerplexityRequest {
-  model: "llama-3.1-sonar-small-128k-online" | "llama-3.1-sonar-large-128k-online" | "llama-3.1-sonar-huge-128k-online";
+  model: "sonar-pro" | "sonar" | "sonar-reasoning-pro" | "sonar-reasoning" | "sonar-deep-research";
   messages: PerplexityMessage[];
   max_tokens?: number;
   temperature?: number;
@@ -156,7 +156,7 @@ Please recommend 5-7 specific courses that would be most beneficial for this stu
 Focus on current, real courses offered at major universities and consider both degree completion and career preparation.`;
 
     const requestData: PerplexityRequest = {
-      model: "llama-3.1-sonar-small-128k-online",
+      model: "sonar",
       messages: [
         { role: "system", content: systemPrompt },
         { role: "user", content: userPrompt }
@@ -203,7 +203,7 @@ Please provide current data on:
 Use recent data from reliable sources like Bureau of Labor Statistics, industry reports, and job market surveys.`;
 
     const requestData: PerplexityRequest = {
-      model: "llama-3.1-sonar-small-128k-online",
+      model: "sonar",
       messages: [
         { role: "system", content: systemPrompt },
         { role: "user", content: userPrompt }
@@ -251,7 +251,7 @@ Please provide a comprehensive, well-researched answer with:
 Focus on providing accurate, current information from authoritative academic and educational sources.`;
 
     const requestData: PerplexityRequest = {
-      model: "llama-3.1-sonar-small-128k-online",
+      model: "sonar",
       messages: [
         { role: "system", content: systemPrompt },
         { role: "user", content: userPrompt }
@@ -290,7 +290,7 @@ Focus on providing accurate, current information from authoritative academic and
     }
 
     const requestData: PerplexityRequest = {
-      model: "llama-3.1-sonar-small-128k-online",
+      model: "sonar",
       messages: messages,
       temperature: 0.3,
       top_p: 0.9,

@@ -24,6 +24,11 @@ interface AiGuidanceProps {
     major?: string;
     degreeLevel?: string;
     currentCourses?: string[];
+    scenario?: {
+      targetMajor?: string;
+      targetDegreeLevel?: string;
+      targetConcentration?: string;
+    };
   };
 }
 

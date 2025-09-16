@@ -48,11 +48,15 @@ import {
   CheckCircle,
   Info,
   TrendingUp,
-  Settings
+  Settings,
+  Bot,
+  Lightbulb,
+  Sparkles
 } from "lucide-react";
 import type { Course, StudentEnrollment, PlanRequest, PlanResult, PlanningScenario, PlannedTerm } from "@shared/schema";
 import CourseCard from "@/components/CourseCard";
 import SemesterColumn from "@/components/SemesterColumn";
+import { AiGuidance, CourseRecommendationCard } from "@/components/AiGuidance";
 
 // Mock data - will be replaced with real API calls
 const mockCourses: Course[] = [
@@ -454,10 +458,14 @@ export default function Planning() {
 
       {/* Planning Mode Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-        <TabsList className="grid w-full grid-cols-2">
+        <TabsList className="grid w-full grid-cols-3">
           <TabsTrigger value="manual" className="flex items-center gap-2">
             <Users className="h-4 w-4" />
             Manual Planning
+          </TabsTrigger>
+          <TabsTrigger value="ai-assistant" className="flex items-center gap-2">
+            <Bot className="h-4 w-4" />
+            AI Assistant
           </TabsTrigger>
           <TabsTrigger value="optimized" className="flex items-center gap-2" disabled={!optimizedPlan}>
             <Target className="h-4 w-4" />
@@ -636,6 +644,168 @@ export default function Planning() {
               </Card>
             </div>
           )}
+        </TabsContent>
+
+        {/* AI Planning Assistant Tab */}
+        <TabsContent value="ai-assistant" className="space-y-6">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* AI Course Recommendations */}
+            <CourseRecommendationCard
+              studentId={mockStudentId}
+              major="Business Administration" // This would come from student context
+              completedCourses={[]} // This would come from student progress
+              remainingRequirements={[]} // This would come from requirements analysis
+            />
+            
+            {/* AI Planning Assistant */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Sparkles className="w-5 h-5 text-primary" />
+                  Smart Course Sequencing
+                  <Badge variant="secondary" className="ml-auto gap-1">
+                    <Bot className="w-3 h-3" />
+                    AI-Powered
+                  </Badge>
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-4">
+                  <p className="text-sm text-muted-foreground">
+                    Get AI-powered recommendations for optimal course sequencing, prerequisite planning, and graduation timeline.
+                  </p>
+                  
+                  <AiGuidance
+                    studentId={mockStudentId}
+                    variant="embedded"
+                    initialQuestion="Help me create an optimal course sequence to graduate on time while managing my workload effectively."
+                    context={{
+                      major: "Business Administration",
+                      degreeLevel: "BA",
+                      currentCourses: []
+                    }}
+                  />
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* AI Planning Strategies */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Lightbulb className="w-5 h-5 text-primary" />
+                AI Academic Planning Strategies
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                {[
+                  "What's the optimal course load for my academic goals?",
+                  "How should I sequence courses with prerequisites?",
+                  "Which courses pair well together each semester?",
+                  "How can I balance challenging and easier courses?",
+                  "What's the best summer term strategy?",
+                  "How do I plan for study abroad or internships?"
+                ].map((question, index) => (
+                  <Button
+                    key={index}
+                    variant="outline"
+                    size="sm"
+                    className="h-auto p-3 text-left justify-start text-wrap hover-elevate"
+                    onClick={() => {
+                      // This would populate the AI guidance with the question
+                      const aiGuidanceInput = document.querySelector('[data-testid="input-ai-chat"]') as HTMLInputElement;
+                      if (aiGuidanceInput) {
+                        aiGuidanceInput.value = question;
+                        aiGuidanceInput.focus();
+                      }
+                    }}
+                    data-testid={`button-planning-question-${index}`}
+                  >
+                    <Target className="w-4 h-4 mr-2 shrink-0 text-primary" />
+                    {question}
+                  </Button>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* AI Prerequisite Analysis */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <TrendingUp className="w-5 h-5 text-primary" />
+                  Prerequisite Path Analysis
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-4">
+                  <p className="text-sm text-muted-foreground">
+                    AI analyzes prerequisite chains to optimize your course progression and identify potential bottlenecks.
+                  </p>
+                  
+                  <AiGuidance
+                    studentId={mockStudentId}
+                    variant="compact"
+                    initialQuestion="Analyze my prerequisite requirements and suggest the most efficient path through my degree program."
+                    context={{
+                      major: "Business Administration",
+                      degreeLevel: "BA",
+                      currentCourses: []
+                    }}
+                  />
+                </div>
+              </CardContent>
+            </Card>
+            
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <CheckCircle className="w-5 h-5 text-primary" />
+                  Graduation Timeline Optimization
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-4">
+                  <p className="text-sm text-muted-foreground">
+                    Get personalized strategies to meet your graduation goals while maintaining academic balance.
+                  </p>
+                  
+                  <div className="grid grid-cols-2 gap-3">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-auto p-3 text-left justify-start hover-elevate"
+                      onClick={() => window.location.href = '/what-if?tab=guidance'}
+                      data-testid="button-what-if-analysis"
+                    >
+                      <Bot className="w-4 h-4 mr-2 text-primary" />
+                      <div>
+                        <div className="font-medium text-xs">What-If Analysis</div>
+                        <div className="text-xs text-muted-foreground">Explore scenarios</div>
+                      </div>
+                    </Button>
+                    
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-auto p-3 text-left justify-start hover-elevate"
+                      onClick={() => window.location.href = '/ai-guidance?tab=career'}
+                      data-testid="button-career-planning"
+                    >
+                      <TrendingUp className="w-4 h-4 mr-2 text-primary" />
+                      <div>
+                        <div className="font-medium text-xs">Career Alignment</div>
+                        <div className="text-xs text-muted-foreground">Course-career fit</div>
+                      </div>
+                    </Button>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
         </TabsContent>
 
         <TabsContent value="manual" className="space-y-0">
