@@ -87,7 +87,7 @@ const gamificationEventSchema = z.object({
   data: z.record(z.any()).optional()
 });
 import { ZodError } from "zod";
-import { JWTService, AuthorizationService, AuthError, SecurityUtils } from "./auth";
+import { JWTService, AuthorizationService, AuthError, SecurityUtils, PasswordService } from "./auth";
 
 // Rate limiting store (in production, use Redis or similar)
 const rateLimitStore = new Map<string, { count: number; resetTime: number }>();
@@ -145,8 +145,8 @@ async function requireAuthentication(req: any, res: any, next: any) {
     }
     
     // Attach auth context to request
-    req.authContext = authContext;
-    req.token = token; // For potential token operations (refresh, logout)
+    (req as any).authContext = authContext;
+    (req as any).token = token; // For potential token operations (refresh, logout)
     
     next();
   } catch (error) {
@@ -170,7 +170,7 @@ async function requireAuthentication(req: any, res: any, next: any) {
 async function requireStudentAccess(req: any, res: any, next: any) {
   try {
     const { studentId } = req.params;
-    const authContext = req.authContext;
+    const authContext = (req as any).authContext;
     
     if (!authContext) {
       return res.status(401).json({ 
@@ -286,7 +286,7 @@ function validateGamificationEventData(type: string, data: any): boolean {
 function requirePermission(permission: string | string[]) {
   return (req: any, res: any, next: any) => {
     try {
-      const authContext = req.authContext;
+      const authContext = (req as any).authContext;
       
       if (!authContext) {
         return res.status(401).json({
@@ -325,7 +325,7 @@ function requirePermission(permission: string | string[]) {
 function requireRole(role: string | string[]) {
   return (req: any, res: any, next: any) => {
     try {
-      const authContext = req.authContext;
+      const authContext = (req as any).authContext;
       
       if (!authContext) {
         return res.status(401).json({
@@ -362,7 +362,7 @@ function requireRole(role: string | string[]) {
  */
 function requireTenantAccess(req: any, res: any, next: any) {
   try {
-    const authContext = req.authContext;
+    const authContext = (req as any).authContext;
     const { tenantId } = req.params;
     
     if (!authContext) {
@@ -642,8 +642,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post('/api/auth/logout', requireAuthentication, async (req, res) => {
     try {
       const { logoutAll = false } = req.body;
-      const authContext = req.authContext;
-      const token = req.token;
+      const authContext = (req as any).authContext;
+      const token = (req as any).token;
       
       if (logoutAll) {
         // Logout from all devices - blacklist all user's tokens
@@ -672,7 +672,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // GET /api/auth/me - Get current user info
   app.get('/api/auth/me', requireAuthentication, async (req, res) => {
     try {
-      const authContext = req.authContext;
+      const authContext = (req as any).authContext;
       
       const user = await storage.getUserById(authContext.userId);
       if (!user) {
@@ -1099,7 +1099,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     let filePath: string | null = null;
     try {
       // Rate limiting for worksheet uploads
-      if (!checkRateLimit(`worksheet-upload-${req.authenticatedUser?.id || 'anonymous'}`, 10, 900000)) {
+      if (!checkRateLimit(`worksheet-upload-${(req as any).authContext?.userId || 'anonymous'}`, 10, 900000)) {
         return res.status(429).json({ error: "Too many worksheet uploads. Please try again later." });
       }
       
@@ -1120,7 +1120,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       // Authorization check: ensure user can access this studentId
-      const authenticatedStudentId = req.authenticatedUser?.studentId;
+      const authenticatedStudentId = (req as any).authContext?.studentId;
       if (authenticatedStudentId && validatedRequest.studentId !== authenticatedStudentId) {
         return res.status(403).json({ 
           error: "Access denied. You can only upload worksheets for your own student ID."
@@ -1345,7 +1345,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { studentId, worksheetId } = req.params;
       
       // Rate limiting for worksheet analysis access
-      if (!checkRateLimit(`worksheet-analysis-${req.authenticatedUser?.id || 'anonymous'}-${studentId}`, 20, 900000)) {
+      if (!checkRateLimit(`worksheet-analysis-${(req as any).authContext?.userId || 'anonymous'}-${studentId}`, 20, 900000)) {
         return res.status(429).json({ error: "Too many worksheet analysis requests. Please try again later." });
       }
       
@@ -1381,7 +1381,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { studentId, worksheetId } = req.params;
       
       // Rate limiting for override access
-      if (!checkRateLimit(`worksheet-overrides-${req.authenticatedUser?.id || 'anonymous'}-${studentId}`, 15, 900000)) {
+      if (!checkRateLimit(`worksheet-overrides-${(req as any).authContext?.userId || 'anonymous'}-${studentId}`, 15, 900000)) {
         return res.status(429).json({ error: "Too many override requests. Please try again later." });
       }
       
@@ -1419,7 +1419,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { overrideIds, approvedBy } = req.body;
       
       // Rate limiting for override approvals (more restrictive)
-      if (!checkRateLimit(`approve-overrides-${req.authenticatedUser?.id || 'anonymous'}-${studentId}`, 5, 900000)) {
+      if (!checkRateLimit(`approve-overrides-${(req as any).authContext?.userId || 'anonymous'}-${studentId}`, 5, 900000)) {
         return res.status(429).json({ error: "Too many override approval requests. Please try again later." });
       }
       
@@ -2259,7 +2259,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/students/:studentId/educational-records", requireAuthentication, requireStudentAccess, async (req, res) => {
     try {
       const { studentId } = req.params;
-      const authContext = req.authContext;
+      const authContext = (req as any).authContext;
       
       // Log this record access for FERPA compliance
       await storage.logStudentRecordAccess({
@@ -2289,7 +2289,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { studentId } = req.params;
       const format = (req.query.format as string) || 'pdf';
-      const authContext = req.authContext;
+      const authContext = (req as any).authContext;
 
       if (!['pdf', 'json', 'csv'].includes(format)) {
         return res.status(400).json({ error: "Invalid export format. Use pdf, json, or csv." });
@@ -2336,7 +2336,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/104r-forms/:studentId", requireAuthentication, requireStudentAccess, async (req, res) => {
     try {
       const { studentId } = req.params;
-      const authContext = req.authContext;
+      const authContext = (req as any).authContext;
 
       // Log access for FERPA compliance
       await storage.logRecordAccess({
@@ -2363,7 +2363,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/104r-forms/:studentId/latest", requireAuthentication, requireStudentAccess, async (req, res) => {
     try {
       const { studentId } = req.params;
-      const authContext = req.authContext;
+      const authContext = (req as any).authContext;
 
       // Log access for FERPA compliance
       await storage.logRecordAccess({
@@ -2442,7 +2442,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Create new 104-R form
   app.post("/api/form-104r", requireAuthentication, async (req, res) => {
     try {
-      const authContext = req.authContext;
+      const authContext = (req as any).authContext;
       
       if (!checkRateLimit(`form-104r-${authContext.userId}`, 20, 900000)) {
         return res.status(429).json({ error: "Rate limit exceeded" });
@@ -2618,7 +2618,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.put("/api/104r-forms/:formId", requireAuthentication, async (req, res) => {
     try {
       const { formId } = req.params;
-      const authContext = req.authContext;
+      const authContext = (req as any).authContext;
 
       // Validate form ID parameter
       if (!formId || typeof formId !== 'string') {
@@ -2704,7 +2704,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.delete("/api/104r-forms/:formId", requireAuthentication, async (req, res) => {
     try {
       const { formId } = req.params;
-      const authContext = req.authContext;
+      const authContext = (req as any).authContext;
 
       // Get existing form to verify access
       const existingForm = await storage.getUsacc104RForm(formId);
@@ -2750,7 +2750,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/104r-forms/:formId/pdf", requireAuthentication, async (req, res) => {
     try {
       const { formId } = req.params;
-      const authContext = req.authContext;
+      const authContext = (req as any).authContext;
 
       // Get form data
       const form = await storage.getUsacc104RForm(formId);
@@ -2817,7 +2817,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Upload existing 104-R form
   app.post("/api/104r-forms/upload", requireAuthentication, upload.single('form'), async (req, res) => {
     try {
-      const authContext = req.authContext;
+      const authContext = (req as any).authContext;
       const file = req.file;
 
       if (!file) {
@@ -2960,7 +2960,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/students/:studentId/amendment-requests", requireAuthentication, requireStudentAccess, async (req, res) => {
     try {
       const { studentId } = req.params;
-      const authContext = req.authContext;
+      const authContext = (req as any).authContext;
       
       const amendmentRequest = {
         tenantId: authContext.tenantId,
@@ -3015,7 +3015,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/students/:studentId/consents", requireAuthentication, requireStudentAccess, async (req, res) => {
     try {
       const { studentId } = req.params;
-      const authContext = req.authContext;
+      const authContext = (req as any).authContext;
       
       const consentData = {
         tenantId: authContext.tenantId,
@@ -3121,7 +3121,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Enhanced security logging for institutional setup - PERSISTENT AUDIT LOGGING
   async function logSecurityViolation(type: string, details: any, req: any) {
     try {
-      const authContext = req.authContext;
+      const authContext = (req as any).authContext;
       const violation = {
         tenantId: authContext?.tenantId || 'unknown',
         incidentType: 'security_violation' as const,
@@ -3239,7 +3239,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // CRITICAL SECURITY FIX: Multi-tenant isolation middleware - EXACT ARCHITECT PATTERN
   const requireInstitutionTenantAccess = async (req: any, res: any, next: any) => {
     try {
-      const authContext = req.authContext;
+      const authContext = (req as any).authContext;
       
       if (!authContext) {
         return res.status(401).json({ 
@@ -3333,7 +3333,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Initialize new institutional setup
   app.post("/api/setup/initialize", requireAuthentication, requireSetupAccess, async (req, res) => {
     try {
-      const authContext = req.authContext;
+      const authContext = (req as any).authContext;
       
       // Validate basic institution details
       const basicDetails = institutionSetupDetailsSchema.parse(req.body);
@@ -3658,7 +3658,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/setup/:institutionId/complete", requireAuthentication, requireSetupAccess, async (req, res) => {
     try {
       const { institutionId } = req.params;
-      const authContext = req.authContext;
+      const authContext = (req as any).authContext;
       
       // Validate that setup can be completed
       const canComplete = await storage.canCompleteSetup(institutionId);
@@ -3833,7 +3833,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/templates/:templateId/apply", requireAuthentication, requireSetupAccess, async (req, res) => {
     try {
       const { templateId } = req.params;
-      const authContext = req.authContext;
+      const authContext = (req as any).authContext;
       
       // Validate request body
       const validatedRequest = applyTemplateRequestSchema.parse({
@@ -3884,7 +3884,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/templates/:templateId/preview-application", requireAuthentication, requireSetupAccess, async (req, res) => {
     try {
       const { templateId } = req.params;
-      const authContext = req.authContext;
+      const authContext = (req as any).authContext;
       
       const preview = await storage.previewTemplateApplication(templateId, authContext.tenantId);
       res.json(preview);
@@ -3898,7 +3898,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/templates/:templateId/customize", requireAuthentication, requireSetupAccess, async (req, res) => {
     try {
       const { templateId } = req.params;
-      const authContext = req.authContext;
+      const authContext = (req as any).authContext;
       
       // Validate request body
       const validatedRequest = customizeTemplateRequestSchema.parse({
@@ -3935,7 +3935,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // GET /api/templates/customizations - Get template customizations for institution
   app.get("/api/templates/customizations", requireAuthentication, requireSetupAccess, async (req, res) => {
     try {
-      const authContext = req.authContext;
+      const authContext = (req as any).authContext;
       const templateId = req.query.templateId as string;
       
       const customizations = await storage.getTemplateCustomizations(authContext.tenantId, templateId);
@@ -3990,7 +3990,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/templates/:templateId/rate", requireAuthentication, async (req, res) => {
     try {
       const { templateId } = req.params;
-      const authContext = req.authContext;
+      const authContext = (req as any).authContext;
       
       // Validate request body
       const validatedRequest = rateTemplateRequestSchema.parse({
@@ -4042,7 +4042,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // GET /api/templates/usage/institution - Get institution's template usage
   app.get("/api/templates/usage/institution", requireAuthentication, requireSetupAccess, async (req, res) => {
     try {
-      const authContext = req.authContext;
+      const authContext = (req as any).authContext;
       const usage = await storage.getInstitutionTemplateUsage(authContext.tenantId);
       res.json(usage);
     } catch (error) {
@@ -4056,7 +4056,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { templateId } = req.params;
       const { newCode } = req.body;
-      const authContext = req.authContext;
+      const authContext = (req as any).authContext;
       
       if (!newCode || typeof newCode !== 'string') {
         return res.status(400).json({
@@ -4144,9 +4144,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // External Institutions API Routes
 
   // GET /api/transfer-credit/external-institutions - Get all external institutions
-  app.get("/api/transfer-credit/external-institutions", requireAuthentication, async (req, res) => {
+  app.get("/api/transfer-credit/external-institutions", requireAuthentication, requireTenantAccess, async (req, res) => {
     try {
-      const authContext = req.user as any;
+      const authContext = (req as any).authContext;
       const institutions = await storage.getAllExternalInstitutions(authContext.tenantId);
       res.json(institutions);
     } catch (error) {
@@ -4156,9 +4156,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // GET /api/transfer-credit/external-institutions/search - Search external institutions
-  app.get("/api/transfer-credit/external-institutions/search", requireAuthentication, async (req, res) => {
+  app.get("/api/transfer-credit/external-institutions/search", requireAuthentication, requireTenantAccess, async (req, res) => {
     try {
-      const authContext = req.user as any;
+      const authContext = (req as any).authContext;
       const { query } = req.query;
       
       if (!query || typeof query !== 'string') {
@@ -4174,9 +4174,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // POST /api/transfer-credit/external-institutions - Create new external institution
-  app.post("/api/transfer-credit/external-institutions", requireAuthentication, requireAdmin, async (req, res) => {
+  app.post("/api/transfer-credit/external-institutions", requireAuthentication, requireTenantAccess, requireRegistrarOrAdmin, async (req, res) => {
     try {
-      const authContext = req.user as any;
+      const authContext = (req as any).authContext;
       const institutionData = { ...req.body, tenantId: authContext.tenantId };
       
       const institution = await storage.createExternalInstitution(institutionData);
@@ -4190,9 +4190,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Course Equivalencies API Routes
 
   // GET /api/transfer-credit/equivalencies - Get all course equivalencies
-  app.get("/api/transfer-credit/equivalencies", requireAuthentication, async (req, res) => {
+  app.get("/api/transfer-credit/equivalencies", requireAuthentication, requireTenantAccess, async (req, res) => {
     try {
-      const authContext = req.user as any;
+      const authContext = (req as any).authContext;
       const equivalencies = await storage.getAllCourseEquivalencies(authContext.tenantId);
       res.json(equivalencies);
     } catch (error) {
@@ -4202,9 +4202,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // GET /api/transfer-credit/equivalencies/search - Search for course equivalencies
-  app.get("/api/transfer-credit/equivalencies/search", requireAuthentication, async (req, res) => {
+  app.get("/api/transfer-credit/equivalencies/search", requireAuthentication, requireTenantAccess, async (req, res) => {
     try {
-      const authContext = req.user as any;
+      const authContext = (req as any).authContext;
       const searchRequest = {
         externalInstitutionId: req.query.institutionId as string,
         externalCourseCode: req.query.courseCode as string,
@@ -4225,9 +4225,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // POST /api/transfer-credit/equivalencies - Create new course equivalency
-  app.post("/api/transfer-credit/equivalencies", requireAuthentication, requireAdmin, async (req, res) => {
+  app.post("/api/transfer-credit/equivalencies", requireAuthentication, requireTenantAccess, requireRegistrarOrAdmin, async (req, res) => {
     try {
-      const authContext = req.user as any;
+      const authContext = (req as any).authContext;
       const equivalencyData = { ...req.body, tenantId: authContext.tenantId };
       
       const equivalency = await storage.createCourseEquivalency(equivalencyData);
@@ -4241,15 +4241,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Transfer Credit Applications API Routes
 
   // GET /api/transfer-credit/applications - Get transfer credit applications
-  app.get("/api/transfer-credit/applications", requireAuthentication, async (req, res) => {
+  app.get("/api/transfer-credit/applications", requireAuthentication, requireTenantAccess, async (req, res) => {
     try {
-      const authContext = req.user as any;
+      const authContext = (req as any).authContext;
       const filters = {
         status: req.query.status ? (req.query.status as string).split(',') : undefined,
         institutionId: req.query.institutionId as string,
         evaluatorId: req.query.evaluatorId as string,
         hasAppeals: req.query.hasAppeals === 'true' ? true : req.query.hasAppeals === 'false' ? false : undefined
       };
+      
+      // Students can only see their own applications
+      if (authContext.role === 'student' && authContext.studentId) {
+        filters.studentId = authContext.studentId;
+      }
       
       const applications = await storage.getAllTransferCreditApplications(authContext.tenantId, filters);
       res.json(applications);
@@ -4260,13 +4265,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // GET /api/transfer-credit/applications/:applicationId - Get transfer credit application with details
-  app.get("/api/transfer-credit/applications/:applicationId", requireAuthentication, async (req, res) => {
+  app.get("/api/transfer-credit/applications/:applicationId", requireAuthentication, requireTenantAccess, async (req, res) => {
     try {
       const { applicationId } = req.params;
+      const authContext = (req as any).authContext;
       const application = await storage.getTransferCreditApplicationWithDetails(applicationId);
       
       if (!application) {
         return res.status(404).json({ error: "Transfer credit application not found" });
+      }
+      
+      // Tenant isolation check
+      if (application.tenantId !== authContext.tenantId) {
+        return res.status(403).json({ error: "Access denied to application from different institution" });
+      }
+      
+      // Students can only view their own applications
+      if (authContext.role === 'student' && application.studentId !== authContext.studentId) {
+        return res.status(403).json({ error: "You can only view your own transfer credit applications" });
       }
       
       res.json(application);
@@ -4277,13 +4293,38 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // POST /api/transfer-credit/applications - Create new transfer credit application
-  app.post("/api/transfer-credit/applications", requireAuthentication, async (req, res) => {
+  app.post("/api/transfer-credit/applications", requireAuthentication, requireTenantAccess, async (req, res) => {
     try {
-      const authContext = req.user as any;
+      const authContext = (req as any).authContext;
+      
+      // Validate student access - students can only create applications for themselves
+      const targetStudentId = req.body.studentId || authContext.studentId;
+      
+      if (authContext.role === 'student') {
+        if (!authContext.studentId) {
+          return res.status(400).json({ error: "Student ID is required for student users" });
+        }
+        if (targetStudentId && targetStudentId !== authContext.studentId) {
+          return res.status(403).json({ error: "Students can only create applications for themselves" });
+        }
+      } else {
+        // Advisors, registrars, and admins can create applications for any student in their tenant
+        if (!targetStudentId) {
+          return res.status(400).json({ error: "Student ID is required" });
+        }
+        
+        // Validate that the target student belongs to the same tenant
+        const student = await storage.getStudentById(targetStudentId);
+        if (!student || student.tenantId !== authContext.tenantId) {
+          return res.status(404).json({ error: "Student not found or access denied" });
+        }
+      }
+      
       const applicationData = { 
         ...req.body, 
         tenantId: authContext.tenantId,
-        studentId: authContext.userId // Assuming current user is the student
+        studentId: targetStudentId,
+        submittedBy: authContext.userId
       };
       
       const application = await storage.createTransferCreditApplication(applicationData);
@@ -4295,10 +4336,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // PUT /api/transfer-credit/applications/:applicationId - Update transfer credit application
-  app.put("/api/transfer-credit/applications/:applicationId", requireAuthentication, requireAdmin, async (req, res) => {
+  app.put("/api/transfer-credit/applications/:applicationId", requireAuthentication, requireTenantAccess, requireRegistrarOrAdmin, async (req, res) => {
     try {
       const { applicationId } = req.params;
+      const authContext = (req as any).authContext;
       const updates = req.body;
+      
+      // First check if the application exists and belongs to the same tenant
+      const existingApplication = await storage.getTransferCreditApplicationWithDetails(applicationId);
+      if (!existingApplication) {
+        return res.status(404).json({ error: "Transfer credit application not found" });
+      }
+      
+      if (existingApplication.tenantId !== authContext.tenantId) {
+        return res.status(403).json({ error: "Access denied to application from different institution" });
+      }
       
       const updatedApplication = await storage.updateTransferCreditApplication(applicationId, updates);
       
@@ -4316,9 +4368,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Transfer Credit Evaluations API Routes
 
   // GET /api/transfer-credit/applications/:applicationId/evaluations - Get evaluations for application
-  app.get("/api/transfer-credit/applications/:applicationId/evaluations", requireAuthentication, async (req, res) => {
+  app.get("/api/transfer-credit/applications/:applicationId/evaluations", requireAuthentication, requireTenantAccess, async (req, res) => {
     try {
       const { applicationId } = req.params;
+      const authContext = (req as any).authContext;
+      
+      // Check if application exists and belongs to same tenant
+      const application = await storage.getTransferCreditApplicationWithDetails(applicationId);
+      if (!application) {
+        return res.status(404).json({ error: "Transfer credit application not found" });
+      }
+      
+      if (application.tenantId !== authContext.tenantId) {
+        return res.status(403).json({ error: "Access denied to application from different institution" });
+      }
+      
+      // Students can only view evaluations for their own applications
+      if (authContext.role === 'student' && application.studentId !== authContext.studentId) {
+        return res.status(403).json({ error: "You can only view evaluations for your own applications" });
+      }
+      
       const evaluations = await storage.getAllTransferCreditEvaluations(applicationId);
       res.json(evaluations);
     } catch (error) {
@@ -4328,10 +4397,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // POST /api/transfer-credit/applications/:applicationId/evaluations - Create new evaluation
-  app.post("/api/transfer-credit/applications/:applicationId/evaluations", requireAuthentication, requireAdmin, async (req, res) => {
+  app.post("/api/transfer-credit/applications/:applicationId/evaluations", requireAuthentication, requireTenantAccess, requireRegistrarOrAdmin, async (req, res) => {
     try {
-      const authContext = req.user as any;
+      const authContext = (req as any).authContext;
       const { applicationId } = req.params;
+      
+      // Check if application exists and belongs to same tenant
+      const application = await storage.getTransferCreditApplicationWithDetails(applicationId);
+      if (!application) {
+        return res.status(404).json({ error: "Transfer credit application not found" });
+      }
+      
+      if (application.tenantId !== authContext.tenantId) {
+        return res.status(403).json({ error: "Access denied to application from different institution" });
+      }
+      
       const evaluationData = { 
         ...req.body, 
         tenantId: authContext.tenantId,
@@ -4348,10 +4428,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // POST /api/transfer-credit/applications/:applicationId/evaluations/bulk - Bulk create evaluations
-  app.post("/api/transfer-credit/applications/:applicationId/evaluations/bulk", requireAuthentication, requireAdmin, async (req, res) => {
+  app.post("/api/transfer-credit/applications/:applicationId/evaluations/bulk", requireAuthentication, requireTenantAccess, requireRegistrarOrAdmin, async (req, res) => {
     try {
       const { applicationId } = req.params;
-      const bulkRequest = { ...req.body, applicationId };
+      const authContext = (req as any).authContext;
+      
+      // Check if application exists and belongs to same tenant
+      const application = await storage.getTransferCreditApplicationWithDetails(applicationId);
+      if (!application) {
+        return res.status(404).json({ error: "Transfer credit application not found" });
+      }
+      
+      if (application.tenantId !== authContext.tenantId) {
+        return res.status(403).json({ error: "Access denied to application from different institution" });
+      }
+      
+      const bulkRequest = { ...req.body, applicationId, evaluatedBy: authContext.userId };
       
       const result = await storage.bulkCreateTransferCreditEvaluations(bulkRequest);
       res.json(result);
@@ -4364,9 +4456,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Statistics and Analytics API Routes
 
   // GET /api/transfer-credit/statistics - Get transfer credit statistics
-  app.get("/api/transfer-credit/statistics", requireAuthentication, requireAdmin, async (req, res) => {
+  app.get("/api/transfer-credit/statistics", requireAuthentication, requireTenantAccess, requireRegistrarOrAdmin, async (req, res) => {
     try {
-      const authContext = req.user as any;
+      const authContext = (req as any).authContext;
       const dateRange = req.query.startDate && req.query.endDate ? {
         start: req.query.startDate as string,
         end: req.query.endDate as string
@@ -4381,7 +4473,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // GET /api/transfer-credit/evaluators/:evaluatorId/workload - Get evaluator workload
-  app.get("/api/transfer-credit/evaluators/:evaluatorId/workload", requireAuthentication, requireAdmin, async (req, res) => {
+  app.get("/api/transfer-credit/evaluators/:evaluatorId/workload", requireAuthentication, requireTenantAccess, requireRegistrarOrAdmin, async (req, res) => {
     try {
       const { evaluatorId } = req.params;
       const workload = await storage.getEvaluatorWorkload(evaluatorId);
@@ -4395,9 +4487,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Articulation Agreements API Routes
 
   // GET /api/transfer-credit/articulation-agreements - Get all articulation agreements
-  app.get("/api/transfer-credit/articulation-agreements", requireAuthentication, requireAdmin, async (req, res) => {
+  app.get("/api/transfer-credit/articulation-agreements", requireAuthentication, requireTenantAccess, requireRegistrarOrAdmin, async (req, res) => {
     try {
-      const authContext = req.user as any;
+      const authContext = (req as any).authContext;
       const agreements = await storage.getAllArticulationAgreements(authContext.tenantId);
       res.json(agreements);
     } catch (error) {
@@ -4407,9 +4499,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // POST /api/transfer-credit/articulation-agreements - Create new articulation agreement
-  app.post("/api/transfer-credit/articulation-agreements", requireAuthentication, requireAdmin, async (req, res) => {
+  app.post("/api/transfer-credit/articulation-agreements", requireAuthentication, requireTenantAccess, requireRegistrarOrAdmin, async (req, res) => {
     try {
-      const authContext = req.user as any;
+      const authContext = (req as any).authContext;
       const agreementData = { ...req.body, tenantId: authContext.tenantId };
       
       const agreement = await storage.createArticulationAgreement(agreementData);

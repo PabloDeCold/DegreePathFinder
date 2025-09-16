@@ -35,47 +35,38 @@ import {
   TrendingUp
 } from "lucide-react";
 import { getAuthContext, apiRequest } from "@/lib/queryClient";
+import {
+  insertTransferCreditApplicationSchema,
+  insertExternalInstitutionSchema,
+  insertCourseEquivalencySchema,
+  type InsertTransferCreditApplication,
+  type InsertExternalInstitution,
+  type InsertCourseEquivalency,
+} from "@shared/schema";
 
-// Form schemas
-const transferApplicationSchema = z.object({
-  institutionName: z.string().min(1, "Institution name is required"),
+// Using shared schemas to prevent drift
+// Extended schemas for additional frontend-specific fields
+const extendedTransferApplicationSchema = insertTransferCreditApplicationSchema.extend({
   institutionType: z.string().optional(),
-  submissionType: z.enum(["transcript", "syllabus", "portfolio"]).default("transcript"),
-  priority: z.enum(["urgent", "standard", "low"]).default("standard"),
   studentNotes: z.string().optional(),
 });
 
-const externalInstitutionSchema = z.object({
-  name: z.string().min(1, "Institution name is required"),
-  shortName: z.string().optional(),
-  type: z.enum(["college", "university", "community_college", "technical", "military", "international"]).default("college"),
+const extendedExternalInstitutionSchema = insertExternalInstitutionSchema.extend({
   city: z.string().optional(),
   state: z.string().optional(),
-  country: z.string().default("USA"),
+  country: z.string().optional().default("USA"),
   website: z.string().optional(),
-  academicSystem: z.enum(["semester", "quarter", "trimester"]).default("semester"),
-  creditSystem: z.enum(["credit_hours", "units", "ects"]).default("credit_hours"),
-  trustLevel: z.enum(["high", "standard", "requires_review"]).default("standard"),
 });
 
-const courseEquivalencySchema = z.object({
-  externalInstitutionId: z.string().min(1, "Institution is required"),
-  externalCourseCode: z.string().min(1, "Course code is required"),
-  externalCourseTitle: z.string().optional(),
-  externalCreditHours: z.number().min(0.5).max(20),
-  externalCreditSystem: z.enum(["credit_hours", "units", "ects"]).default("credit_hours"),
-  internalCourseCode: z.string().optional(),
-  internalCourseTitle: z.string().optional(),
-  transferCreditValue: z.number().min(0).max(20),
-  equivalencyType: z.enum(["direct", "substitute", "generic", "no_credit"]).default("direct"),
+const extendedCourseEquivalencySchema = insertCourseEquivalencySchema.extend({
   subjectArea: z.string().optional(),
   requirementCategory: z.string().optional(),
-  minGrade: z.string().default("C"),
+  minGrade: z.string().optional().default("C"),
 });
 
-type TransferApplication = z.infer<typeof transferApplicationSchema>;
-type ExternalInstitution = z.infer<typeof externalInstitutionSchema>;
-type CourseEquivalency = z.infer<typeof courseEquivalencySchema>;
+type TransferApplication = z.infer<typeof extendedTransferApplicationSchema>;
+type ExternalInstitution = z.infer<typeof extendedExternalInstitutionSchema>;
+type CourseEquivalency = z.infer<typeof extendedCourseEquivalencySchema>;
 
 export default function TransferCredit() {
   const [selectedApplication, setSelectedApplication] = useState<any>(null);
@@ -90,30 +81,33 @@ export default function TransferCredit() {
 
   // Forms
   const applicationForm = useForm<TransferApplication>({
-    resolver: zodResolver(transferApplicationSchema),
+    resolver: zodResolver(extendedTransferApplicationSchema),
     defaultValues: {
       submissionType: "transcript",
       priority: "standard",
+      supportingDocuments: [],
     },
   });
 
   const institutionForm = useForm<ExternalInstitution>({
-    resolver: zodResolver(externalInstitutionSchema),
+    resolver: zodResolver(extendedExternalInstitutionSchema),
     defaultValues: {
       type: "college",
       country: "USA",
       academicSystem: "semester",
       creditSystem: "credit_hours",
       trustLevel: "standard",
+      accreditation: [],
     },
   });
 
   const equivalencyForm = useForm<CourseEquivalency>({
-    resolver: zodResolver(courseEquivalencySchema),
+    resolver: zodResolver(extendedCourseEquivalencySchema),
     defaultValues: {
       externalCreditSystem: "credit_hours",
       equivalencyType: "direct",
       minGrade: "C",
+      conditions: {},
     },
   });
 
@@ -210,13 +204,13 @@ export default function TransferCredit() {
   };
 
   // Filter applications
-  const filteredApplications = applicationsQuery.data?.filter((app: any) => {
+  const filteredApplications = ((applicationsQuery.data as any[]) || []).filter((app: any) => {
     const matchesSearch = searchTerm === "" || 
       app.institutionName.toLowerCase().includes(searchTerm.toLowerCase()) ||
       app.applicationNumber.toLowerCase().includes(searchTerm.toLowerCase());
     const matchesStatus = statusFilter === "all" || app.status === statusFilter;
     return matchesSearch && matchesStatus;
-  }) || [];
+  });
 
   const getStatusBadgeVariant = (status: string) => {
     switch (status) {
@@ -438,7 +432,7 @@ export default function TransferCredit() {
               <Card>
                 <CardContent className="pt-6">
                   <div className="text-center py-8 text-muted-foreground">
-                    {applicationsQuery.data?.length === 0 ? "No applications found" : "No applications match your filters"}
+                    {(applicationsQuery.data as any[])?.length === 0 ? "No applications found" : "No applications match your filters"}
                   </div>
                 </CardContent>
               </Card>
@@ -510,7 +504,7 @@ export default function TransferCredit() {
                                 </SelectTrigger>
                               </FormControl>
                               <SelectContent>
-                                {externalInstitutionsQuery.data?.map((institution: any) => (
+                                {(externalInstitutionsQuery.data as any[] || []).map((institution: any) => (
                                   <SelectItem key={institution.id} value={institution.id}>
                                     {institution.name}
                                   </SelectItem>
@@ -565,7 +559,7 @@ export default function TransferCredit() {
                           <FormItem>
                             <FormLabel>External Course Title</FormLabel>
                             <FormControl>
-                              <Input {...field} placeholder="e.g., College Algebra" data-testid="input-external-course-title" />
+                              <Input {...field} value={field.value || ""} placeholder="e.g., College Algebra" data-testid="input-external-course-title" />
                             </FormControl>
                             <FormMessage />
                           </FormItem>
@@ -579,7 +573,7 @@ export default function TransferCredit() {
                             <FormItem>
                               <FormLabel>Internal Course Code</FormLabel>
                               <FormControl>
-                                <Input {...field} placeholder="e.g., MATH110 or ELECTIVE" data-testid="input-internal-course-code" />
+                                <Input {...field} value={field.value || ""} placeholder="e.g., MATH110 or ELECTIVE" data-testid="input-internal-course-code" />
                               </FormControl>
                               <FormMessage />
                             </FormItem>
@@ -716,14 +710,14 @@ export default function TransferCredit() {
                   <div className="text-center py-8">Loading equivalencies...</div>
                 </CardContent>
               </Card>
-            ) : !equivalenciesQuery.data || equivalenciesQuery.data.length === 0 ? (
+            ) : !equivalenciesQuery.data || (equivalenciesQuery.data as any[])?.length === 0 ? (
               <Card>
                 <CardContent className="pt-6">
                   <div className="text-center py-8 text-muted-foreground">No course equivalencies found</div>
                 </CardContent>
               </Card>
             ) : (
-              equivalenciesQuery.data.map((equivalency: any) => (
+              (equivalenciesQuery.data as any[] || []).map((equivalency: any) => (
                 <Card key={equivalency.id} data-testid={`card-equivalency-${equivalency.id}`}>
                   <CardHeader>
                     <div className="flex items-center justify-between">
@@ -803,7 +797,7 @@ export default function TransferCredit() {
                             <FormItem>
                               <FormLabel>Short Name</FormLabel>
                               <FormControl>
-                                <Input {...field} placeholder="e.g., SU" data-testid="input-short-name" />
+                                <Input {...field} value={field.value || ""} placeholder="e.g., SU" data-testid="input-short-name" />
                               </FormControl>
                               <FormMessage />
                             </FormItem>
@@ -991,14 +985,14 @@ export default function TransferCredit() {
                   <div className="text-center py-8">Loading institutions...</div>
                 </CardContent>
               </Card>
-            ) : !externalInstitutionsQuery.data || externalInstitutionsQuery.data.length === 0 ? (
+            ) : !externalInstitutionsQuery.data || (externalInstitutionsQuery.data as any[])?.length === 0 ? (
               <Card>
                 <CardContent className="pt-6">
                   <div className="text-center py-8 text-muted-foreground">No external institutions found</div>
                 </CardContent>
               </Card>
             ) : (
-              externalInstitutionsQuery.data.map((institution: any) => (
+              (externalInstitutionsQuery.data as any[] || []).map((institution: any) => (
                 <Card key={institution.id} data-testid={`card-institution-${institution.id}`}>
                   <CardHeader>
                     <div className="flex items-center justify-between">
@@ -1051,7 +1045,7 @@ export default function TransferCredit() {
                     <div className="flex items-center space-x-2">
                       <FileText className="h-8 w-8 text-primary" />
                       <div>
-                        <p className="text-2xl font-bold">{statisticsQuery.data.totalApplications}</p>
+                        <p className="text-2xl font-bold">{(statisticsQuery.data as any)?.totalApplications || 0}</p>
                         <p className="text-sm text-muted-foreground">Total Applications</p>
                       </div>
                     </div>
@@ -1063,7 +1057,7 @@ export default function TransferCredit() {
                     <div className="flex items-center space-x-2">
                       <Clock className="h-8 w-8 text-yellow-600" />
                       <div>
-                        <p className="text-2xl font-bold">{statisticsQuery.data.pendingApplications}</p>
+                        <p className="text-2xl font-bold">{(statisticsQuery.data as any)?.pendingApplications || 0}</p>
                         <p className="text-sm text-muted-foreground">Pending Applications</p>
                       </div>
                     </div>
@@ -1075,7 +1069,7 @@ export default function TransferCredit() {
                     <div className="flex items-center space-x-2">
                       <TrendingUp className="h-8 w-8 text-green-600" />
                       <div>
-                        <p className="text-2xl font-bold">{Math.round(statisticsQuery.data.approvalRate)}%</p>
+                        <p className="text-2xl font-bold">{Math.round((statisticsQuery.data as any)?.approvalRate || 0)}%</p>
                         <p className="text-sm text-muted-foreground">Approval Rate</p>
                       </div>
                     </div>
@@ -1087,7 +1081,7 @@ export default function TransferCredit() {
                     <div className="flex items-center space-x-2">
                       <Clock className="h-8 w-8 text-blue-600" />
                       <div>
-                        <p className="text-2xl font-bold">{Math.round(statisticsQuery.data.averageProcessingTime)}</p>
+                        <p className="text-2xl font-bold">{Math.round((statisticsQuery.data as any)?.averageProcessingTime || 0)}</p>
                         <p className="text-sm text-muted-foreground">Avg Days to Process</p>
                       </div>
                     </div>
@@ -1103,7 +1097,7 @@ export default function TransferCredit() {
             )}
 
             {/* Top Institutions */}
-            {statisticsQuery.data?.topExternalInstitutions && statisticsQuery.data.topExternalInstitutions.length > 0 && (
+            {(statisticsQuery.data as any)?.topExternalInstitutions && (statisticsQuery.data as any).topExternalInstitutions.length > 0 && (
               <Card>
                 <CardHeader>
                   <CardTitle>Top Transfer Institutions</CardTitle>
@@ -1111,7 +1105,7 @@ export default function TransferCredit() {
                 </CardHeader>
                 <CardContent>
                   <div className="space-y-4">
-                    {statisticsQuery.data.topExternalInstitutions.slice(0, 5).map((institution: any, index: number) => (
+                    {((statisticsQuery.data as any)?.topExternalInstitutions || []).slice(0, 5).map((institution: any, index: number) => (
                       <div key={index} className="flex items-center justify-between" data-testid={`top-institution-${index}`}>
                         <div className="flex items-center space-x-2">
                           <School className="h-4 w-4 text-muted-foreground" />

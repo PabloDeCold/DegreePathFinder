@@ -433,7 +433,7 @@ export const degreeProgramTemplates = pgTable("degree_program_templates", {
   isPublic: boolean("is_public").notNull().default(true), // Available to all institutions
   customizable: boolean("customizable").notNull().default(true), // Can be modified by institutions
   usageCount: integer("usage_count").notNull().default(0), // Times this template has been used
-  rating: decimal("rating", { precision: 2, scale: 1 }).default(0), // Average rating from institutions
+  rating: decimal("rating", { precision: 2, scale: 1 }).default("0.0"), // Average rating from institutions
   
   // Accreditation and Standards
   accreditationBodies: text("accreditation_bodies").array().default([]), // ABET, AACSB, etc.
@@ -2703,7 +2703,7 @@ export const usacc104RTerms = pgTable("usacc_104r_terms", {
   counselingDate: timestamp("counseling_date"),
   
   // Total credits for term (calculated from courses)
-  totalTermHours: decimal("total_term_hours", { precision: 4, scale: 1 }).default(0),
+  totalTermHours: decimal("total_term_hours", { precision: 4, scale: 1 }).default("0.0"),
   
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
@@ -2938,9 +2938,7 @@ export const institutionLogoUploadSchema = z.object({
   })
 });
 
-// Types for institutional setup
-export type Institution = typeof institutions.$inferSelect;
-export type InsertInstitution = z.infer<typeof institutionSetupDetailsSchema>;
+// Types for institutional setup (Institution and InsertInstitution are already defined above)
 
 export type SetupWizardProgress = typeof setupWizardProgress.$inferSelect;
 export type InsertSetupWizardProgress = z.infer<typeof setupWizardProgressSchema>;

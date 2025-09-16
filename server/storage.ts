@@ -114,8 +114,7 @@ import {
   type InsertUsacc104RSignature,
   type Complete104RForm,
   // Institutional Setup types
-  type Institution,
-  type InsertInstitution,
+  // Institution and InsertInstitution already imported above
   type SetupWizardProgress,
   type InsertSetupWizardProgress,
   type InstitutionSetupDetails,
@@ -606,14 +605,15 @@ export class MemStorage implements IStorage {
   private templateUsageTracking: Map<string, TemplateUsageTracking>;
   private templateCustomizations: Map<string, TemplateCustomization>;
 
-  // Transfer Credit Evaluation System Storage Maps
-  private externalInstitutions: Map<string, ExternalInstitution>;
-  private articulationAgreements: Map<string, ArticulationAgreement>;
-  private courseEquivalencies: Map<string, CourseEquivalency>;
-  private transferCreditApplications: Map<string, TransferCreditApplication>;
-  private transferCreditEvaluations: Map<string, TransferCreditEvaluation>;
-  private transferCreditAppeals: Map<string, TransferCreditAppeal>;
-  private transferCreditAuditTrail: Map<string, TransferCreditAuditTrail>;
+  // Transfer Credit Evaluation System Storage Maps - placeholders
+  // TODO: Define these types when transfer credit system is implemented
+  private externalInstitutions: Map<string, any>;
+  private articulationAgreements: Map<string, any>;
+  private courseEquivalencies: Map<string, any>;
+  private transferCreditApplications: Map<string, any>;
+  private transferCreditEvaluations: Map<string, any>;
+  private transferCreditAppeals: Map<string, any>;
+  private transferCreditAuditTrail: Map<string, any>;
 
   constructor() {
     this.students = new Map();
@@ -679,6 +679,238 @@ export class MemStorage implements IStorage {
     this.initializeAchievements();
     // Initialize default degree program templates
     this.initializeDefaultTemplates();
+  }
+
+  // Authentication and User Management Methods
+  async isTokenBlacklisted(tokenHash: string): Promise<boolean> {
+    return this.tokenBlacklist.has(tokenHash);
+  }
+
+  async getUserById(userId: string): Promise<User | undefined> {
+    // For now, return a mock user structure since users table is not fully implemented
+    const student = await this.getStudent(userId);
+    if (student) {
+      return {
+        id: userId,
+        tenantId: student.tenantId,
+        email: student.email,
+        passwordHash: null,
+        externalId: null,
+        authProvider: "local",
+        firstName: student.firstName,
+        lastName: student.lastName,
+        displayName: `${student.firstName} ${student.lastName}`,
+        avatar: null,
+        role: "student",
+        permissions: [],
+        departmentAffiliation: null,
+        isActive: true,
+        emailVerified: true,
+        lastLoginAt: null,
+        studentId: student.studentId,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      } as User;
+    }
+    return undefined;
+  }
+
+  async getStudentById(studentId: string): Promise<Student | undefined> {
+    return this.students.get(studentId);
+  }
+
+  async getAssignedStudents(advisorId: string): Promise<Student[]> {
+    return Array.from(this.students.values()).filter(
+      (student) => student.assignedAdvisorId === advisorId
+    );
+  }
+
+  async findUserByEmailAndTenant(email: string, tenantId: string): Promise<User | undefined> {
+    const student = Array.from(this.students.values()).find(
+      (s) => s.email === email && s.tenantId === tenantId
+    );
+    if (student) {
+      return await this.getUserById(student.id);
+    }
+    return undefined;
+  }
+
+  async createUserSession(session: InsertUserSession): Promise<UserSession> {
+    const id = randomUUID();
+    const userSession: UserSession = {
+      ...session,
+      id,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    this.userSessions.set(id, userSession);
+    return userSession;
+  }
+
+  async updateUserLastLogin(userId: string): Promise<void> {
+    // Mock implementation - in real scenario this would update the users table
+    const student = this.students.get(userId);
+    if (student) {
+      student.updatedAt = new Date();
+    }
+  }
+
+  async blacklistToken(tokenEntry: InsertTokenBlacklist): Promise<TokenBlacklist> {
+    const id = randomUUID();
+    const blacklistedToken: TokenBlacklist = {
+      ...tokenEntry,
+      id,
+      createdAt: new Date(),
+    };
+    this.tokenBlacklist.set(tokenEntry.tokenHash, blacklistedToken);
+    return blacklistedToken;
+  }
+
+  async blacklistAllUserTokens(userId: string, reason: string): Promise<void> {
+    // In a real implementation, this would find all tokens for the user and blacklist them
+    // For now, this is a placeholder
+    const timestamp = new Date().toISOString();
+    console.log(`Blacklisting all tokens for user ${userId}: ${reason} at ${timestamp}`);
+  }
+
+  async deactivateAllUserSessions(userId: string): Promise<void> {
+    const userSessions = Array.from(this.userSessions.values())
+      .filter(session => session.userId === userId);
+    
+    for (const session of userSessions) {
+      session.isActive = false;
+      session.updatedAt = new Date();
+    }
+  }
+
+  async deactivateUserSession(sessionId: string): Promise<boolean> {
+    const session = this.userSessions.get(sessionId);
+    if (session) {
+      session.isActive = false;
+      session.updatedAt = new Date();
+      return true;
+    }
+    return false;
+  }
+
+  // FERPA Compliance Methods
+  async getStudentEducationalRecords(studentId: string): Promise<{
+    transcripts: StudentEnrollment[];
+    degreeProgress: StudentProgress | undefined;
+    achievements: StudentAchievement[];
+    militaryCredits: StudentMilitaryCredit[];
+    worksheetAnalyses: WorksheetAnalysis[];
+    accessHistory: StudentRecordAccessHistory[];
+  }> {
+    const transcripts = await this.getStudentEnrollments(studentId);
+    const degreeProgress = await this.calculateStudentProgress(studentId);
+    const achievements = await this.getStudentAchievements(studentId);
+    const militaryCredits = await this.getStudentMilitaryCredits(studentId);
+    const worksheetAnalyses = await this.getWorksheetAnalysesByStudent(studentId);
+    const accessHistory = Array.from(this.studentRecordAccessHistory.values())
+      .filter(record => record.studentId === studentId);
+    
+    return {
+      transcripts,
+      degreeProgress,
+      achievements,
+      militaryCredits,
+      worksheetAnalyses,
+      accessHistory,
+    };
+  }
+
+  async logStudentRecordAccess(accessLog: InsertStudentRecordAccessHistory): Promise<StudentRecordAccessHistory> {
+    const id = randomUUID();
+    const logEntry: StudentRecordAccessHistory = {
+      ...accessLog,
+      id,
+      createdAt: new Date(),
+    };
+    this.studentRecordAccessHistory.set(id, logEntry);
+    return logEntry;
+  }
+
+  async exportStudentRecords(studentId: string, format: 'pdf' | 'json' | 'csv'): Promise<{ content: Buffer | string; filename: string }> {
+    const records = await this.getStudentEducationalRecords(studentId);
+    const timestamp = new Date().toISOString().split('T')[0];
+    
+    if (format === 'json') {
+      return {
+        content: JSON.stringify(records, null, 2),
+        filename: `student_records_${studentId}_${timestamp}.json`
+      };
+    }
+    
+    // Placeholder for other formats
+    return {
+      content: JSON.stringify(records, null, 2),
+      filename: `student_records_${studentId}_${timestamp}.${format}`
+    };
+  }
+
+  async createAmendmentRequest(request: InsertStudentRecordAmendment): Promise<StudentRecordAmendment> {
+    const id = randomUUID();
+    const amendmentRequest: StudentRecordAmendment = {
+      ...request,
+      id,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    this.studentRecordAmendments.set(id, amendmentRequest);
+    return amendmentRequest;
+  }
+
+  async getAmendmentRequests(studentId: string): Promise<StudentRecordAmendment[]> {
+    return Array.from(this.studentRecordAmendments.values())
+      .filter(request => request.studentId === studentId);
+  }
+
+  async getStudentConsents(studentId: string): Promise<StudentDataConsent[]> {
+    return Array.from(this.studentDataConsents.values())
+      .filter(consent => consent.studentId === studentId);
+  }
+
+  async recordConsentDecision(consent: InsertStudentDataConsent): Promise<StudentDataConsent> {
+    const id = randomUUID();
+    const consentRecord: StudentDataConsent = {
+      ...consent,
+      id,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    this.studentDataConsents.set(id, consentRecord);
+    return consentRecord;
+  }
+
+  async logStudentRightsExercise(log: InsertStudentRightsExerciseLog): Promise<StudentRightsExerciseLog> {
+    const id = randomUUID();
+    const logEntry: StudentRightsExerciseLog = {
+      ...log,
+      id,
+      createdAt: new Date(),
+    };
+    this.studentRightsExerciseLogs.set(id, logEntry);
+    return logEntry;
+  }
+
+  async logRecordAccess(log: InsertStudentRecordAccessHistory): Promise<StudentRecordAccessHistory> {
+    return await this.logStudentRecordAccess(log);
+  }
+
+  async logFileUpload(log: InsertFileUploadAuditLog): Promise<FileUploadAuditLog> {
+    const id = randomUUID();
+    const logEntry: FileUploadAuditLog = {
+      ...log,
+      id,
+      createdAt: new Date(),
+    };
+    this.fileUploadAuditLogs.set(id, logEntry);
+    return logEntry;
+  }
+
+  async getStudentProgress(studentId: string): Promise<StudentProgress | undefined> {
+    return await this.calculateStudentProgress(studentId);
   }
 
   // Students
