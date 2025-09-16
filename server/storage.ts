@@ -145,7 +145,17 @@ import {
   type TemplateAnalytics,
   type ApplyTemplateRequest,
   type CustomizeTemplateRequest,
-  type RateTemplateRequest
+  type RateTemplateRequest,
+  // Advisor Dashboard types
+  type AdvisorAlert,
+  type InsertAdvisorAlert,
+  type StudentProgressSnapshot,
+  type InsertStudentProgressSnapshot,
+  type AdvisorStudentInteraction,
+  type InsertAdvisorStudentInteraction,
+  type AdvisorDashboardSummary,
+  type StudentSummaryForAdvisor,
+  type AdvisorStudentList
 } from "@shared/schema";
 import type { ParsedWorksheetData } from "./worksheetParsers";
 import { 
@@ -554,6 +564,40 @@ export interface IStorage {
   // Transfer Credit Audit and Compliance
   logTransferCreditAction(action: string, entityType: string, entityId: string, performedBy: string, details?: any): Promise<void>;
   getTransferCreditAuditTrail(entityId: string, entityType?: string): Promise<TransferCreditAuditTrail[]>;
+  
+  // ADVISOR DASHBOARD SYSTEM
+  
+  // Advisor Dashboard Summary and Overview
+  getAdvisorDashboardSummary(advisorId: string): Promise<AdvisorDashboardSummary>;
+  getAdvisorStudentList(advisorId: string, filters?: { riskLevel?: string; searchQuery?: string; sortBy?: string; sortOrder?: string }): Promise<AdvisorStudentList>;
+  
+  // Alert Management
+  getAdvisorAlerts(advisorId: string, filters?: { severity?: string; status?: string; alertType?: string }): Promise<AdvisorAlert[]>;
+  createAdvisorAlert(alert: InsertAdvisorAlert): Promise<AdvisorAlert>;
+  updateAdvisorAlert(alertId: string, updates: Partial<InsertAdvisorAlert>): Promise<AdvisorAlert | undefined>;
+  acknowledgeAlert(alertId: string, advisorId: string): Promise<AdvisorAlert | undefined>;
+  resolveAlert(alertId: string, advisorId: string, resolutionNotes?: string): Promise<AdvisorAlert | undefined>;
+  dismissAlert(alertId: string, advisorId: string): Promise<AdvisorAlert | undefined>;
+  
+  // Student Progress Monitoring
+  getStudentProgressHistory(studentId: string, limit?: number): Promise<StudentProgressSnapshot[]>;
+  createStudentProgressSnapshot(snapshot: InsertStudentProgressSnapshot): Promise<StudentProgressSnapshot>;
+  getStudentRiskAssessment(studentId: string): Promise<{ riskLevel: string; factors: string[]; recommendations: string[] }>;
+  generateProgressSnapshot(studentId: string, academicTerm: string): Promise<StudentProgressSnapshot>;
+  
+  // Advisor-Student Interaction Tracking
+  getAdvisorStudentInteractions(advisorId: string, studentId?: string, limit?: number): Promise<AdvisorStudentInteraction[]>;
+  createAdvisorStudentInteraction(interaction: InsertAdvisorStudentInteraction): Promise<AdvisorStudentInteraction>;
+  updateAdvisorStudentInteraction(interactionId: string, updates: Partial<InsertAdvisorStudentInteraction>): Promise<AdvisorStudentInteraction | undefined>;
+  getRecentInteractionsByStudent(studentId: string, limit?: number): Promise<AdvisorStudentInteraction[]>;
+  getUpcomingMeetings(advisorId: string): Promise<AdvisorStudentInteraction[]>;
+  getOverdueMeetings(advisorId: string): Promise<AdvisorStudentInteraction[]>;
+  
+  // Student Monitoring and Analytics
+  getStudentsAtRisk(advisorId: string): Promise<StudentSummaryForAdvisor[]>;
+  getStudentEngagementMetrics(advisorId: string, dateRange?: { start: Date; end: Date }): Promise<{ engaged: number; neutral: number; resistant: number; distressed: number }>;
+  getAdvisorCaseload(advisorId: string): Promise<{ totalStudents: number; byRiskLevel: Record<string, number>; byMajor: Record<string, number> }>;
+  generateStudentProgressTrend(studentId: string): Promise<{ trend: string; confidence: number; details: any }>;
 }
 
 export class MemStorage implements IStorage {
@@ -615,6 +659,11 @@ export class MemStorage implements IStorage {
   private transferCreditAppeals: Map<string, any>;
   private transferCreditAuditTrail: Map<string, any>;
 
+  // Advisor Dashboard System Storage Maps
+  private advisorAlerts: Map<string, AdvisorAlert>;
+  private studentProgressSnapshots: Map<string, StudentProgressSnapshot>;
+  private advisorStudentInteractions: Map<string, AdvisorStudentInteraction>;
+
   constructor() {
     this.students = new Map();
     this.courses = new Map();
@@ -672,6 +721,11 @@ export class MemStorage implements IStorage {
     this.transferCreditEvaluations = new Map();
     this.transferCreditAppeals = new Map();
     this.transferCreditAuditTrail = new Map();
+    
+    // Initialize Advisor Dashboard System Maps
+    this.advisorAlerts = new Map();
+    this.studentProgressSnapshots = new Map();
+    this.advisorStudentInteractions = new Map();
     
     // Initialize with mock data for business degree requirements
     this.initializeMockData();
@@ -9264,6 +9318,394 @@ export class MemStorage implements IStorage {
         (!entityType || entry.entityType === entityType)
       )
       .sort((a, b) => b.performedAt.getTime() - a.performedAt.getTime());
+  }
+
+  // ADVISOR DASHBOARD SYSTEM IMPLEMENTATION
+
+  // Advisor Dashboard Summary and Overview
+  async getAdvisorDashboardSummary(advisorId: string): Promise<AdvisorDashboardSummary> {
+    const assignedStudents = await this.getAssignedStudents(advisorId);
+    const alerts = await this.getAdvisorAlerts(advisorId, { status: "active" });
+    const highPriorityAlerts = alerts.filter(a => a.severity === "high" || a.severity === "critical").length;
+    const studentsAtRisk = assignedStudents.filter(s => {
+      // Simple risk calculation based on GPA
+      const gpa = parseFloat(s.gpa || "0");
+      return gpa < 2.5;
+    }).length;
+
+    const upcomingMeetings = await this.getUpcomingMeetings(advisorId);
+    const overdueMeetings = await this.getOverdueMeetings(advisorId);
+
+    return {
+      advisorId,
+      tenantId: assignedStudents[0]?.tenantId || "default-tenant",
+      totalStudents: assignedStudents.length,
+      activeAlerts: alerts.length,
+      highPriorityAlerts,
+      studentsAtRisk,
+      upcomingMeetings: upcomingMeetings.length,
+      overdueMeetings: overdueMeetings.length,
+      lastUpdated: new Date().toISOString(),
+    };
+  }
+
+  async getAdvisorStudentList(advisorId: string, filters?: { riskLevel?: string; searchQuery?: string; sortBy?: string; sortOrder?: string }): Promise<AdvisorStudentList> {
+    const assignedStudents = await this.getAssignedStudents(advisorId);
+    const studentSummaries: StudentSummaryForAdvisor[] = [];
+
+    for (const student of assignedStudents) {
+      const progress = await this.calculateStudentProgress(student.id);
+      const recentActivity = await this.getRecentInteractionsByStudent(student.id, 3);
+      const activeAlerts = await this.getAdvisorAlerts(advisorId, { status: "active" });
+      const studentAlerts = activeAlerts.filter(a => a.studentId === student.id);
+      
+      // Calculate risk level based on GPA and progress
+      const gpa = parseFloat(student.gpa || "0");
+      let riskLevel: 'low' | 'medium' | 'high' | 'critical' = 'low';
+      if (gpa < 2.0) riskLevel = 'critical';
+      else if (gpa < 2.5) riskLevel = 'high';
+      else if (gpa < 3.0) riskLevel = 'medium';
+
+      // Calculate progress trend (simplified)
+      const progressTrend: 'improving' | 'stable' | 'declining' = 'stable';
+      
+      const lastInteraction = recentActivity[0];
+      const lastContact = lastInteraction?.completedAt?.toISOString() || '';
+      const nextScheduledMeeting = lastInteraction?.nextMeetingScheduled?.toISOString();
+
+      studentSummaries.push({
+        student,
+        progress: progress!,
+        recentActivity,
+        activeAlerts: studentAlerts,
+        riskLevel,
+        lastContact,
+        nextScheduledMeeting,
+        progressTrend,
+      });
+    }
+
+    // Apply filters
+    let filteredStudents = studentSummaries;
+    if (filters?.riskLevel) {
+      filteredStudents = filteredStudents.filter(s => s.riskLevel === filters.riskLevel);
+    }
+    if (filters?.searchQuery) {
+      const query = filters.searchQuery.toLowerCase();
+      filteredStudents = filteredStudents.filter(s => 
+        s.student.firstName.toLowerCase().includes(query) ||
+        s.student.lastName.toLowerCase().includes(query) ||
+        s.student.major.toLowerCase().includes(query)
+      );
+    }
+
+    // Sort
+    if (filters?.sortBy) {
+      filteredStudents.sort((a, b) => {
+        const aVal = a.student[filters.sortBy as keyof Student] || '';
+        const bVal = b.student[filters.sortBy as keyof Student] || '';
+        const comparison = aVal.toString().localeCompare(bVal.toString());
+        return filters.sortOrder === 'desc' ? -comparison : comparison;
+      });
+    }
+
+    const summary = {
+      onTrack: studentSummaries.filter(s => s.riskLevel === 'low').length,
+      atRisk: studentSummaries.filter(s => s.riskLevel === 'medium').length,
+      critical: studentSummaries.filter(s => s.riskLevel === 'critical').length,
+      needsAttention: studentSummaries.filter(s => s.activeAlerts.length > 0).length,
+    };
+
+    return {
+      students: filteredStudents,
+      totalCount: filteredStudents.length,
+      summary,
+    };
+  }
+
+  // Alert Management
+  async getAdvisorAlerts(advisorId: string, filters?: { severity?: string; status?: string; alertType?: string }): Promise<AdvisorAlert[]> {
+    let alerts = Array.from(this.advisorAlerts.values()).filter(a => a.advisorId === advisorId);
+    
+    if (filters?.severity) {
+      alerts = alerts.filter(a => a.severity === filters.severity);
+    }
+    if (filters?.status) {
+      alerts = alerts.filter(a => a.status === filters.status);
+    }
+    if (filters?.alertType) {
+      alerts = alerts.filter(a => a.alertType === filters.alertType);
+    }
+
+    return alerts.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+  }
+
+  async createAdvisorAlert(alert: InsertAdvisorAlert): Promise<AdvisorAlert> {
+    const id = randomUUID();
+    const newAlert: AdvisorAlert = {
+      id,
+      ...alert,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    this.advisorAlerts.set(id, newAlert);
+    return newAlert;
+  }
+
+  async updateAdvisorAlert(alertId: string, updates: Partial<InsertAdvisorAlert>): Promise<AdvisorAlert | undefined> {
+    const alert = this.advisorAlerts.get(alertId);
+    if (!alert) return undefined;
+
+    const updated = { ...alert, ...updates, updatedAt: new Date() };
+    this.advisorAlerts.set(alertId, updated);
+    return updated;
+  }
+
+  async acknowledgeAlert(alertId: string, advisorId: string): Promise<AdvisorAlert | undefined> {
+    return this.updateAdvisorAlert(alertId, {
+      acknowledgedAt: new Date(),
+      acknowledgedBy: advisorId,
+      status: "acknowledged"
+    });
+  }
+
+  async resolveAlert(alertId: string, advisorId: string, resolutionNotes?: string): Promise<AdvisorAlert | undefined> {
+    return this.updateAdvisorAlert(alertId, {
+      resolvedAt: new Date(),
+      resolutionNotes,
+      status: "resolved"
+    });
+  }
+
+  async dismissAlert(alertId: string, advisorId: string): Promise<AdvisorAlert | undefined> {
+    return this.updateAdvisorAlert(alertId, {
+      acknowledgedAt: new Date(),
+      acknowledgedBy: advisorId,
+      status: "dismissed"
+    });
+  }
+
+  // Student Progress Monitoring
+  async getStudentProgressHistory(studentId: string, limit: number = 10): Promise<StudentProgressSnapshot[]> {
+    return Array.from(this.studentProgressSnapshots.values())
+      .filter(s => s.studentId === studentId)
+      .sort((a, b) => b.snapshotDate.getTime() - a.snapshotDate.getTime())
+      .slice(0, limit);
+  }
+
+  async createStudentProgressSnapshot(snapshot: InsertStudentProgressSnapshot): Promise<StudentProgressSnapshot> {
+    const id = randomUUID();
+    const newSnapshot: StudentProgressSnapshot = {
+      id,
+      ...snapshot,
+      createdAt: new Date(),
+    };
+    this.studentProgressSnapshots.set(id, newSnapshot);
+    return newSnapshot;
+  }
+
+  async getStudentRiskAssessment(studentId: string): Promise<{ riskLevel: string; factors: string[]; recommendations: string[] }> {
+    const student = await this.getStudent(studentId);
+    const progress = await this.calculateStudentProgress(studentId);
+    
+    if (!student || !progress) {
+      return { riskLevel: 'unknown', factors: [], recommendations: [] };
+    }
+
+    const factors: string[] = [];
+    const recommendations: string[] = [];
+    let riskLevel = 'low';
+
+    const gpa = parseFloat(student.gpa || "0");
+    if (gpa < 2.0) {
+      factors.push('GPA below 2.0');
+      recommendations.push('Schedule immediate academic support meeting');
+      riskLevel = 'critical';
+    } else if (gpa < 2.5) {
+      factors.push('GPA below 2.5');
+      recommendations.push('Consider tutoring or study skills workshop');
+      riskLevel = 'high';
+    } else if (gpa < 3.0) {
+      factors.push('GPA below 3.0');
+      recommendations.push('Monitor academic performance closely');
+      riskLevel = 'medium';
+    }
+
+    const completionRate = progress.totalCreditsEarned / progress.totalCreditsRequired;
+    if (completionRate < 0.5 && student.enrollmentYear < new Date().getFullYear() - 1) {
+      factors.push('Behind expected credit completion schedule');
+      recommendations.push('Review course load and graduation timeline');
+      if (riskLevel === 'low') riskLevel = 'medium';
+    }
+
+    return { riskLevel, factors, recommendations };
+  }
+
+  async generateProgressSnapshot(studentId: string, academicTerm: string): Promise<StudentProgressSnapshot> {
+    const progress = await this.calculateStudentProgress(studentId);
+    const riskAssessment = await this.getStudentRiskAssessment(studentId);
+    
+    if (!progress) {
+      throw new Error('Student progress not found');
+    }
+
+    const snapshot: InsertStudentProgressSnapshot = {
+      tenantId: progress.tenantId,
+      studentId,
+      academicTerm,
+      totalCreditsEarned: progress.totalCreditsEarned.toString(),
+      totalCreditsInProgress: progress.totalCreditsInProgress.toString(),
+      gpa: progress.gpa.toString(),
+      onTrackForGraduation: riskAssessment.riskLevel === 'low',
+      estimatedGraduation: progress.estimatedGraduation,
+      riskLevel: riskAssessment.riskLevel,
+      requirementProgress: progress.requirementProgress,
+      changesFromPrevious: {},
+      lastAdvisorMeeting: null,
+      advisorNotes: null,
+    };
+
+    return this.createStudentProgressSnapshot(snapshot);
+  }
+
+  // Advisor-Student Interaction Tracking
+  async getAdvisorStudentInteractions(advisorId: string, studentId?: string, limit: number = 20): Promise<AdvisorStudentInteraction[]> {
+    let interactions = Array.from(this.advisorStudentInteractions.values())
+      .filter(i => i.advisorId === advisorId);
+    
+    if (studentId) {
+      interactions = interactions.filter(i => i.studentId === studentId);
+    }
+
+    return interactions
+      .sort((a, b) => b.completedAt.getTime() - a.completedAt.getTime())
+      .slice(0, limit);
+  }
+
+  async createAdvisorStudentInteraction(interaction: InsertAdvisorStudentInteraction): Promise<AdvisorStudentInteraction> {
+    const id = randomUUID();
+    const newInteraction: AdvisorStudentInteraction = {
+      id,
+      ...interaction,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    this.advisorStudentInteractions.set(id, newInteraction);
+    return newInteraction;
+  }
+
+  async updateAdvisorStudentInteraction(interactionId: string, updates: Partial<InsertAdvisorStudentInteraction>): Promise<AdvisorStudentInteraction | undefined> {
+    const interaction = this.advisorStudentInteractions.get(interactionId);
+    if (!interaction) return undefined;
+
+    const updated = { ...interaction, ...updates, updatedAt: new Date() };
+    this.advisorStudentInteractions.set(interactionId, updated);
+    return updated;
+  }
+
+  async getRecentInteractionsByStudent(studentId: string, limit: number = 5): Promise<AdvisorStudentInteraction[]> {
+    return Array.from(this.advisorStudentInteractions.values())
+      .filter(i => i.studentId === studentId)
+      .sort((a, b) => b.completedAt.getTime() - a.completedAt.getTime())
+      .slice(0, limit);
+  }
+
+  async getUpcomingMeetings(advisorId: string): Promise<AdvisorStudentInteraction[]> {
+    const now = new Date();
+    return Array.from(this.advisorStudentInteractions.values())
+      .filter(i => i.advisorId === advisorId && i.scheduledAt && i.scheduledAt > now)
+      .sort((a, b) => a.scheduledAt!.getTime() - b.scheduledAt!.getTime());
+  }
+
+  async getOverdueMeetings(advisorId: string): Promise<AdvisorStudentInteraction[]> {
+    const now = new Date();
+    return Array.from(this.advisorStudentInteractions.values())
+      .filter(i => 
+        i.advisorId === advisorId && 
+        i.followUpBy && 
+        i.followUpBy < now &&
+        (!i.completedAt || i.completedAt < i.followUpBy)
+      )
+      .sort((a, b) => a.followUpBy!.getTime() - b.followUpBy!.getTime());
+  }
+
+  // Student Monitoring and Analytics
+  async getStudentsAtRisk(advisorId: string): Promise<StudentSummaryForAdvisor[]> {
+    const studentList = await this.getAdvisorStudentList(advisorId);
+    return studentList.students.filter(s => s.riskLevel === 'high' || s.riskLevel === 'critical');
+  }
+
+  async getStudentEngagementMetrics(advisorId: string, dateRange?: { start: Date; end: Date }): Promise<{ engaged: number; neutral: number; resistant: number; distressed: number }> {
+    let interactions = Array.from(this.advisorStudentInteractions.values())
+      .filter(i => i.advisorId === advisorId);
+
+    if (dateRange) {
+      interactions = interactions.filter(i => 
+        i.completedAt >= dateRange.start && i.completedAt <= dateRange.end
+      );
+    }
+
+    const engaged = interactions.filter(i => i.studentEngagement === 'engaged').length;
+    const neutral = interactions.filter(i => i.studentEngagement === 'neutral').length;
+    const resistant = interactions.filter(i => i.studentEngagement === 'resistant').length;
+    const distressed = interactions.filter(i => i.studentEngagement === 'distressed').length;
+
+    return { engaged, neutral, resistant, distressed };
+  }
+
+  async getAdvisorCaseload(advisorId: string): Promise<{ totalStudents: number; byRiskLevel: Record<string, number>; byMajor: Record<string, number> }> {
+    const studentList = await this.getAdvisorStudentList(advisorId);
+    const byRiskLevel: Record<string, number> = {};
+    const byMajor: Record<string, number> = {};
+
+    studentList.students.forEach(s => {
+      byRiskLevel[s.riskLevel] = (byRiskLevel[s.riskLevel] || 0) + 1;
+      byMajor[s.student.major] = (byMajor[s.student.major] || 0) + 1;
+    });
+
+    return {
+      totalStudents: studentList.students.length,
+      byRiskLevel,
+      byMajor,
+    };
+  }
+
+  async generateStudentProgressTrend(studentId: string): Promise<{ trend: string; confidence: number; details: any }> {
+    const history = await this.getStudentProgressHistory(studentId, 5);
+    
+    if (history.length < 2) {
+      return { trend: 'insufficient_data', confidence: 0, details: { message: 'Not enough historical data' } };
+    }
+
+    // Simple trend analysis based on GPA changes
+    const recent = history[0];
+    const previous = history[1];
+    
+    const recentGpa = parseFloat(recent.gpa.toString());
+    const previousGpa = parseFloat(previous.gpa.toString());
+    
+    const gpaChange = recentGpa - previousGpa;
+    
+    let trend = 'stable';
+    let confidence = 0.7;
+    
+    if (gpaChange > 0.2) {
+      trend = 'improving';
+      confidence = 0.8;
+    } else if (gpaChange < -0.2) {
+      trend = 'declining';
+      confidence = 0.8;
+    }
+
+    return {
+      trend,
+      confidence,
+      details: {
+        gpaChange,
+        dataPoints: history.length,
+        timespan: `${history[history.length - 1].academicTerm} to ${recent.academicTerm}`
+      }
+    };
   }
 }
 
