@@ -1,0 +1,387 @@
+import { useQuery } from "@tanstack/react-query";
+import { AiGuidance, CourseRecommendationCard, CareerInsightsCard } from "@/components/AiGuidance";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Bot, Brain, Target, TrendingUp, Lightbulb, BookOpen, GraduationCap, Users } from "lucide-react";
+import { queryClient } from "@/lib/queryClient";
+
+export default function AiGuidancePage() {
+  // Mock student data - in real app this would come from auth context
+  const studentId = "fc376996-defd-419b-8260-1e7bc3db4749";
+
+  // Fetch student data
+  const { data: student } = useQuery({
+    queryKey: ["/api/students", studentId],
+  });
+
+  // Fetch student progress
+  const { data: progress } = useQuery({
+    queryKey: ["/api/students", studentId, "progress"],
+  });
+
+  // Fetch remaining requirements
+  const { data: requirements } = useQuery({
+    queryKey: ["/api/students", studentId, "remaining-requirements"],
+  });
+
+  const studentContext = student ? {
+    major: student.major,
+    degreeLevel: student.degreeLevel,
+    currentCourses: [], // Would be derived from current enrollments
+  } : undefined;
+
+  const completedCourses = progress?.completedCourses?.map((c: any) => c.courseCode) || [];
+  const remainingRequirements = requirements?.categories?.flatMap((cat: any) => 
+    cat.remainingCourses?.map((c: any) => c.courseCode) || []
+  ) || [];
+
+  return (
+    <div className="container mx-auto p-6 space-y-6" data-testid="page-ai-guidance">
+      {/* Hero Section */}
+      <div className="text-center space-y-4">
+        <div className="flex items-center justify-center gap-3">
+          <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center">
+            <Bot className="w-6 h-6 text-primary" />
+          </div>
+          <div>
+            <h1 className="text-3xl font-bold gradient-text">AI Academic Guidance</h1>
+            <p className="text-muted-foreground">
+              Get personalized academic advice powered by real-time data and AI insights
+            </p>
+          </div>
+        </div>
+        
+        <div className="flex items-center justify-center gap-2">
+          <Badge variant="secondary" className="gap-1">
+            <Brain className="w-3 h-3" />
+            Powered by Perplexity AI
+          </Badge>
+          <Badge variant="outline" className="gap-1">
+            <Lightbulb className="w-3 h-3" />
+            Real-time insights
+          </Badge>
+        </div>
+      </div>
+
+      {/* Quick Stats */}
+      {student && progress && (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <Card>
+            <CardContent className="p-4 text-center">
+              <GraduationCap className="w-8 h-8 mx-auto mb-2 text-primary" />
+              <div className="text-lg font-semibold">{student.major}</div>
+              <div className="text-sm text-muted-foreground">{student.degreeLevel} Program</div>
+            </CardContent>
+          </Card>
+          
+          <Card>
+            <CardContent className="p-4 text-center">
+              <BookOpen className="w-8 h-8 mx-auto mb-2 text-primary" />
+              <div className="text-lg font-semibold">{progress.totalCreditsEarned || 0}</div>
+              <div className="text-sm text-muted-foreground">Credits Completed</div>
+            </CardContent>
+          </Card>
+          
+          <Card>
+            <CardContent className="p-4 text-center">
+              <Target className="w-8 h-8 mx-auto mb-2 text-primary" />
+              <div className="text-lg font-semibold">{Math.round(progress.overallCompletionPercentage || 0)}%</div>
+              <div className="text-sm text-muted-foreground">Degree Progress</div>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {/* Main Content */}
+      <Tabs defaultValue="chat" className="space-y-6">
+        <TabsList className="grid w-full grid-cols-4">
+          <TabsTrigger value="chat" className="gap-2" data-testid="tab-chat">
+            <Bot className="w-4 h-4" />
+            AI Chat
+          </TabsTrigger>
+          <TabsTrigger value="courses" className="gap-2" data-testid="tab-courses">
+            <Target className="w-4 h-4" />
+            Course Recommendations
+          </TabsTrigger>
+          <TabsTrigger value="career" className="gap-2" data-testid="tab-career">
+            <TrendingUp className="w-4 h-4" />
+            Career Insights
+          </TabsTrigger>
+          <TabsTrigger value="resources" className="gap-2" data-testid="tab-resources">
+            <Lightbulb className="w-4 h-4" />
+            Study Resources
+          </TabsTrigger>
+        </TabsList>
+
+        {/* AI Chat Tab */}
+        <TabsContent value="chat" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Bot className="w-5 h-5 text-primary" />
+                Academic AI Assistant
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="p-0">
+              <div className="h-[600px]">
+                <AiGuidance 
+                  studentId={studentId}
+                  variant="full"
+                  context={studentContext}
+                />
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* Course Recommendations Tab */}
+        <TabsContent value="courses" className="space-y-4">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {student && (
+              <CourseRecommendationCard
+                studentId={studentId}
+                major={student.major}
+                completedCourses={completedCourses}
+                remainingRequirements={remainingRequirements}
+              />
+            )}
+            
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <BookOpen className="w-5 h-5 text-primary" />
+                  Prerequisite Planner
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-4">
+                  <p className="text-sm text-muted-foreground">
+                    Get AI-powered recommendations for course sequencing and prerequisite planning.
+                  </p>
+                  
+                  <AiGuidance 
+                    studentId={studentId}
+                    variant="embedded"
+                    initialQuestion="What prerequisites do I need for my upcoming courses?"
+                    context={studentContext}
+                  />
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Quick Course Planning Help */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Quick Course Planning Questions</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                {[
+                  "What electives best prepare me for my career?",
+                  "How should I sequence my remaining courses?",
+                  "What summer courses would help me graduate early?",
+                  "Which courses will challenge me appropriately?",
+                  "What courses align with current industry demands?",
+                  "How can I balance my course load each semester?"
+                ].map((question, index) => (
+                  <Button
+                    key={index}
+                    variant="outline"
+                    size="sm"
+                    className="h-auto p-3 text-left justify-start text-wrap"
+                    onClick={() => {
+                      // Switch to chat tab and populate question
+                      const chatTab = document.querySelector('[data-testid="tab-chat"]') as HTMLElement;
+                      chatTab?.click();
+                      setTimeout(() => {
+                        const input = document.querySelector('[data-testid="input-ai-chat"]') as HTMLInputElement;
+                        if (input) {
+                          input.value = question;
+                          input.focus();
+                        }
+                      }, 100);
+                    }}
+                    data-testid={`button-quick-question-${index}`}
+                  >
+                    {question}
+                  </Button>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* Career Insights Tab */}
+        <TabsContent value="career" className="space-y-4">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {student && (
+              <CareerInsightsCard
+                major={student.major}
+                degreeLevel={student.degreeLevel}
+              />
+            )}
+            
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Users className="w-5 h-5 text-primary" />
+                  Industry Connections
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-4">
+                  <p className="text-sm text-muted-foreground">
+                    Learn about networking opportunities and industry connections in your field.
+                  </p>
+                  
+                  <AiGuidance 
+                    studentId={studentId}
+                    variant="embedded"
+                    initialQuestion="What professional networks and industry connections should I build for my career?"
+                    context={studentContext}
+                  />
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Career Planning Help */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Career Development Questions</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                {[
+                  "What skills are most in-demand in my field?",
+                  "How can I build a competitive portfolio?",
+                  "What internships align with my career goals?",
+                  "Which certifications boost my marketability?",
+                  "What's the job outlook for my major?",
+                  "How do I transition between related career paths?"
+                ].map((question, index) => (
+                  <Button
+                    key={index}
+                    variant="outline"
+                    size="sm"
+                    className="h-auto p-3 text-left justify-start text-wrap"
+                    onClick={() => {
+                      // Switch to chat tab and populate question
+                      const chatTab = document.querySelector('[data-testid="tab-chat"]') as HTMLElement;
+                      chatTab?.click();
+                      setTimeout(() => {
+                        const input = document.querySelector('[data-testid="input-ai-chat"]') as HTMLInputElement;
+                        if (input) {
+                          input.value = question;
+                          input.focus();
+                        }
+                      }, 100);
+                    }}
+                    data-testid={`button-career-question-${index}`}
+                  >
+                    {question}
+                  </Button>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* Study Resources Tab */}
+        <TabsContent value="resources" className="space-y-4">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Brain className="w-5 h-5 text-primary" />
+                  Study Strategies
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-4">
+                  <p className="text-sm text-muted-foreground">
+                    Get personalized study strategies and academic success tips.
+                  </p>
+                  
+                  <AiGuidance 
+                    studentId={studentId}
+                    variant="embedded"
+                    initialQuestion="What study strategies work best for my major and learning style?"
+                    context={studentContext}
+                  />
+                </div>
+              </CardContent>
+            </Card>
+            
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Lightbulb className="w-5 h-5 text-primary" />
+                  Academic Resources
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-4">
+                  <p className="text-sm text-muted-foreground">
+                    Discover resources, tools, and support services to enhance your academic journey.
+                  </p>
+                  
+                  <AiGuidance 
+                    studentId={studentId}
+                    variant="embedded"
+                    initialQuestion="What academic resources and support services are available for my success?"
+                    context={studentContext}
+                  />
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Academic Success Questions */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Academic Success Questions</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                {[
+                  "How can I improve my GPA this semester?",
+                  "What time management strategies work best?",
+                  "How do I prepare for comprehensive exams?",
+                  "What research opportunities should I pursue?",
+                  "How can I get the most from office hours?",
+                  "What academic support services are available?"
+                ].map((question, index) => (
+                  <Button
+                    key={index}
+                    variant="outline"
+                    size="sm"
+                    className="h-auto p-3 text-left justify-start text-wrap"
+                    onClick={() => {
+                      // Switch to chat tab and populate question
+                      const chatTab = document.querySelector('[data-testid="tab-chat"]') as HTMLElement;
+                      chatTab?.click();
+                      setTimeout(() => {
+                        const input = document.querySelector('[data-testid="input-ai-chat"]') as HTMLInputElement;
+                        if (input) {
+                          input.value = question;
+                          input.focus();
+                        }
+                      }, 100);
+                    }}
+                    data-testid={`button-academic-question-${index}`}
+                  >
+                    {question}
+                  </Button>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}

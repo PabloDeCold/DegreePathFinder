@@ -24,9 +24,12 @@ import {
   GraduationCap,
   Award,
   RefreshCw,
-  Lightbulb
+  Lightbulb,
+  Bot,
+  Sparkles
 } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { AiGuidance } from "@/components/AiGuidance";
 import { PieChart, Pie, Cell, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from "recharts";
 import type { 
   WhatIfRequest, 
@@ -147,6 +150,10 @@ export default function WhatIf() {
           Explore different academic paths and see how your current progress transfers. 
           Make informed decisions about changing your major or degree level.
         </p>
+        <Badge variant="secondary" className="gap-2">
+          <Bot className="w-4 h-4" />
+          AI-Enhanced Analysis
+        </Badge>
       </div>
 
       {/* Program Selection Section */}
@@ -284,6 +291,125 @@ export default function WhatIf() {
               </Button>
             )}
           </div>
+        </CardContent>
+      </Card>
+
+      {/* AI-Powered Scenario Planning */}
+      <Card className="card-hover glass-effect slide-up" style={{animationDelay: "300ms"}} data-testid="card-ai-scenario-planning">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Bot className="h-5 w-5 text-primary" />
+            AI Scenario Planner
+            <Badge variant="secondary" className="ml-auto gap-1">
+              <Sparkles className="w-3 h-3" />
+              Smart
+            </Badge>
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Tabs defaultValue="recommendations" className="space-y-4">
+            <TabsList className="grid w-full grid-cols-2">
+              <TabsTrigger value="recommendations" className="gap-2" data-testid="tab-ai-recommendations">
+                <Lightbulb className="w-4 h-4" />
+                Smart Recommendations
+              </TabsTrigger>
+              <TabsTrigger value="guidance" className="gap-2" data-testid="tab-ai-guidance">
+                <Bot className="w-4 h-4" />
+                AI Guidance
+              </TabsTrigger>
+            </TabsList>
+
+            {/* Smart Recommendations Tab */}
+            <TabsContent value="recommendations" className="space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {/* Quick Scenario Questions */}
+                <div className="space-y-3">
+                  <h4 className="font-medium">Quick Scenario Questions</h4>
+                  <div className="space-y-2">
+                    {[
+                      "What's the fastest path to graduate with a different major?",
+                      "Which degree change maximizes my current credits?",
+                      "What are the career prospects for this program?",
+                      "How does this change affect my graduation timeline?",
+                      "What additional skills should I develop?",
+                      "Which courses should I prioritize for this switch?"
+                    ].map((question, index) => (
+                      <button
+                        key={index}
+                        onClick={() => {
+                          const guidanceTab = document.querySelector('[data-testid="tab-ai-guidance"]') as HTMLElement;
+                          guidanceTab?.click();
+                          setTimeout(() => {
+                            const chatInput = document.querySelector('[data-testid="input-ai-chat"]') as HTMLInputElement;
+                            if (chatInput) {
+                              chatInput.value = `For my what-if analysis: ${question}`;
+                              chatInput.focus();
+                            }
+                          }, 100);
+                        }}
+                        className="text-left text-sm p-3 bg-muted/30 hover:bg-muted rounded-lg transition-colors w-full hover-elevate"
+                        data-testid={`button-scenario-question-${index}`}
+                      >
+                        {question}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Smart Analysis Tips */}
+                <div className="space-y-3">
+                  <h4 className="font-medium">AI Analysis Tips</h4>
+                  <div className="space-y-3 text-sm text-muted-foreground">
+                    <div className="flex gap-3">
+                      <Target className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+                      <div>
+                        <strong>Smart Selection:</strong> AI can suggest the most strategic program changes based on your completed coursework and career goals.
+                      </div>
+                    </div>
+                    <div className="flex gap-3">
+                      <TrendingUp className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+                      <div>
+                        <strong>Market Insights:</strong> Get real-time job market data and salary information for different degree paths.
+                      </div>
+                    </div>
+                    <div className="flex gap-3">
+                      <Clock className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+                      <div>
+                        <strong>Timeline Optimization:</strong> AI analyzes course sequences to find the most efficient graduation path.
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </TabsContent>
+
+            {/* AI Guidance Tab */}
+            <TabsContent value="guidance" className="space-y-4">
+              <div className="h-[400px]">
+                {currentStudent && (
+                  <AiGuidance
+                    studentId={currentStudent.id}
+                    variant="full"
+                    initialQuestion={
+                      selectedMajor && selectedDegreeLevel
+                        ? `I'm considering switching to a ${selectedDegreeLevel} in ${selectedMajor}${selectedConcentration ? ` with a concentration in ${selectedConcentration}` : ''}. Can you help me analyze this decision and provide guidance on the best approach?`
+                        : "I'm exploring different academic paths and considering changing my major or degree level. Can you help me analyze my options and make an informed decision?"
+                    }
+                    context={{
+                      major: currentStudent.major,
+                      degreeLevel: currentStudent.degreeLevel,
+                      currentCourses: [],
+                      scenario: selectedMajor && selectedDegreeLevel ? {
+                        targetMajor: selectedMajor,
+                        targetDegreeLevel: selectedDegreeLevel,
+                        targetConcentration: selectedConcentration
+                      } : undefined
+                    }}
+                  />
+                )}
+              </div>
+            </TabsContent>
+          </Tabs>
         </CardContent>
       </Card>
 

@@ -20,6 +20,7 @@ import WorksheetUpload from "@/pages/WorksheetUpload";
 import Transcript from "@/pages/Transcript";
 import Audit from "@/pages/Audit";
 import WhatIf from "@/pages/WhatIf";
+import AiGuidance from "@/pages/AiGuidance";
 import Settings from "@/pages/Settings";
 import NotFound from "@/pages/not-found";
 
@@ -36,6 +37,7 @@ function Router() {
       <Route path="/transcript" component={Transcript} />
       <Route path="/audit" component={Audit} />
       <Route path="/what-if" component={WhatIf} />
+      <Route path="/ai-guidance" component={AiGuidance} />
       <Route path="/settings" component={Settings} />
       <Route component={NotFound} />
     </Switch>

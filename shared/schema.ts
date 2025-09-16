@@ -1167,3 +1167,95 @@ export interface WorksheetAnalysisResult {
     requiresReview: boolean;
   };
 }
+
+// AI Guidance and Perplexity Integration Schemas
+
+// Chat message schema
+export const aiChatMessageSchema = z.object({
+  role: z.enum(["system", "user", "assistant"]),
+  content: z.string(),
+  timestamp: z.date().optional(),
+  citations: z.array(z.string()).optional(),
+});
+
+export type AiChatMessage = z.infer<typeof aiChatMessageSchema>;
+
+// Course recommendation request schema
+export const courseRecommendationRequestSchema = z.object({
+  studentId: z.string(),
+  major: z.string(),
+  completedCourses: z.array(z.string()),
+  remainingRequirements: z.array(z.string()),
+  careerGoals: z.string().optional(),
+  interests: z.array(z.string()).optional(),
+});
+
+export type CourseRecommendationRequest = z.infer<typeof courseRecommendationRequestSchema>;
+
+// Career insight request schema
+export const careerInsightRequestSchema = z.object({
+  major: z.string(),
+  degreeLevel: z.string(),
+  location: z.string().optional(),
+  specializations: z.array(z.string()).optional(),
+});
+
+export type CareerInsightRequest = z.infer<typeof careerInsightRequestSchema>;
+
+// Academic research request schema
+export const academicResearchRequestSchema = z.object({
+  question: z.string(),
+  context: z.object({
+    major: z.string().optional(),
+    degreeLevel: z.string().optional(),
+    currentCourses: z.array(z.string()).optional(),
+  }).optional(),
+});
+
+export type AcademicResearchRequest = z.infer<typeof academicResearchRequestSchema>;
+
+// AI guidance session schema
+export const aiGuidanceSessionSchema = z.object({
+  studentId: z.string(),
+  sessionType: z.enum(["course_recommendations", "career_insights", "academic_research", "general_chat"]),
+  messages: z.array(aiChatMessageSchema),
+  metadata: z.object({
+    startTime: z.date(),
+    endTime: z.date().optional(),
+    tokensUsed: z.number().optional(),
+    citationsCount: z.number().optional(),
+  }).optional(),
+});
+
+export type AiGuidanceSession = z.infer<typeof aiGuidanceSessionSchema>;
+
+// Course recommendation response types
+export interface CourseRecommendation {
+  courseCode: string;
+  courseName: string;
+  reason: string;
+  priority: "high" | "medium" | "low";
+  prerequisites: string[];
+  careerRelevance: string;
+  difficulty: string;
+  citations: string[];
+}
+
+// Career insight response types
+export interface CareerInsight {
+  jobTitles: string[];
+  averageSalary: string;
+  jobGrowth: string;
+  keySkills: string[];
+  industryTrends: string;
+  educationRequirements: string;
+  citations: string[];
+}
+
+// Academic research response types
+export interface AcademicResearchResponse {
+  answer: string;
+  citations: string[];
+  relatedQuestions?: string[];
+  confidence: "high" | "medium" | "low";
+}

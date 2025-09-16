@@ -4,6 +4,7 @@ import multer from "multer";
 import * as fs from "fs";
 import { storage } from "./storage";
 import { analyzeTranscript, analyzeTranscriptImage } from "./gemini";
+import { perplexityService } from "./perplexity";
 import { 
   whatIfRequestSchema, 
   uploadTranscriptRequestSchema, 
@@ -11,6 +12,10 @@ import {
   generateTermsRequestSchema,
   planRequestSchema,
   worksheetUploadRequestSchema,
+  courseRecommendationRequestSchema,
+  careerInsightRequestSchema,
+  academicResearchRequestSchema,
+  aiChatMessageSchema,
   type GamificationEvent,
   type PlanRequest,
   type CourseOfferingFilters 
@@ -1240,6 +1245,210 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching course offerings:", error);
       res.status(500).json({ error: "Failed to fetch course offerings" });
+    }
+  });
+
+  // AI Guidance Routes using Perplexity
+
+  // POST /api/ai/course-recommendations - Get course recommendations
+  app.post("/api/ai/course-recommendations", async (req, res) => {
+    try {
+      // Validate request body
+      const validatedRequest = courseRecommendationRequestSchema.parse(req.body);
+      
+      // Rate limiting for AI requests
+      if (!checkRateLimit(`ai-course-recs-${validatedRequest.studentId}`, 10, 900000)) {
+        return res.status(429).json({ error: "Too many AI requests. Please try again later." });
+      }
+      
+      // Get course recommendations from Perplexity
+      const recommendations = await perplexityService.getCourseRecommendations(validatedRequest);
+      
+      res.json({ 
+        success: true,
+        recommendations,
+        timestamp: new Date().toISOString()
+      });
+    } catch (error) {
+      console.error("Error getting course recommendations:", error);
+      
+      if (error instanceof ZodError) {
+        return res.status(400).json({ 
+          error: "Invalid request data",
+          details: error.errors 
+        });
+      }
+      
+      res.status(500).json({ error: "Failed to get course recommendations" });
+    }
+  });
+
+  // POST /api/ai/career-insights - Get career market insights
+  app.post("/api/ai/career-insights", async (req, res) => {
+    try {
+      // Validate request body
+      const validatedRequest = careerInsightRequestSchema.parse(req.body);
+      
+      // Rate limiting for AI requests
+      if (!checkRateLimit(`ai-career-insights-general`, 20, 900000)) {
+        return res.status(429).json({ error: "Too many career insight requests. Please try again later." });
+      }
+      
+      // Get career insights from Perplexity
+      const insights = await perplexityService.getCareerInsights(validatedRequest);
+      
+      res.json({ 
+        success: true,
+        insights,
+        timestamp: new Date().toISOString()
+      });
+    } catch (error) {
+      console.error("Error getting career insights:", error);
+      
+      if (error instanceof ZodError) {
+        return res.status(400).json({ 
+          error: "Invalid request data",
+          details: error.errors 
+        });
+      }
+      
+      res.status(500).json({ error: "Failed to get career insights" });
+    }
+  });
+
+  // POST /api/ai/research - Academic research assistant
+  app.post("/api/ai/research", async (req, res) => {
+    try {
+      // Validate request body
+      const validatedRequest = academicResearchRequestSchema.parse(req.body);
+      
+      // Rate limiting for AI requests
+      if (!checkRateLimit(`ai-research-general`, 30, 900000)) {
+        return res.status(429).json({ error: "Too many research requests. Please try again later." });
+      }
+      
+      // Get research response from Perplexity
+      const research = await perplexityService.getAcademicResearch(validatedRequest);
+      
+      res.json({ 
+        success: true,
+        research,
+        timestamp: new Date().toISOString()
+      });
+    } catch (error) {
+      console.error("Error getting academic research:", error);
+      
+      if (error instanceof ZodError) {
+        return res.status(400).json({ 
+          error: "Invalid request data",
+          details: error.errors 
+        });
+      }
+      
+      res.status(500).json({ error: "Failed to get academic research" });
+    }
+  });
+
+  // POST /api/ai/chat - General AI chat interface
+  app.post("/api/ai/chat", async (req, res) => {
+    try {
+      // Validate request body
+      const { messages } = req.body;
+      
+      if (!Array.isArray(messages) || messages.length === 0) {
+        return res.status(400).json({ error: "Messages array is required" });
+      }
+      
+      // Validate each message
+      const validatedMessages = messages.map(msg => aiChatMessageSchema.parse(msg));
+      
+      // Rate limiting for chat
+      if (!checkRateLimit(`ai-chat-general`, 50, 900000)) {
+        return res.status(429).json({ error: "Too many chat requests. Please try again later." });
+      }
+      
+      // Get chat response from Perplexity
+      const response = await perplexityService.chat(validatedMessages);
+      
+      res.json({ 
+        success: true,
+        response: {
+          message: response.choices[0]?.message,
+          citations: response.citations,
+          usage: response.usage
+        },
+        timestamp: new Date().toISOString()
+      });
+    } catch (error) {
+      console.error("Error in AI chat:", error);
+      
+      if (error instanceof ZodError) {
+        return res.status(400).json({ 
+          error: "Invalid message format",
+          details: error.errors 
+        });
+      }
+      
+      res.status(500).json({ error: "Chat request failed" });
+    }
+  });
+
+  // GET /api/ai/quick-help/:studentId - Quick AI help based on student context
+  app.get("/api/ai/quick-help/:studentId", async (req, res) => {
+    try {
+      const { studentId } = req.params;
+      
+      // Validate student ID
+      if (!validateStudentId(studentId)) {
+        return res.status(400).json({ error: "Invalid student ID format" });
+      }
+      
+      // Rate limiting
+      if (!checkRateLimit(`ai-quick-help-${studentId}`, 10, 900000)) {
+        return res.status(429).json({ error: "Too many quick help requests. Please try again later." });
+      }
+      
+      // Get student context
+      const student = await storage.getStudentById(studentId);
+      if (!student) {
+        return res.status(404).json({ error: "Student not found" });
+      }
+      
+      // Get student progress and remaining requirements
+      const progress = await storage.getStudentProgress(studentId);
+      const remaining = await storage.computeRemainingRequirements(studentId);
+      
+      // Create context-aware help message
+      const contextMessage = `I'm a ${student.major} student (${student.degreeLevel}) with ${progress.totalCreditsEarned} credits completed. I need help with my degree planning.`;
+      
+      const helpResponse = await perplexityService.chat([
+        {
+          role: "system",
+          content: "You are a helpful academic advisor. Provide concise, actionable advice based on the student's context. Focus on next steps and practical recommendations."
+        },
+        {
+          role: "user", 
+          content: contextMessage
+        }
+      ]);
+      
+      res.json({ 
+        success: true,
+        help: {
+          message: helpResponse.choices[0]?.message?.content,
+          citations: helpResponse.citations,
+          context: {
+            major: student.major,
+            degreeLevel: student.degreeLevel,
+            creditsCompleted: progress.totalCreditsEarned,
+            remainingRequirements: remaining.totalRemainingCredits
+          }
+        },
+        timestamp: new Date().toISOString()
+      });
+    } catch (error) {
+      console.error("Error getting quick help:", error);
+      res.status(500).json({ error: "Failed to get quick help" });
     }
   });
 

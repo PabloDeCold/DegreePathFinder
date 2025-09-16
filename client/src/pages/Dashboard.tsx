@@ -5,8 +5,11 @@ import XpProgressBar from "@/components/XpProgressBar";
 import BadgeGrid from "@/components/BadgeGrid";
 import AchievementToast from "@/components/AchievementToast";
 import Celebration from "@/components/Celebration";
+import { CareerInsightsCard, AiGuidance } from "@/components/AiGuidance";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Trophy, Star } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Trophy, Star, Bot, TrendingUp, Target, Lightbulb } from "lucide-react";
 import type { Student, StudentProgress, StudentGamificationSummary, AchievementWithStatus, Achievement } from "@shared/schema";
 
 export default function Dashboard() {
@@ -16,6 +19,11 @@ export default function Dashboard() {
 
   // Mock student ID for API calls
   const mockStudentId = "fc376996-defd-419b-8260-1e7bc3db4749";
+
+  // Fetch student data for AI context
+  const { data: student } = useQuery({
+    queryKey: ["/api/students", mockStudentId],
+  });
 
   // Fetch student progress data
   const { data: studentProgress } = useQuery<StudentProgress>({
@@ -314,6 +322,116 @@ export default function Dashboard() {
           </CardContent>
         </Card>
       </div>
+
+      {/* AI-Powered Career Insights Section */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+        {/* Career Insights */}
+        {student && (
+          <CareerInsightsCard
+            major={student.major}
+            degreeLevel={student.degreeLevel}
+          />
+        )}
+
+        {/* AI Quick Help */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Bot className="w-5 h-5 text-primary" />
+              AI Academic Assistant
+              <Badge variant="secondary" className="ml-auto gap-1">
+                <Lightbulb className="w-3 h-3" />
+                Smart
+              </Badge>
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-4">
+              <p className="text-sm text-muted-foreground">
+                Get instant AI-powered guidance for your academic journey.
+              </p>
+              
+              <AiGuidance
+                studentId={mockStudentId}
+                variant="compact"
+                context={student ? {
+                  major: student.major,
+                  degreeLevel: student.degreeLevel,
+                  currentCourses: []
+                } : undefined}
+              />
+              
+              <div className="pt-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => window.location.href = '/ai-guidance'}
+                  className="w-full gap-2"
+                  data-testid="button-open-ai-guidance"
+                >
+                  <Target className="w-4 h-4" />
+                  Open Full AI Guidance
+                </Button>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Quick AI Actions */}
+      <Card className="mb-6">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <TrendingUp className="w-5 h-5 text-primary" />
+            Quick AI Insights
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => window.location.href = '/courses?tab=recommendations'}
+              className="h-auto p-4 text-left justify-start gap-3 hover-elevate"
+              data-testid="button-course-recommendations"
+            >
+              <Target className="w-5 h-5 text-primary shrink-0" />
+              <div>
+                <div className="font-medium text-sm">Course Recommendations</div>
+                <div className="text-xs text-muted-foreground">AI-powered course suggestions</div>
+              </div>
+            </Button>
+            
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => window.location.href = '/ai-guidance?tab=career'}
+              className="h-auto p-4 text-left justify-start gap-3 hover-elevate"
+              data-testid="button-career-insights"
+            >
+              <TrendingUp className="w-5 h-5 text-primary shrink-0" />
+              <div>
+                <div className="font-medium text-sm">Career Insights</div>
+                <div className="text-xs text-muted-foreground">Job market and salary analysis</div>
+              </div>
+            </Button>
+            
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => window.location.href = '/what-if'}
+              className="h-auto p-4 text-left justify-start gap-3 hover-elevate"
+              data-testid="button-ai-whatif"
+            >
+              <Bot className="w-5 h-5 text-primary shrink-0" />
+              <div>
+                <div className="font-medium text-sm">AI What-If Analysis</div>
+                <div className="text-xs text-muted-foreground">Smart scenario planning</div>
+              </div>
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
 
       <StudentDashboard 
         student={mockStudent}
