@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&family=Outfit:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&family=Outfit:wght@400;500;600;700;800&family=JetBrains+Mono:ital,wght@0,100..800;1,100..800&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -34,7 +34,7 @@
 
   --sidebar-border: 220 14% 87%;
 
-  --sidebar-primary: 220 80% 30%;
+  --sidebar-primary: 258 84% 64%;
 
   --sidebar-primary-foreground: 220 80% 97%;
 
@@ -42,7 +42,7 @@
 
   --sidebar-accent-foreground: 45 100% 18%;
 
-  --sidebar-ring: 220 80% 30%;
+  --sidebar-ring: 258 84% 64%;
 
   --popover: 220 16% 92%;
 
@@ -50,11 +50,11 @@
 
   --popover-border: 220 14% 86%;
 
-  --primary: 220 80% 30%;
+  --primary: 258 84% 64%;
 
   --primary-foreground: 220 80% 97%;
 
-  --secondary: 45 100% 50%;
+  --secondary: 195 100% 50%;
 
   --secondary-foreground: 45 100% 15%;
 
@@ -71,9 +71,9 @@
   --destructive-foreground: 0 100% 97%;
 
   --input: 220 18% 75%;
-  --ring: 220 80% 30%;
-  --chart-1: 220 80% 30%;
-  --chart-2: 45 100% 50%;
+  --ring: 258 84% 64%;
+  --chart-1: 258 84% 64%;
+  --chart-2: 195 100% 50%;
   --chart-3: 210 70% 40%;
   --chart-4: 220 60% 45%;
   --chart-5: 45 80% 60%;
@@ -190,7 +190,7 @@
 
   --sidebar-border: 220 13% 16%;
 
-  --sidebar-primary: 220 80% 40%;
+  --sidebar-primary: 258 84% 70%;
 
   --sidebar-primary-foreground: 220 30% 8%;
 
@@ -198,7 +198,7 @@
 
   --sidebar-accent-foreground: 45 100% 85%;
 
-  --sidebar-ring: 220 80% 40%;
+  --sidebar-ring: 258 84% 70%;
 
   --popover: 220 13% 16%;
 
@@ -206,11 +206,11 @@
 
   --popover-border: 220 13% 22%;
 
-  --primary: 220 80% 40%;
+  --primary: 258 84% 70%;
 
   --primary-foreground: 220 80% 97%;
 
-  --secondary: 45 100% 60%;
+  --secondary: 195 100% 60%;
 
   --secondary-foreground: 45 100% 10%;
 
@@ -227,9 +227,9 @@
   --destructive-foreground: 0 100% 97%;
 
   --input: 220 18% 35%;
-  --ring: 220 80% 40%;
-  --chart-1: 220 80% 40%;
-  --chart-2: 45 100% 60%;
+  --ring: 258 84% 70%;
+  --chart-1: 258 84% 70%;
+  --chart-2: 195 100% 60%;
   --chart-3: 210 70% 50%;
   --chart-4: 220 60% 55%;
   --chart-5: 45 80% 70%;
