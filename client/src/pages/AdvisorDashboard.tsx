@@ -225,7 +225,7 @@ export default function AdvisorDashboard() {
               <Users className="h-4 w-4 text-purple-500" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold text-purple-600 dark:text-purple-400">
+              <div className="text-2xl font-bold font-mono text-purple-600 dark:text-purple-400">
                 {summary.totalStudents}
               </div>
             </CardContent>
@@ -237,11 +237,11 @@ export default function AdvisorDashboard() {
               <Bell className="h-4 w-4 text-orange-500" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold text-orange-600 dark:text-orange-400">
+              <div className="text-2xl font-bold font-mono text-orange-600 dark:text-orange-400">
                 {summary.activeAlerts}
               </div>
               <div className="text-xs text-muted-foreground">
-                {summary.highPriorityAlerts} high priority
+                <span className="font-mono">{summary.highPriorityAlerts}</span> high priority
               </div>
             </CardContent>
           </Card>
@@ -252,7 +252,7 @@ export default function AdvisorDashboard() {
               <AlertTriangle className="h-4 w-4 text-red-500" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold text-red-600 dark:text-red-400">
+              <div className="text-2xl font-bold font-mono text-red-600 dark:text-red-400">
                 {summary.studentsAtRisk}
               </div>
             </CardContent>
@@ -264,11 +264,11 @@ export default function AdvisorDashboard() {
               <Calendar className="h-4 w-4 text-blue-500" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold text-blue-600 dark:text-blue-400">
+              <div className="text-2xl font-bold font-mono text-blue-600 dark:text-blue-400">
                 {summary.upcomingMeetings}
               </div>
               <div className="text-xs text-muted-foreground">
-                {summary.overdueMeetings} overdue
+                <span className="font-mono">{summary.overdueMeetings}</span> overdue
               </div>
             </CardContent>
           </Card>
@@ -342,25 +342,25 @@ export default function AdvisorDashboard() {
               <CardContent>
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                   <div className="text-center p-4 rounded-lg bg-green-50 dark:bg-green-950 border border-green-200 dark:border-green-800">
-                    <div className="text-2xl font-bold text-green-600 dark:text-green-400">
+                    <div className="text-2xl font-bold font-mono text-green-600 dark:text-green-400">
                       {studentList.summary.onTrack}
                     </div>
                     <div className="text-sm text-muted-foreground">On Track</div>
                   </div>
                   <div className="text-center p-4 rounded-lg bg-yellow-50 dark:bg-yellow-950 border border-yellow-200 dark:border-yellow-800">
-                    <div className="text-2xl font-bold text-yellow-600 dark:text-yellow-400">
+                    <div className="text-2xl font-bold font-mono text-yellow-600 dark:text-yellow-400">
                       {studentList.summary.atRisk}
                     </div>
                     <div className="text-sm text-muted-foreground">At Risk</div>
                   </div>
                   <div className="text-center p-4 rounded-lg bg-red-50 dark:bg-red-950 border border-red-200 dark:border-red-800">
-                    <div className="text-2xl font-bold text-red-600 dark:text-red-400">
+                    <div className="text-2xl font-bold font-mono text-red-600 dark:text-red-400">
                       {studentList.summary.critical}
                     </div>
                     <div className="text-sm text-muted-foreground">Critical</div>
                   </div>
                   <div className="text-center p-4 rounded-lg bg-blue-50 dark:bg-blue-950 border border-blue-200 dark:border-blue-800">
-                    <div className="text-2xl font-bold text-blue-600 dark:text-blue-400">
+                    <div className="text-2xl font-bold font-mono text-blue-600 dark:text-blue-400">
                       {studentList.summary.needsAttention}
                     </div>
                     <div className="text-sm text-muted-foreground">Need Attention</div>
@@ -409,7 +409,7 @@ export default function AdvisorDashboard() {
                     <div className="space-y-2">
                       <div className="flex justify-between text-sm">
                         <span>Degree Progress</span>
-                        <span>
+                        <span className="font-mono">
                           {studentSummary.progress.totalCreditsEarned}/
                           {studentSummary.progress.totalCreditsRequired} credits
                         </span>
@@ -424,11 +424,11 @@ export default function AdvisorDashboard() {
                     <div className="grid grid-cols-2 gap-4 text-sm">
                       <div className="flex items-center space-x-2">
                         <GraduationCap className="h-4 w-4 text-muted-foreground" />
-                        <span>GPA: {studentSummary.student.gpa || 'N/A'}</span>
+                        <span>GPA: <span className="font-mono">{studentSummary.student.gpa || 'N/A'}</span></span>
                       </div>
                       <div className="flex items-center space-x-2">
                         <Calendar className="h-4 w-4 text-muted-foreground" />
-                        <span>Year {new Date().getFullYear() - studentSummary.student.enrollmentYear + 1}</span>
+                        <span>Year <span className="font-mono">{new Date().getFullYear() - studentSummary.student.enrollmentYear + 1}</span></span>
                       </div>
                       <div className="flex items-center space-x-2">
                         {studentSummary.progressTrend === 'improving' ? 
@@ -443,7 +443,7 @@ export default function AdvisorDashboard() {
                         <Clock className="h-4 w-4 text-muted-foreground" />
                         <span>
                           {studentSummary.lastContact 
-                            ? `${Math.floor((new Date().getTime() - new Date(studentSummary.lastContact).getTime()) / (1000 * 60 * 60 * 24))}d ago`
+                            ? <><span className="font-mono">{Math.floor((new Date().getTime() - new Date(studentSummary.lastContact).getTime()) / (1000 * 60 * 60 * 24))}</span>d ago</>
                             : 'No contact'
                           }
                         </span>

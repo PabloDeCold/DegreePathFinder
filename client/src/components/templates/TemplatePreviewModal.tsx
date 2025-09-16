@@ -114,25 +114,25 @@ export function TemplatePreviewModal({
                   <CardContent className="space-y-4">
                     <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                       <div className="text-center">
-                        <div className="text-2xl font-bold text-primary">
+                        <div className="text-2xl font-bold font-mono text-primary">
                           {template.totalCreditsRequired}
                         </div>
                         <div className="text-sm text-muted-foreground">Total Credits</div>
                       </div>
                       <div className="text-center">
-                        <div className="text-2xl font-bold text-primary">
+                        <div className="text-2xl font-bold font-mono text-primary">
                           {template.requirements.length}
                         </div>
                         <div className="text-sm text-muted-foreground">Requirements</div>
                       </div>
                       <div className="text-center">
-                        <div className="text-2xl font-bold text-primary">
+                        <div className="text-2xl font-bold font-mono text-primary">
                           {template.courses.length}
                         </div>
                         <div className="text-sm text-muted-foreground">Courses</div>
                       </div>
                       <div className="text-center">
-                        <div className="text-2xl font-bold text-primary">
+                        <div className="text-2xl font-bold font-mono text-primary">
                           {template.duration || "4"} {template.degreeLevel.includes("A") ? "yrs" : "yrs"}
                         </div>
                         <div className="text-sm text-muted-foreground">Duration</div>
@@ -179,26 +179,26 @@ export function TemplatePreviewModal({
                     <CardContent>
                       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                         <div className="text-center">
-                          <div className="text-xl font-semibold">
+                          <div className="text-xl font-semibold font-mono">
                             {template.usageStats.totalUsage}
                           </div>
                           <div className="text-sm text-muted-foreground">Total Uses</div>
                         </div>
                         <div className="text-center">
-                          <div className="text-xl font-semibold">
+                          <div className="text-xl font-semibold font-mono">
                             {template.usageStats.recentUsage}
                           </div>
                           <div className="text-sm text-muted-foreground">Recent (30d)</div>
                         </div>
                         <div className="text-center">
-                          <div className="text-xl font-semibold flex items-center justify-center gap-1">
+                          <div className="text-xl font-semibold font-mono flex items-center justify-center gap-1">
                             <Star className="w-4 h-4 fill-yellow-400 text-yellow-400" />
                             {template.usageStats.averageRating.toFixed(1)}
                           </div>
                           <div className="text-sm text-muted-foreground">Rating</div>
                         </div>
                         <div className="text-center">
-                          <div className="text-xl font-semibold">
+                          <div className="text-xl font-semibold font-mono">
                             {template.usageStats.customizations}
                           </div>
                           <div className="text-sm text-muted-foreground">Customizations</div>
@@ -223,7 +223,7 @@ export function TemplatePreviewModal({
                           <CardHeader className="pb-3">
                             <div className="flex items-center justify-between">
                               <CardTitle className="text-base">{requirement.title}</CardTitle>
-                              <Badge variant="outline">
+                              <Badge variant="outline" className="font-mono">
                                 {requirement.creditValueRequired} credits
                               </Badge>
                             </div>
@@ -283,10 +283,10 @@ export function TemplatePreviewModal({
                             </div>
                           </div>
                           <div className="text-right space-y-1">
-                            <Badge variant="outline">{course.creditValue} credits</Badge>
+                            <Badge variant="outline" className="font-mono">{course.creditValue} credits</Badge>
                             {course.recommendedTerm && (
                               <div className="text-xs text-muted-foreground">
-                                Term {course.recommendedTerm}
+                                Term <span className="font-mono">{course.recommendedTerm}</span>
                               </div>
                             )}
                           </div>
@@ -295,7 +295,7 @@ export function TemplatePreviewModal({
                       
                       {template.courses.length > 20 && (
                         <div className="text-center text-sm text-muted-foreground">
-                          And {template.courses.length - 20} more courses...
+                          And <span className="font-mono">{template.courses.length - 20}</span> more courses...
                         </div>
                       )}
                     </div>

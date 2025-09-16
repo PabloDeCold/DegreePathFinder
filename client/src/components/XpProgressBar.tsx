@@ -45,11 +45,11 @@ export default function XpProgressBar({
             data-testid="level-badge"
           >
             <Zap className="w-3 h-3 mr-1" />
-            Level {level}
+            Level <span className="font-mono">{level}</span>
           </Badge>
           
           {showXpText && (
-            <span className={`${textSizes[size]} text-muted-foreground font-medium`} data-testid="xp-text">
+            <span className={`${textSizes[size]} text-muted-foreground font-medium font-mono`} data-testid="xp-text">
               {xp.toLocaleString()} XP
             </span>
           )}
@@ -78,12 +78,12 @@ export default function XpProgressBar({
         
         {showXpText && xpToNextLevel > 0 && (
           <div className="flex items-center justify-between">
-            <span className={`${textSizes[size]} text-muted-foreground`}>
+            <span className={`${textSizes[size]} text-muted-foreground font-mono`}>
               {xpToNextLevel.toLocaleString()} XP to Level {level + 1}
             </span>
             <div className="flex items-center text-muted-foreground">
               <TrendingUp className="w-3 h-3 mr-1" />
-              <span className={`${textSizes[size]}`}>
+              <span className={`${textSizes[size]} font-mono`}>
                 {Math.round(progressPercent)}%
               </span>
             </div>

@@ -48,12 +48,12 @@ export default function StudentDashboard({
             <GraduationCap className="h-5 w-5 text-white/80" />
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold text-white bounce-gentle" data-testid="text-completion-percentage">
+            <div className="text-3xl font-bold font-mono text-white bounce-gentle" data-testid="text-completion-percentage">
               {completionPercentage}%
             </div>
             <Progress value={completionPercentage} className="mt-3 progress-glow" />
             <p className="text-xs text-white/80 mt-2 font-medium">
-              {progress.totalCreditsEarned} of {progress.totalCreditsRequired} credits
+              <span className="font-mono">{progress.totalCreditsEarned}</span> of <span className="font-mono">{progress.totalCreditsRequired}</span> credits
             </p>
           </CardContent>
         </Card>
@@ -64,7 +64,7 @@ export default function StudentDashboard({
             <BookOpen className="h-5 w-5 text-primary" />
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold text-primary bounce-gentle" data-testid="text-remaining-credits">
+            <div className="text-3xl font-bold font-mono text-primary bounce-gentle" data-testid="text-remaining-credits">
               {remainingCredits}
             </div>
             <p className="text-xs text-muted-foreground font-medium">
@@ -79,7 +79,7 @@ export default function StudentDashboard({
             <TrendingUp className="h-5 w-5 text-chart-2" />
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold text-chart-2 bounce-gentle" data-testid="text-gpa">
+            <div className="text-3xl font-bold font-mono text-chart-2 bounce-gentle" data-testid="text-gpa">
               {progress.gpa.toFixed(2)}
             </div>
             <p className="text-xs text-muted-foreground font-medium">
@@ -119,7 +119,7 @@ export default function StudentDashboard({
                 <div key={key} className="space-y-2 slide-up hover-elevate p-3 rounded-lg" style={{animationDelay: `${index * 100}ms`}} data-testid={`requirement-${key}`}>
                   <div className="flex justify-between text-sm">
                     <span className="font-bold">{categoryName}</span>
-                    <span className="text-muted-foreground font-medium">
+                    <span className="text-muted-foreground font-medium font-mono">
                       {req.completed}/{req.required} credits
                     </span>
                   </div>
