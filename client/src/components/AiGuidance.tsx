@@ -167,7 +167,7 @@ export function AiGuidance({
       .map((line, index) => {
         if (line.trim().startsWith('•') || line.trim().startsWith('-')) {
           return (
-            <li key={index} className="ml-4 text-base leading-relaxed">
+            <li key={index} className="ml-4 text-sm leading-normal break-words">
               {line.trim().substring(1).trim()}
             </li>
           );
@@ -176,7 +176,7 @@ export function AiGuidance({
           return <br key={index} />;
         }
         return (
-          <p key={index} className="text-base mb-2 leading-relaxed">
+          <p key={index} className="text-sm mb-2 leading-normal break-words">
             {line}
           </p>
         );
@@ -499,8 +499,8 @@ export function CourseRecommendationCard({
               <div key={index} className="border rounded-lg p-4">
                 <div className="flex items-start justify-between">
                   <div className="flex-1 min-w-0 pr-3">
-                    <h4 className="font-semibold text-base">{rec.courseCode}: {rec.courseName}</h4>
-                    <p className="text-sm text-muted-foreground mt-2 leading-relaxed">{rec.reason}</p>
+                    <h4 className="font-semibold text-sm break-words">{rec.courseCode}: {rec.courseName}</h4>
+                    <p className="text-sm text-muted-foreground mt-2 leading-normal break-words">{rec.reason}</p>
                   </div>
                   <Badge variant={rec.priority === "high" ? "default" : rec.priority === "medium" ? "secondary" : "outline"}>
                     {rec.priority} priority
@@ -509,8 +509,10 @@ export function CourseRecommendationCard({
                 
                 {rec.prerequisites.length > 0 && (
                   <div className="mt-3 pt-2 border-t border-border/50">
-                    <span className="text-sm font-medium text-foreground">Prerequisites: </span>
-                    <span className="text-sm text-muted-foreground">{rec.prerequisites.join(", ")}</span>
+                    <p className="text-sm break-words">
+                      <span className="font-medium text-foreground">Prerequisites: </span>
+                      <span className="text-muted-foreground">{rec.prerequisites.join(", ")}</span>
+                    </p>
                   </div>
                 )}
               </div>
@@ -572,10 +574,10 @@ export function CareerInsightsCard({
         {insightsMutation.data?.success && (
           <div className="mt-4 space-y-4">
             <div>
-              <h4 className="font-semibold text-base mb-3">Job Titles</h4>
+              <h4 className="font-semibold text-sm mb-3">Job Titles</h4>
               <div className="flex flex-wrap gap-2">
                 {insightsMutation.data.insights.jobTitles.slice(0, 6).map((title: string, index: number) => (
-                  <Badge key={index} variant="outline" className="text-sm px-3 py-1">
+                  <Badge key={index} variant="outline" className="text-xs px-2 py-1 break-words">
                     {title}
                   </Badge>
                 ))}
@@ -583,21 +585,21 @@ export function CareerInsightsCard({
             </div>
             
             <div>
-              <h4 className="font-semibold text-base mb-3">Average Salary</h4>
-              <p className="text-base text-muted-foreground font-mono">{insightsMutation.data.insights.averageSalary}</p>
+              <h4 className="font-semibold text-sm mb-3">Average Salary</h4>
+              <p className="text-sm text-muted-foreground font-mono break-words">{insightsMutation.data.insights.averageSalary}</p>
             </div>
             
             <div>
-              <h4 className="font-semibold text-base mb-3">Market Growth</h4>
-              <p className="text-base text-muted-foreground">{insightsMutation.data.insights.jobGrowth}</p>
+              <h4 className="font-semibold text-sm mb-3">Market Growth</h4>
+              <p className="text-sm text-muted-foreground break-words">{insightsMutation.data.insights.jobGrowth}</p>
             </div>
             
             {insightsMutation.data.insights.keySkills.length > 0 && (
               <div>
-                <h4 className="font-semibold text-base mb-3">Key Skills</h4>
+                <h4 className="font-semibold text-sm mb-3">Key Skills</h4>
                 <div className="flex flex-wrap gap-2">
                   {insightsMutation.data.insights.keySkills.slice(0, 8).map((skill: string, index: number) => (
-                    <Badge key={index} variant="secondary" className="text-sm px-3 py-1">
+                    <Badge key={index} variant="secondary" className="text-xs px-2 py-1 break-words">
                       {skill}
                     </Badge>
                   ))}

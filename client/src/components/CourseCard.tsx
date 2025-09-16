@@ -111,12 +111,12 @@ export default function CourseCard({
               )}
             </div>
             
-            <h4 className="font-medium text-sm text-foreground mb-2 leading-tight" data-testid={`text-course-title-${course.courseCode}`}>
+            <h4 className="font-medium text-sm text-foreground mb-2 leading-tight break-words" data-testid={`text-course-title-${course.courseCode}`}>
               {course.title}
             </h4>
             
             {/* Course Details with Credit System Support */}
-            <div className="flex items-center justify-between text-sm text-muted-foreground mb-3">
+            <div className="flex items-center justify-between text-xs text-muted-foreground mb-3">
               <div className="flex items-center gap-2">
                 <div className="flex items-center gap-1">
                   <Clock className="h-3 w-3" />
@@ -207,7 +207,7 @@ export default function CourseCard({
             {/* Prerequisites */}
             {course.prerequisites && course.prerequisites.length > 0 && (
               <div className="mt-3 pt-3 border-t border-border/50">
-                <p className="text-sm text-muted-foreground leading-relaxed">
+                <p className="text-sm text-muted-foreground leading-normal break-words">
                   <span className="font-medium text-foreground">Prerequisites:</span> {course.prerequisites.join(', ')}
                 </p>
               </div>
