@@ -1,4 +1,4 @@
-import { GraduationCap, BookOpen, FileText, ClipboardList, Settings, Home, Calendar, Clock, Calculator, Upload, FileUp, Bot, Sparkles, TrendingUp, Target, Lightbulb, Shield, Edit, Lock, UserCheck, Library, ArrowLeftRight } from "lucide-react";
+import { GraduationCap, BookOpen, FileText, ClipboardList, Settings, Home, Calendar, Clock, Calculator, Upload, FileUp, Bot, Sparkles, TrendingUp, Target, Lightbulb, Shield, Edit, Lock, UserCheck, Library, ArrowLeftRight, Users } from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
@@ -20,6 +20,12 @@ const coreMenuItems = [
     title: "Dashboard",
     url: "/",
     icon: Home,
+  },
+  {
+    title: "Advisor Dashboard",
+    url: "/advisor-dashboard",
+    icon: Users,
+    badge: "New",
   },
   {
     title: "Degree Requirements",

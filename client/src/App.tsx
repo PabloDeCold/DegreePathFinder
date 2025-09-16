@@ -11,6 +11,7 @@ import { CommandMenu, useCommandMenu } from "@/components/CommandMenu";
 import { QuickFab } from "@/components/QuickFab";
 import { useHotkeys } from "@/hooks/use-hotkeys";
 import Dashboard from "@/pages/Dashboard";
+import AdvisorDashboard from "@/pages/AdvisorDashboard";
 import Requirements from "@/pages/Requirements";
 import Courses from "@/pages/Courses";
 import Planning from "@/pages/Planning";
@@ -34,6 +35,7 @@ function Router() {
   return (
     <Switch>
       <Route path="/" component={Dashboard} />
+      <Route path="/advisor-dashboard" component={AdvisorDashboard} />
       <Route path="/requirements" component={Requirements} />
       <Route path="/courses" component={Courses} />
       <Route path="/planning" component={Planning} />
