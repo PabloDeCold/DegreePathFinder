@@ -112,7 +112,20 @@ import {
   type InsertUsacc104RCourse,
   type Usacc104RSignature,
   type InsertUsacc104RSignature,
-  type Complete104RForm
+  type Complete104RForm,
+  // Institutional Setup types
+  type Institution,
+  type InsertInstitution,
+  type SetupWizardProgress,
+  type InsertSetupWizardProgress,
+  type InstitutionSetupDetails,
+  type InstitutionBranding,
+  type InstitutionProgram,
+  type InstitutionAdmin,
+  type CompleteInstitutionalSetup,
+  type SetupWizardStepData,
+  type SetupWizardStatusResponse,
+  type SetupWizardUpdateResponse
 } from "@shared/schema";
 import type { ParsedWorksheetData } from "./worksheetParsers";
 import { 
@@ -350,6 +363,7 @@ export interface IStorage {
   getFileUploadAudits(studentId?: string): Promise<FileUploadAuditLog[]>;
   createSecurityIncident(incident: InsertSecurityIncidentLog): Promise<SecurityIncidentLog>;
   getSecurityIncidents(tenantId: string, filters?: { severity?: string; status?: string }): Promise<SecurityIncidentLog[]>;
+  logSecurityIncident(incident: InsertSecurityIncidentLog): Promise<SecurityIncidentLog>;
   
   // AI Data Processing Compliance
   logAiDataProcessing(processingLog: InsertAiDataProcessingLog): Promise<AiDataProcessingLog>;
@@ -367,6 +381,33 @@ export interface IStorage {
   updateUserSession(sessionId: string, updates: Partial<InsertUserSession>): Promise<UserSession | undefined>;
   getStudentById(studentId: string): Promise<Student | undefined>;
   getAssignedStudents(advisorId: string): Promise<Student[]>;
+
+  // INSTITUTIONAL SETUP WIZARD SYSTEM
+  
+  // Institution Management
+  getInstitution(id: string): Promise<Institution | undefined>;
+  getInstitutionByDomain(domain: string): Promise<Institution | undefined>;
+  getInstitutionByShortName(shortName: string): Promise<Institution | undefined>;
+  createInstitution(institution: InstitutionSetupDetails): Promise<Institution>;
+  updateInstitution(id: string, updates: Partial<Institution>): Promise<Institution | undefined>;
+  updateInstitutionBranding(id: string, branding: InstitutionBranding): Promise<Institution | undefined>;
+  
+  // Setup Wizard Progress Tracking
+  getSetupWizardProgress(institutionId: string): Promise<SetupWizardProgress | undefined>;
+  createSetupWizardProgress(progress: InsertSetupWizardProgress): Promise<SetupWizardProgress>;
+  updateSetupWizardProgress(institutionId: string, updates: Partial<SetupWizardProgress>): Promise<SetupWizardProgress | undefined>;
+  updateSetupWizardStep(institutionId: string, step: string, stepData: any, completed?: boolean): Promise<SetupWizardProgress | undefined>;
+  completeInstitutionalSetup(setupData: CompleteInstitutionalSetup): Promise<SetupWizardUpdateResponse>;
+  
+  // Setup Wizard Status & Validation
+  getSetupWizardStatus(institutionId: string): Promise<SetupWizardStatusResponse>;
+  validateSetupWizardStep(step: string, data: any): Promise<{ valid: boolean; errors?: string[] }>;
+  canCompleteSetup(institutionId: string): Promise<{ canComplete: boolean; missingSteps?: string[]; errors?: string[] }>;
+  
+  // Institution Asset Management (for file uploads)
+  saveInstitutionAsset(institutionId: string, assetType: string, filename: string, data: Buffer): Promise<string>; // Returns asset URL
+  deleteInstitutionAsset(institutionId: string, assetUrl: string): Promise<boolean>;
+  getInstitutionAssets(institutionId: string): Promise<{ [assetType: string]: string }>; // Returns asset URLs by type
 }
 
 export class MemStorage implements IStorage {
@@ -406,6 +447,11 @@ export class MemStorage implements IStorage {
   private userSessions: Map<string, UserSession>;
   private tokenBlacklist: Map<string, TokenBlacklist>;
 
+  // Institutional Setup Storage Maps  
+  private institutions: Map<string, Institution>;
+  private setupWizardProgress: Map<string, SetupWizardProgress>;
+  private institutionAssets: Map<string, Map<string, string>>; // institutionId -> assetType -> URL
+
   constructor() {
     this.students = new Map();
     this.courses = new Map();
@@ -442,6 +488,11 @@ export class MemStorage implements IStorage {
     this.complianceReports = new Map();
     this.userSessions = new Map();
     this.tokenBlacklist = new Map();
+    
+    // Initialize Institutional Setup Maps
+    this.institutions = new Map();
+    this.setupWizardProgress = new Map();
+    this.institutionAssets = new Map();
     
     // Initialize with mock data for business degree requirements
     this.initializeMockData();
@@ -6854,6 +6905,486 @@ export class MemStorage implements IStorage {
   async getUsacc104RSignature(formId: string): Promise<Usacc104RSignature | undefined> {
     return Array.from(this.usacc104RSignatures.values())
       .find(signature => signature.formId === formId);
+  }
+
+  // INSTITUTIONAL SETUP WIZARD IMPLEMENTATION
+  
+  // Institution Management
+  async getInstitution(id: string): Promise<Institution | undefined> {
+    return this.institutions.get(id);
+  }
+
+  async getInstitutionByDomain(domain: string): Promise<Institution | undefined> {
+    return Array.from(this.institutions.values())
+      .find(inst => inst.domain.toLowerCase() === domain.toLowerCase());
+  }
+
+  async getInstitutionByShortName(shortName: string): Promise<Institution | undefined> {
+    return Array.from(this.institutions.values())
+      .find(inst => inst.shortName.toLowerCase() === shortName.toLowerCase());
+  }
+
+  async createInstitution(institution: InstitutionSetupDetails): Promise<Institution> {
+    const id = randomUUID();
+    const now = new Date();
+    
+    const newInstitution: Institution = {
+      id,
+      name: institution.name,
+      shortName: institution.shortName,
+      domain: institution.domain,
+      logo: null,
+      primaryColor: "#8B5CF6", // Default purple
+      secondaryColor: "#06B6D4", // Default cyan
+      academicSystem: institution.academicSystem,
+      defaultCreditSystem: institution.defaultCreditSystem,
+      gradeScale: {"A": 4.0, "B": 3.0, "C": 2.0, "D": 1.0, "F": 0.0},
+      creditLimits: {"min": 12, "max": 18, "warning": 15},
+      academicCalendar: {
+        "Fall": {"startMonth": 8, "endMonth": 12},
+        "Spring": {"startMonth": 1, "endMonth": 5},
+        "Summer": {"startMonth": 6, "endMonth": 7}
+      },
+      transferPolicies: {
+        "maxTransferCredits": 60,
+        "minGradeForTransfer": "C",
+        "acceptableInstitutionTypes": ["regionally_accredited"]
+      },
+      timezone: institution.timezone,
+      isActive: true,
+      metadata: null,
+      setupCompleted: false,
+      setupCompletedAt: null,
+      setupCompletedBy: null,
+      currentSetupStep: "welcome",
+      setupProgress: {
+        "welcome": false,
+        "details": false,
+        "branding": false,
+        "programs": false,
+        "admin": false,
+        "review": false
+      },
+      faviconUrl: null,
+      logoLightUrl: null,
+      logoDarkUrl: null,
+      customCss: null,
+      studentIdFormat: institution.studentIdFormat || "YYYY-NNNNNN",
+      studentIdPrefix: institution.studentIdPrefix || null,
+      createdAt: now,
+      updatedAt: now
+    };
+
+    this.institutions.set(id, newInstitution);
+    
+    // Initialize asset storage for this institution
+    this.institutionAssets.set(id, new Map());
+    
+    return newInstitution;
+  }
+
+  async updateInstitution(id: string, updates: Partial<Institution>): Promise<Institution | undefined> {
+    const institution = this.institutions.get(id);
+    if (!institution) return undefined;
+
+    const updated = { 
+      ...institution, 
+      ...updates, 
+      updatedAt: new Date() 
+    };
+    
+    this.institutions.set(id, updated);
+    return updated;
+  }
+
+  async updateInstitutionBranding(id: string, branding: InstitutionBranding): Promise<Institution | undefined> {
+    const institution = this.institutions.get(id);
+    if (!institution) return undefined;
+
+    const updated = {
+      ...institution,
+      primaryColor: branding.primaryColor,
+      secondaryColor: branding.secondaryColor,
+      logoLightUrl: branding.logoLightUrl || institution.logoLightUrl,
+      logoDarkUrl: branding.logoDarkUrl || institution.logoDarkUrl,
+      faviconUrl: branding.faviconUrl || institution.faviconUrl,
+      customCss: branding.customCss || institution.customCss,
+      updatedAt: new Date()
+    };
+
+    this.institutions.set(id, updated);
+    return updated;
+  }
+
+  // Setup Wizard Progress Tracking
+  async getSetupWizardProgress(institutionId: string): Promise<SetupWizardProgress | undefined> {
+    return Array.from(this.setupWizardProgress.values())
+      .find(progress => progress.institutionId === institutionId);
+  }
+
+  async createSetupWizardProgress(progress: InsertSetupWizardProgress): Promise<SetupWizardProgress> {
+    const id = randomUUID();
+    const now = new Date();
+    
+    const newProgress: SetupWizardProgress = {
+      id,
+      institutionId: progress.institutionId,
+      currentStep: progress.currentStep || "welcome",
+      completedSteps: progress.completedSteps || [],
+      stepData: progress.stepData || {},
+      setupUserId: progress.setupUserId || null,
+      sessionId: progress.sessionId || null,
+      startedAt: now,
+      lastActivityAt: now,
+      completedAt: null,
+      brandingSnapshot: null,
+      programsSnapshot: null,
+      adminSnapshot: null,
+      createdAt: now,
+      updatedAt: now
+    };
+
+    this.setupWizardProgress.set(id, newProgress);
+    return newProgress;
+  }
+
+  async updateSetupWizardProgress(institutionId: string, updates: Partial<SetupWizardProgress>): Promise<SetupWizardProgress | undefined> {
+    const progress = Array.from(this.setupWizardProgress.values())
+      .find(p => p.institutionId === institutionId);
+    
+    if (!progress) return undefined;
+
+    const updated = {
+      ...progress,
+      ...updates,
+      lastActivityAt: new Date(),
+      updatedAt: new Date()
+    };
+
+    this.setupWizardProgress.set(progress.id, updated);
+    
+    // Also update institution setup step if provided
+    if (updates.currentStep) {
+      await this.updateInstitution(institutionId, {
+        currentSetupStep: updates.currentStep
+      });
+    }
+
+    return updated;
+  }
+
+  async updateSetupWizardStep(institutionId: string, step: string, stepData: any, completed: boolean = false): Promise<SetupWizardProgress | undefined> {
+    let progress = await this.getSetupWizardProgress(institutionId);
+    
+    if (!progress) {
+      // Create new progress if it doesn't exist
+      progress = await this.createSetupWizardProgress({
+        institutionId,
+        currentStep: step,
+        completedSteps: [],
+        stepData: {}
+      });
+    }
+
+    // Update step data
+    const updatedStepData = {
+      ...progress.stepData,
+      [step]: stepData
+    };
+
+    // Update completed steps
+    const updatedCompletedSteps = completed && !progress.completedSteps.includes(step)
+      ? [...progress.completedSteps, step]
+      : progress.completedSteps;
+
+    // Update institution setup progress
+    const institution = await this.getInstitution(institutionId);
+    if (institution && completed) {
+      const updatedSetupProgress = {
+        ...institution.setupProgress,
+        [step]: true
+      };
+      
+      await this.updateInstitution(institutionId, {
+        setupProgress: updatedSetupProgress
+      });
+    }
+
+    return this.updateSetupWizardProgress(institutionId, {
+      currentStep: step,
+      completedSteps: updatedCompletedSteps,
+      stepData: updatedStepData
+    });
+  }
+
+  async completeInstitutionalSetup(setupData: CompleteInstitutionalSetup): Promise<SetupWizardUpdateResponse> {
+    try {
+      // Find the institution by checking step data for institution ID
+      const existingProgress = Array.from(this.setupWizardProgress.values())
+        .find(p => p.stepData.details?.domain === setupData.details.domain);
+      
+      let institutionId: string;
+      let institution: Institution | undefined;
+
+      if (existingProgress) {
+        institutionId = existingProgress.institutionId;
+        institution = await this.getInstitution(institutionId);
+      }
+
+      if (!institution) {
+        // Create new institution
+        institution = await this.createInstitution(setupData.details);
+        institutionId = institution.id;
+      } else {
+        // Update existing institution
+        await this.updateInstitution(institutionId, {
+          ...setupData.details,
+          setupCompleted: true,
+          setupCompletedAt: new Date(),
+          currentSetupStep: "completed"
+        });
+      }
+
+      // Update branding
+      await this.updateInstitutionBranding(institutionId, setupData.branding);
+
+      // Mark setup as completed
+      await this.updateSetupWizardProgress(institutionId, {
+        currentStep: "completed",
+        completedAt: new Date(),
+        completedSteps: ["welcome", "details", "branding", "programs", "admin", "review"]
+      });
+
+      return {
+        success: true,
+        institutionId,
+        currentStep: "completed",
+        message: "Institutional setup completed successfully"
+      };
+    } catch (error) {
+      console.error("Error completing institutional setup:", error);
+      return {
+        success: false,
+        institutionId: "",
+        currentStep: "error",
+        message: `Setup failed: ${error instanceof Error ? error.message : 'Unknown error'}`
+      };
+    }
+  }
+
+  // Setup Wizard Status & Validation
+  async getSetupWizardStatus(institutionId: string): Promise<SetupWizardStatusResponse> {
+    const institution = await this.getInstitution(institutionId);
+    const progress = await this.getSetupWizardProgress(institutionId);
+
+    if (!institution) {
+      throw new Error("Institution not found");
+    }
+
+    return {
+      institutionId,
+      currentStep: institution.currentSetupStep || "welcome",
+      completedSteps: progress?.completedSteps || [],
+      setupCompleted: institution.setupCompleted,
+      stepData: progress?.stepData || {}
+    };
+  }
+
+  async validateSetupWizardStep(step: string, data: any): Promise<{ valid: boolean; errors?: string[] }> {
+    const errors: string[] = [];
+
+    try {
+      switch (step) {
+        case "details":
+          // Validate institution details using our Zod schema
+          const { institutionSetupDetailsSchema } = await import("@shared/schema");
+          institutionSetupDetailsSchema.parse(data);
+          break;
+        
+        case "branding":
+          // Validate branding data
+          const { institutionBrandingSchema } = await import("@shared/schema");
+          institutionBrandingSchema.parse(data);
+          break;
+        
+        case "programs":
+          // Validate programs array
+          if (!Array.isArray(data) || data.length === 0) {
+            errors.push("At least one program is required");
+          }
+          break;
+        
+        case "admin":
+          // Validate admin users
+          if (!Array.isArray(data) || data.length === 0) {
+            errors.push("At least one administrator is required");
+          }
+          break;
+      }
+
+      return { valid: errors.length === 0, errors: errors.length > 0 ? errors : undefined };
+    } catch (error) {
+      if (error instanceof Error) {
+        errors.push(error.message);
+      } else {
+        errors.push("Validation failed");
+      }
+      return { valid: false, errors };
+    }
+  }
+
+  async canCompleteSetup(institutionId: string): Promise<{ canComplete: boolean; missingSteps?: string[]; errors?: string[] }> {
+    const institution = await this.getInstitution(institutionId);
+    const progress = await this.getSetupWizardProgress(institutionId);
+
+    if (!institution || !progress) {
+      return {
+        canComplete: false,
+        errors: ["Institution or setup progress not found"]
+      };
+    }
+
+    const requiredSteps = ["welcome", "details", "branding", "programs", "admin"];
+    const missingSteps = requiredSteps.filter(step => !progress.completedSteps.includes(step));
+
+    return {
+      canComplete: missingSteps.length === 0,
+      missingSteps: missingSteps.length > 0 ? missingSteps : undefined
+    };
+  }
+
+  // Institution Asset Management (for file uploads)
+  async saveInstitutionAsset(institutionId: string, assetType: string, filename: string, data: Buffer): Promise<string> {
+    // In a real implementation, this would save to cloud storage (AWS S3, etc.)
+    // For now, we'll simulate by creating a URL and storing the reference
+    
+    const assetUrl = `/assets/institutions/${institutionId}/${assetType}/${filename}`;
+    
+    // Store the asset reference
+    let institutionAssets = this.institutionAssets.get(institutionId);
+    if (!institutionAssets) {
+      institutionAssets = new Map();
+      this.institutionAssets.set(institutionId, institutionAssets);
+    }
+    
+    institutionAssets.set(assetType, assetUrl);
+    
+    // Update the institution record with the new asset URL
+    const institution = await this.getInstitution(institutionId);
+    if (institution) {
+      const updates: Partial<Institution> = {};
+      
+      switch (assetType) {
+        case "logo_light":
+          updates.logoLightUrl = assetUrl;
+          break;
+        case "logo_dark":
+          updates.logoDarkUrl = assetUrl;
+          break;
+        case "favicon":
+          updates.faviconUrl = assetUrl;
+          break;
+        case "logo": // Fallback for general logo
+          updates.logo = assetUrl;
+          break;
+      }
+      
+      if (Object.keys(updates).length > 0) {
+        await this.updateInstitution(institutionId, updates);
+      }
+    }
+    
+    return assetUrl;
+  }
+
+  async deleteInstitutionAsset(institutionId: string, assetUrl: string): Promise<boolean> {
+    const institutionAssets = this.institutionAssets.get(institutionId);
+    if (!institutionAssets) return false;
+
+    // Find and remove the asset
+    for (const [assetType, url] of institutionAssets.entries()) {
+      if (url === assetUrl) {
+        institutionAssets.delete(assetType);
+        
+        // Update institution record to remove the asset URL
+        const institution = await this.getInstitution(institutionId);
+        if (institution) {
+          const updates: Partial<Institution> = {};
+          
+          switch (assetType) {
+            case "logo_light":
+              updates.logoLightUrl = null;
+              break;
+            case "logo_dark":
+              updates.logoDarkUrl = null;
+              break;
+            case "favicon":
+              updates.faviconUrl = null;
+              break;
+            case "logo":
+              updates.logo = null;
+              break;
+          }
+          
+          if (Object.keys(updates).length > 0) {
+            await this.updateInstitution(institutionId, updates);
+          }
+        }
+        
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  async getInstitutionAssets(institutionId: string): Promise<{ [assetType: string]: string }> {
+    const institutionAssets = this.institutionAssets.get(institutionId);
+    if (!institutionAssets) return {};
+
+    const assets: { [assetType: string]: string } = {};
+    for (const [assetType, url] of institutionAssets.entries()) {
+      assets[assetType] = url;
+    }
+    
+    return assets;
+  }
+
+  // Security Audit Logging Implementation
+  async createSecurityIncident(incident: InsertSecurityIncidentLog): Promise<SecurityIncidentLog> {
+    const id = randomUUID();
+    const securityIncident: SecurityIncidentLog = {
+      ...incident,
+      id,
+      status: 'open',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      tenantId: incident.tenantId || "default-tenant"
+    };
+    
+    // Use the existing securityIncidentLogs map
+    this.securityIncidentLogs.set(id, securityIncident);
+    
+    return securityIncident;
+  }
+
+  async getSecurityIncidents(tenantId: string, filters?: { severity?: string; status?: string }): Promise<SecurityIncidentLog[]> {
+    let incidents = Array.from(this.securityIncidentLogs.values())
+      .filter(incident => incident.tenantId === tenantId);
+    
+    if (filters?.severity) {
+      incidents = incidents.filter(incident => incident.severity === filters.severity);
+    }
+    
+    if (filters?.status) {
+      incidents = incidents.filter(incident => incident.status === filters.status);
+    }
+    
+    return incidents.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+  }
+
+  async logSecurityIncident(incident: InsertSecurityIncidentLog): Promise<SecurityIncidentLog> {
+    return this.createSecurityIncident(incident);
   }
 }
 

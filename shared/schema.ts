@@ -41,8 +41,64 @@ export const institutions = pgTable("institutions", {
   isActive: boolean("is_active").notNull().default(true),
   metadata: jsonb("metadata"), // Additional institution-specific settings
   
+  // Setup Wizard Tracking
+  setupCompleted: boolean("setup_completed").notNull().default(false),
+  setupCompletedAt: timestamp("setup_completed_at"),
+  setupCompletedBy: varchar("setup_completed_by"),
+  currentSetupStep: text("current_setup_step").default("welcome"), // welcome, details, branding, programs, admin, review
+  setupProgress: jsonb("setup_progress").notNull().default({
+    "welcome": false,
+    "details": false,
+    "branding": false,
+    "programs": false,
+    "admin": false,
+    "review": false
+  }),
+  
+  // Custom Branding Assets
+  faviconUrl: text("favicon_url"),
+  logoLightUrl: text("logo_light_url"), // Light theme logo
+  logoDarkUrl: text("logo_dark_url"), // Dark theme logo
+  customCss: text("custom_css"), // Custom CSS for advanced branding
+  
+  // Student ID Configuration
+  studentIdFormat: text("student_id_format").default("YYYY-NNNNNN"), // Format pattern for student IDs
+  studentIdPrefix: text("student_id_prefix"), // Optional prefix for student IDs
+  
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Setup Wizard Progress Tracking - separate table for detailed wizard state
+export const setupWizardProgress = pgTable("setup_wizard_progress", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  institutionId: varchar("institution_id").notNull().references(() => institutions.id),
+  
+  // Step tracking
+  currentStep: text("current_step").notNull().default("welcome"),
+  completedSteps: text("completed_steps").array().notNull().default([]),
+  stepData: jsonb("step_data").notNull().default({}), // Store form data for each step
+  
+  // Session and user tracking
+  setupUserId: varchar("setup_user_id"), // User performing the setup
+  sessionId: text("session_id"), // Track setup session
+  
+  // Timing
+  startedAt: timestamp("started_at").defaultNow(),
+  lastActivityAt: timestamp("last_activity_at").defaultNow(),
+  completedAt: timestamp("completed_at"),
+  
+  // Configuration snapshots
+  brandingSnapshot: jsonb("branding_snapshot"), // Store branding config during setup
+  programsSnapshot: jsonb("programs_snapshot"), // Store programs config during setup
+  adminSnapshot: jsonb("admin_snapshot"), // Store admin config during setup
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => {
+  return {
+    uniqueSetupPerInstitution: unique("unique_setup_per_institution").on(table.institutionId),
+  };
 });
 
 // Users table - enhanced authentication with roles and tenant scoping
@@ -2602,4 +2658,122 @@ export interface FerpaAuditEvent {
   isAuthorized: boolean;
   authorizationSource?: string;
   complianceFlags?: string[];
+}
+
+// Institutional Setup Wizard Schemas
+export const institutionSetupDetailsSchema = z.object({
+  name: z.string().min(2, "Institution name must be at least 2 characters"),
+  shortName: z.string().min(2, "Short name must be at least 2 characters").max(20, "Short name must be less than 20 characters"),
+  domain: z.string().email("Must be a valid domain").transform(val => val.toLowerCase()),
+  timezone: z.string().default("America/New_York"),
+  academicSystem: z.enum(["semester", "quarter", "trimester"]).default("semester"),
+  defaultCreditSystem: z.enum(["credit_hours", "units"]).default("credit_hours"),
+  studentIdFormat: z.string().default("YYYY-NNNNNN"),
+  studentIdPrefix: z.string().optional(),
+});
+
+export const institutionBrandingSchema = z.object({
+  primaryColor: z.string().regex(/^#[0-9A-F]{6}$/i, "Must be a valid hex color"),
+  secondaryColor: z.string().regex(/^#[0-9A-F]{6}$/i, "Must be a valid hex color"),
+  logoLightUrl: z.string().url().optional(),
+  logoDarkUrl: z.string().url().optional(),
+  faviconUrl: z.string().url().optional(),
+  customCss: z.string().optional(),
+});
+
+export const institutionProgramSchema = z.object({
+  code: z.string().min(2, "Program code required"),
+  name: z.string().min(5, "Program name required"),
+  degreeLevel: z.enum(["AA", "AS", "BA", "BS", "BFA", "BSN", "MA", "MS", "MEd", "PhD", "JD"]),
+  major: z.string().min(2, "Major required"),
+  concentration: z.string().optional(),
+  totalCreditsRequired: z.number().min(30).max(300),
+  catalogYear: z.string().regex(/^\d{4}-\d{4}$/, "Must be in format YYYY-YYYY"),
+});
+
+export const institutionAdminSchema = z.object({
+  firstName: z.string().min(1, "First name required"),
+  lastName: z.string().min(1, "Last name required"),
+  email: z.string().email("Valid email required"),
+  role: z.enum(["admin", "registrar", "advisor"]).default("admin"),
+  departmentAffiliation: z.string().optional(),
+});
+
+export const setupWizardProgressSchema = z.object({
+  currentStep: z.enum(["welcome", "details", "branding", "programs", "admin", "review"]),
+  completedSteps: z.array(z.string()),
+  stepData: z.record(z.any()),
+});
+
+// Complete institutional setup request schema
+export const completeInstitutionalSetupSchema = z.object({
+  details: institutionSetupDetailsSchema,
+  branding: institutionBrandingSchema,
+  programs: z.array(institutionProgramSchema).min(1, "At least one program required"),
+  admins: z.array(institutionAdminSchema).min(1, "At least one admin required"),
+  setupProgress: setupWizardProgressSchema,
+});
+
+// Individual setup step schemas for API endpoints
+export const updateSetupProgressSchema = z.object({
+  institutionId: z.string(),
+  currentStep: z.string(),
+  stepData: z.record(z.any()),
+  completed: z.boolean().default(false),
+});
+
+// File upload schemas with complete SVG blocking - EXACT ARCHITECT PATTERN
+export const institutionLogoUploadSchema = z.object({
+  logoType: z.enum(["light", "dark", "favicon"]),
+  file: z.object({
+    mimetype: z.string().refine(mime => 
+      !mime.includes('svg') && ['image/png', 'image/jpeg', 'image/gif', 'image/webp'].includes(mime),
+      { message: 'SVG files are not allowed for security. Only PNG, JPEG, GIF, and WebP files are permitted.' }
+    ),
+    originalname: z.string().refine(name => 
+      !name.toLowerCase().endsWith('.svg') && !name.toLowerCase().includes('svg'),
+      { message: 'SVG files are not allowed for security. Filename cannot contain SVG.' }
+    ),
+    size: z.number().max(5 * 1024 * 1024, 'File size must be less than 5MB'),
+    buffer: z.any() // Buffer will be validated by magic byte validation
+  })
+});
+
+// Types for institutional setup
+export type Institution = typeof institutions.$inferSelect;
+export type InsertInstitution = z.infer<typeof institutionSetupDetailsSchema>;
+
+export type SetupWizardProgress = typeof setupWizardProgress.$inferSelect;
+export type InsertSetupWizardProgress = z.infer<typeof setupWizardProgressSchema>;
+
+export type InstitutionSetupDetails = z.infer<typeof institutionSetupDetailsSchema>;
+export type InstitutionBranding = z.infer<typeof institutionBrandingSchema>;
+export type InstitutionProgram = z.infer<typeof institutionProgramSchema>;
+export type InstitutionAdmin = z.infer<typeof institutionAdminSchema>;
+export type CompleteInstitutionalSetup = z.infer<typeof completeInstitutionalSetupSchema>;
+
+// Setup wizard step data types
+export interface SetupWizardStepData {
+  welcome?: boolean;
+  details?: InstitutionSetupDetails;
+  branding?: InstitutionBranding;
+  programs?: InstitutionProgram[];
+  admin?: InstitutionAdmin[];
+  review?: boolean;
+}
+
+// Setup wizard response types for API
+export interface SetupWizardStatusResponse {
+  institutionId: string;
+  currentStep: string;
+  completedSteps: string[];
+  setupCompleted: boolean;
+  stepData: SetupWizardStepData;
+}
+
+export interface SetupWizardUpdateResponse {
+  success: boolean;
+  institutionId: string;
+  currentStep: string;
+  message?: string;
 }

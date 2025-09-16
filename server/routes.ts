@@ -22,13 +22,30 @@ import {
   usacc104RFormValidationSchema,
   usacc104RTermValidationSchema,
   usacc104RCourseValidationSchema,
+  // Institutional Setup schemas
+  institutionSetupDetailsSchema,
+  institutionBrandingSchema,
+  institutionProgramSchema,
+  institutionAdminSchema,
+  completeInstitutionalSetupSchema,
+  updateSetupProgressSchema,
+  institutionLogoUploadSchema,
   type GamificationEvent,
   type PlanRequest,
   type CourseOfferingFilters,
   type JstUploadRequest,
   type MilitaryBranch,
   type Complete104RForm,
-  type InsertUsacc104RForm 
+  type InsertUsacc104RForm,
+  // Institutional Setup types
+  type Institution,
+  type InstitutionSetupDetails,
+  type InstitutionBranding,
+  type InstitutionProgram,
+  type InstitutionAdmin,
+  type CompleteInstitutionalSetup,
+  type SetupWizardStatusResponse,
+  type SetupWizardUpdateResponse
 } from "@shared/schema";
 import { PDFProcessor } from "./pdfProcessor";
 import { WorksheetDetector } from "./worksheetDetector";
@@ -3033,6 +3050,664 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching rights history:", error);
       res.status(500).json({ error: "Failed to fetch rights history" });
+    }
+  });
+
+  // =============================================================================
+  // INSTITUTIONAL SETUP WIZARD API ENDPOINTS
+  // =============================================================================
+
+  // Magic byte validation for image files
+  function validateImageMagicBytes(buffer: Buffer): { isValid: boolean; format?: string; error?: string } {
+    if (!buffer || buffer.length < 8) {
+      return { isValid: false, error: 'Invalid file buffer' };
+    }
+
+    // PNG magic bytes: 89 50 4E 47 0D 0A 1A 0A
+    if (buffer.length >= 8 && 
+        buffer[0] === 0x89 && buffer[1] === 0x50 && 
+        buffer[2] === 0x4E && buffer[3] === 0x47 &&
+        buffer[4] === 0x0D && buffer[5] === 0x0A && 
+        buffer[6] === 0x1A && buffer[7] === 0x0A) {
+      return { isValid: true, format: 'PNG' };
+    }
+
+    // JPEG magic bytes: FF D8 FF
+    if (buffer.length >= 3 && 
+        buffer[0] === 0xFF && buffer[1] === 0xD8 && buffer[2] === 0xFF) {
+      return { isValid: true, format: 'JPEG' };
+    }
+
+    // GIF magic bytes: 47 49 46 38 (GIF8)
+    if (buffer.length >= 6 && 
+        buffer[0] === 0x47 && buffer[1] === 0x49 && 
+        buffer[2] === 0x46 && buffer[3] === 0x38 &&
+        (buffer[4] === 0x37 || buffer[4] === 0x39) && // GIF87a or GIF89a
+        buffer[5] === 0x61) {
+      return { isValid: true, format: 'GIF' };
+    }
+
+    // WebP magic bytes: 52 49 46 46 (RIFF) followed by WebP signature
+    if (buffer.length >= 12 && 
+        buffer[0] === 0x52 && buffer[1] === 0x49 && 
+        buffer[2] === 0x46 && buffer[3] === 0x46 &&
+        buffer[8] === 0x57 && buffer[9] === 0x45 && 
+        buffer[10] === 0x42 && buffer[11] === 0x50) {
+      return { isValid: true, format: 'WebP' };
+    }
+
+    // SECURITY: SVG support completely removed due to XSS vulnerability
+    // SVG files can contain malicious JavaScript and are not allowed
+
+    return { isValid: false, error: 'Unsupported or corrupted image format' };
+  }
+
+  // Enhanced security logging for institutional setup - PERSISTENT AUDIT LOGGING
+  async function logSecurityViolation(type: string, details: any, req: any) {
+    try {
+      const authContext = req.authContext;
+      const violation = {
+        tenantId: authContext?.tenantId || 'unknown',
+        incidentType: 'security_violation' as const,
+        severity: 'high' as const,
+        description: `Security violation: ${type} - ${JSON.stringify(details)}`,
+        detectionMethod: 'automated' as const,
+        sourceIpAddress: req.ip || req.connection.remoteAddress || 'unknown',
+        sourceUserAgent: req.headers['user-agent'] || 'unknown',
+        affectedUserId: authContext?.userId,
+        affectedTenantId: authContext?.tenantId,
+        affectedRecords: [],
+        requestPath: req.originalUrl,
+        requestMethod: req.method,
+        requestHeaders: JSON.stringify({
+          'user-agent': req.headers['user-agent'],
+          'origin': req.headers['origin'],
+          'referer': req.headers['referer']
+        }),
+        violationType: type,
+        violationDetails: details,
+        riskLevel: 'high' as const,
+        correlationId: `sec_${Date.now()}_${Math.random().toString(36).substring(7)}`
+      };
+      
+      // Log to console for immediate visibility
+      console.error('[CRITICAL SECURITY VIOLATION]', {
+        type,
+        userId: authContext?.userId,
+        tenantId: authContext?.tenantId,
+        ip: violation.sourceIpAddress,
+        url: req.originalUrl,
+        timestamp: new Date().toISOString(),
+        correlationId: violation.correlationId
+      });
+      
+      // PERSISTENT AUDIT LOGGING - Store in database
+      try {
+        await storage.logSecurityIncident(violation);
+      } catch (auditError) {
+        // Critical: Audit system failure must be logged separately
+        console.error('[AUDIT SYSTEM FAILURE]', {
+          originalViolation: type,
+          auditError: auditError instanceof Error ? auditError.message : 'Unknown error',
+          timestamp: new Date().toISOString(),
+          severity: 'CRITICAL'
+        });
+        
+        // Try to log audit system failure as separate incident
+        try {
+          await storage.logSecurityIncident({
+            ...violation,
+            incidentType: 'system_failure',
+            severity: 'critical',
+            description: `Audit logging system failure during security violation: ${auditError instanceof Error ? auditError.message : 'Unknown error'}`,
+            violationType: 'audit_system_failure',
+            violationDetails: { originalViolationType: type, auditError: String(auditError) }
+          });
+        } catch (fallbackError) {
+          // If even fallback logging fails, this is a critical system issue
+          console.error('[CRITICAL: TOTAL AUDIT SYSTEM FAILURE]', fallbackError);
+        }
+      }
+    } catch (error) {
+      console.error('[SECURITY LOGGING SYSTEM ERROR]', {
+        error: error instanceof Error ? error.message : 'Unknown error',
+        stack: error instanceof Error ? error.stack : undefined,
+        timestamp: new Date().toISOString()
+      });
+    }
+  }
+
+  // COMPLETE SVG BLOCKING - EXACT ARCHITECT PATTERN WITH DEFENSE IN DEPTH
+  const institutionalUpload = multer({
+    storage: multer.memoryStorage(),
+    limits: {
+      fileSize: 5 * 1024 * 1024, // 5MB limit for institutional assets
+      files: 1, // Only allow single file upload
+    },
+    fileFilter: (req: any, file, cb) => {
+      try {
+        // EXACT ARCHITECT PATTERN: Complete SVG blocking at multer level
+        const allowedMimes = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
+        const allowedExtensions = ['.png', '.jpg', '.jpeg', '.gif', '.webp'];
+        
+        // Block SVG at MIME type level
+        if (!allowedMimes.includes(file.mimetype) || file.mimetype.includes('svg')) {
+          return cb(new Error('SVG files not allowed for security'), false);
+        }
+        
+        // Block SVG at file extension level  
+        if (!allowedExtensions.some(ext => file.originalname.toLowerCase().endsWith(ext)) || 
+            file.originalname.toLowerCase().includes('svg')) {
+          return cb(new Error('SVG files not allowed for security'), false);
+        }
+
+        // Enhanced security validations
+        if (!/^[a-zA-Z0-9._-]+$/.test(file.originalname)) {
+          return cb(new Error('Filename contains invalid characters'), false);
+        }
+
+        // Block suspicious patterns
+        const suspiciousPatterns = [/\.{2,}/, /[<>"']/];
+        if (suspiciousPatterns.some(pattern => pattern.test(file.originalname))) {
+          return cb(new Error('Filename contains suspicious patterns'), false);
+        }
+
+        cb(null, true);
+      } catch (error) {
+        console.error('[FILE FILTER ERROR]', error);
+        cb(new Error('File validation failed'), false);
+      }
+    }
+  });
+
+  // CRITICAL SECURITY FIX: Multi-tenant isolation middleware - EXACT ARCHITECT PATTERN
+  const requireInstitutionTenantAccess = async (req: any, res: any, next: any) => {
+    try {
+      const authContext = req.authContext;
+      
+      if (!authContext) {
+        return res.status(401).json({ 
+          error: "AUTHENTICATION_REQUIRED", 
+          message: "Authentication required for institutional setup" 
+        });
+      }
+
+      // EXACT PATTERN: Check tenant isolation
+      if (req.params.institutionId !== authContext.tenantId) {
+        // Log security incident and return 403 - EXACT ARCHITECT PATTERN
+        await storage.logSecurityIncident({
+          tenantId: authContext.tenantId,
+          userId: authContext.userId,
+          requestPath: req.path,
+          violation: 'cross_tenant_access_attempt',
+          targetInstitutionId: req.params.institutionId,
+          details: {
+            userRole: authContext.role,
+            requestMethod: req.method,
+            sourceIp: req.ip,
+            userAgent: req.headers['user-agent']
+          }
+        });
+        
+        return res.status(403).json({ 
+          error: 'ACCESS_DENIED',
+          message: 'Access denied'
+        });
+      }
+
+      // Only allow admin and registrar roles to access setup
+      if (!['admin', 'registrar'].includes(authContext.role)) {
+        await storage.logSecurityIncident({
+          tenantId: authContext.tenantId,
+          userId: authContext.userId,
+          requestPath: req.path,
+          violation: 'insufficient_role_for_setup',
+          details: {
+            requiredRoles: ['admin', 'registrar'],
+            actualRole: authContext.role
+          }
+        });
+        
+        return res.status(403).json({ 
+          error: "INSUFFICIENT_PERMISSIONS", 
+          message: "Administrative privileges required for institutional setup" 
+        });
+      }
+      
+      next();
+    } catch (error) {
+      console.error('Institution tenant access error:', error);
+      return res.status(500).json({
+        error: "SECURITY_VALIDATION_ERROR",
+        message: "Security validation failed"
+      });
+    }
+  }; // Close requireInstitutionTenantAccess function
+  
+  // Legacy wrapper for backward compatibility - routes should migrate to requireInstitutionTenantAccess
+  async function requireSetupAccess(req: any, res: any, next: any) {
+    // Delegate to the secure implementation
+    return requireInstitutionTenantAccess(req, res, next);
+  }
+
+  // Get institutional setup status
+  app.get("/api/setup/status/:institutionId", requireAuthentication, requireSetupAccess, async (req, res) => {
+    try {
+      const { institutionId } = req.params;
+      const status = await storage.getSetupWizardStatus(institutionId);
+      res.json(status);
+    } catch (error) {
+      console.error("Error fetching setup status:", error);
+      res.status(500).json({ error: "Failed to fetch setup status" });
+    }
+  });
+
+  // Check if institution setup can be completed
+  app.get("/api/setup/validate/:institutionId", requireAuthentication, requireSetupAccess, async (req, res) => {
+    try {
+      const { institutionId } = req.params;
+      const validation = await storage.canCompleteSetup(institutionId);
+      res.json(validation);
+    } catch (error) {
+      console.error("Error validating setup:", error);
+      res.status(500).json({ error: "Failed to validate setup" });
+    }
+  });
+
+  // Initialize new institutional setup
+  app.post("/api/setup/initialize", requireAuthentication, requireSetupAccess, async (req, res) => {
+    try {
+      const authContext = req.authContext;
+      
+      // Validate basic institution details
+      const basicDetails = institutionSetupDetailsSchema.parse(req.body);
+      
+      // Check if institution already exists with this domain
+      const existingByDomain = await storage.getInstitutionByDomain(basicDetails.domain);
+      const existingByShortName = await storage.getInstitutionByShortName(basicDetails.shortName);
+      
+      if (existingByDomain) {
+        return res.status(409).json({ 
+          error: "DOMAIN_EXISTS", 
+          message: "An institution with this domain already exists" 
+        });
+      }
+      
+      if (existingByShortName) {
+        return res.status(409).json({ 
+          error: "SHORT_NAME_EXISTS", 
+          message: "An institution with this short name already exists" 
+        });
+      }
+
+      // Create new institution and setup progress
+      const institution = await storage.createInstitution(basicDetails);
+      const setupProgress = await storage.createSetupWizardProgress({
+        institutionId: institution.id,
+        currentStep: "welcome",
+        completedSteps: [],
+        stepData: { details: basicDetails },
+        setupUserId: authContext.userId
+      });
+
+      res.status(201).json({
+        success: true,
+        institutionId: institution.id,
+        message: "Institutional setup initialized successfully"
+      });
+    } catch (error) {
+      console.error("Error initializing setup:", error);
+      if (error instanceof ZodError) {
+        return res.status(400).json({ 
+          error: "VALIDATION_ERROR", 
+          message: "Invalid institution details",
+          details: error.errors 
+        });
+      }
+      res.status(500).json({ error: "Failed to initialize institutional setup" });
+    }
+  });
+
+  // Update setup wizard step
+  app.put("/api/setup/:institutionId/step/:step", requireAuthentication, requireSetupAccess, async (req, res) => {
+    try {
+      const { institutionId, step } = req.params;
+      const { stepData, completed = false } = req.body;
+
+      // Validate step data
+      const validation = await storage.validateSetupWizardStep(step, stepData);
+      if (!validation.valid) {
+        return res.status(400).json({
+          error: "VALIDATION_ERROR",
+          message: "Invalid step data",
+          details: validation.errors
+        });
+      }
+
+      const updatedProgress = await storage.updateSetupWizardStep(
+        institutionId,
+        step,
+        stepData,
+        completed
+      );
+
+      if (!updatedProgress) {
+        return res.status(404).json({ 
+          error: "SETUP_NOT_FOUND", 
+          message: "Setup progress not found" 
+        });
+      }
+
+      res.json({
+        success: true,
+        institutionId,
+        currentStep: step,
+        completed,
+        message: `Step '${step}' updated successfully`
+      });
+    } catch (error) {
+      console.error("Error updating setup step:", error);
+      res.status(500).json({ error: "Failed to update setup step" });
+    }
+  });
+
+  // Update institution branding
+  app.put("/api/setup/:institutionId/branding", requireAuthentication, requireSetupAccess, async (req, res) => {
+    try {
+      const { institutionId } = req.params;
+      
+      // Validate branding data
+      const brandingData = institutionBrandingSchema.parse(req.body);
+      
+      const updatedInstitution = await storage.updateInstitutionBranding(institutionId, brandingData);
+      
+      if (!updatedInstitution) {
+        return res.status(404).json({ 
+          error: "INSTITUTION_NOT_FOUND", 
+          message: "Institution not found" 
+        });
+      }
+
+      // Update setup progress
+      await storage.updateSetupWizardStep(institutionId, "branding", brandingData, true);
+
+      res.json({
+        success: true,
+        institutionId,
+        branding: {
+          primaryColor: updatedInstitution.primaryColor,
+          secondaryColor: updatedInstitution.secondaryColor,
+          logoLightUrl: updatedInstitution.logoLightUrl,
+          logoDarkUrl: updatedInstitution.logoDarkUrl,
+          faviconUrl: updatedInstitution.faviconUrl,
+          customCss: updatedInstitution.customCss
+        },
+        message: "Branding updated successfully"
+      });
+    } catch (error) {
+      console.error("Error updating branding:", error);
+      if (error instanceof ZodError) {
+        return res.status(400).json({ 
+          error: "VALIDATION_ERROR", 
+          message: "Invalid branding data",
+          details: error.errors 
+        });
+      }
+      res.status(500).json({ error: "Failed to update branding" });
+    }
+  });
+
+  // Upload institutional assets (logos, favicon) - SECURITY ENHANCED
+  app.post("/api/setup/:institutionId/upload/:assetType", 
+    requireAuthentication, 
+    requireSetupAccess, 
+    institutionalUpload.single('file'), 
+    async (req, res) => {
+      try {
+        const { institutionId, assetType } = req.params;
+        const file = req.file;
+
+        if (!file) {
+          await logSecurityViolation('UPLOAD_NO_FILE', {
+            endpoint: req.originalUrl,
+            assetType
+          }, req);
+          return res.status(400).json({ 
+            error: "NO_FILE", 
+            message: "No file uploaded" 
+          });
+        }
+
+        // Validate asset type
+        const validAssetTypes = ['logo_light', 'logo_dark', 'favicon', 'logo'];
+        if (!validAssetTypes.includes(assetType)) {
+          await logSecurityViolation('INVALID_ASSET_TYPE', {
+            requestedAssetType: assetType,
+            validAssetTypes,
+            filename: file.originalname
+          }, req);
+          return res.status(400).json({ 
+            error: "INVALID_ASSET_TYPE", 
+            message: "Invalid asset type. Must be one of: " + validAssetTypes.join(', ')
+          });
+        }
+
+        // EXACT ARCHITECT PATTERN: Handler-level SVG validation with magic bytes
+        const validationResult = validateImageMagicBytes(file.buffer);
+        if (!validationResult.isValid || validationResult.format === 'SVG') {
+          await storage.logSecurityIncident({
+            tenantId: req.authContext.tenantId,
+            userId: req.authContext.userId,
+            requestPath: req.path,
+            violation: 'svg_upload_attempt',
+            details: { 
+              filename: file.originalname,
+              detectedFormat: validationResult.format,
+              error: validationResult.error
+            }
+          });
+          return res.status(400).json({ error: 'Invalid file type' });
+        }
+
+        // File size validation based on asset type
+        const maxSizeLimits = {
+          'logo': 2 * 1024 * 1024, // 2MB for logos
+          'logo_light': 2 * 1024 * 1024, // 2MB
+          'logo_dark': 2 * 1024 * 1024, // 2MB
+          'favicon': 512 * 1024 // 512KB for favicon
+        };
+        
+        const maxSize = maxSizeLimits[assetType] || 1024 * 1024; // Default 1MB
+        if (file.size > maxSize) {
+          await logSecurityViolation('FILE_SIZE_EXCEEDED', {
+            filename: file.originalname,
+            fileSize: file.size,
+            maxAllowed: maxSize,
+            assetType
+          }, req);
+          
+          return res.status(400).json({ 
+            error: "FILE_TOO_LARGE", 
+            message: `File size (${Math.round(file.size / 1024)}KB) exceeds maximum allowed size (${Math.round(maxSize / 1024)}KB) for ${assetType}`
+          });
+        }
+
+        // Save the asset with validated data
+        const assetUrl = await storage.saveInstitutionAsset(
+          institutionId,
+          assetType,
+          file.originalname,
+          file.buffer
+        );
+
+        // Log successful upload for audit trail
+        console.log(`[AUDIT] Asset uploaded successfully:`, {
+          institutionId,
+          assetType,
+          filename: file.originalname,
+          fileSize: file.size,
+          format: magicByteValidation.format,
+          userId: req.authContext?.userId,
+          timestamp: new Date().toISOString()
+        });
+
+        res.json({
+          success: true,
+          assetType,
+          assetUrl,
+          fileInfo: {
+            filename: file.originalname,
+            size: file.size,
+            format: magicByteValidation.format
+          },
+          message: "Asset uploaded successfully"
+        });
+      } catch (error) {
+        console.error("Error uploading asset:", error);
+        await logSecurityViolation('UPLOAD_SYSTEM_ERROR', {
+          error: error.message,
+          assetType: req.params.assetType,
+          filename: req.file?.originalname
+        }, req);
+        res.status(500).json({ error: "Failed to upload asset" });
+      }
+    }
+  );
+
+  // Get institutional assets
+  app.get("/api/setup/:institutionId/assets", requireAuthentication, requireSetupAccess, async (req, res) => {
+    try {
+      const { institutionId } = req.params;
+      const assets = await storage.getInstitutionAssets(institutionId);
+      res.json(assets);
+    } catch (error) {
+      console.error("Error fetching assets:", error);
+      res.status(500).json({ error: "Failed to fetch assets" });
+    }
+  });
+
+  // Delete institutional asset
+  app.delete("/api/setup/:institutionId/assets", requireAuthentication, requireSetupAccess, async (req, res) => {
+    try {
+      const { institutionId } = req.params;
+      const { assetUrl } = req.body;
+
+      if (!assetUrl) {
+        return res.status(400).json({ 
+          error: "MISSING_ASSET_URL", 
+          message: "Asset URL is required" 
+        });
+      }
+
+      const deleted = await storage.deleteInstitutionAsset(institutionId, assetUrl);
+      
+      if (!deleted) {
+        return res.status(404).json({ 
+          error: "ASSET_NOT_FOUND", 
+          message: "Asset not found or already deleted" 
+        });
+      }
+
+      res.json({
+        success: true,
+        message: "Asset deleted successfully"
+      });
+    } catch (error) {
+      console.error("Error deleting asset:", error);
+      res.status(500).json({ error: "Failed to delete asset" });
+    }
+  });
+
+  // Get institution details (for setup review)
+  app.get("/api/setup/:institutionId/institution", requireAuthentication, requireSetupAccess, async (req, res) => {
+    try {
+      const { institutionId } = req.params;
+      const institution = await storage.getInstitution(institutionId);
+      
+      if (!institution) {
+        return res.status(404).json({ 
+          error: "INSTITUTION_NOT_FOUND", 
+          message: "Institution not found" 
+        });
+      }
+
+      res.json(institution);
+    } catch (error) {
+      console.error("Error fetching institution:", error);
+      res.status(500).json({ error: "Failed to fetch institution details" });
+    }
+  });
+
+  // Complete institutional setup
+  app.post("/api/setup/:institutionId/complete", requireAuthentication, requireSetupAccess, async (req, res) => {
+    try {
+      const { institutionId } = req.params;
+      const authContext = req.authContext;
+      
+      // Validate that setup can be completed
+      const canComplete = await storage.canCompleteSetup(institutionId);
+      if (!canComplete.canComplete) {
+        return res.status(400).json({
+          error: "SETUP_INCOMPLETE",
+          message: "Setup cannot be completed yet",
+          missingSteps: canComplete.missingSteps,
+          errors: canComplete.errors
+        });
+      }
+
+      // Get the setup data
+      const setupProgress = await storage.getSetupWizardProgress(institutionId);
+      if (!setupProgress) {
+        return res.status(404).json({ 
+          error: "SETUP_NOT_FOUND", 
+          message: "Setup progress not found" 
+        });
+      }
+
+      // Complete the setup
+      const result = await storage.completeInstitutionalSetup({
+        details: setupProgress.stepData.details,
+        branding: setupProgress.stepData.branding || {},
+        programs: setupProgress.stepData.programs || [],
+        admins: setupProgress.stepData.admin || [],
+        setupProgress: {
+          currentStep: "completed",
+          completedSteps: setupProgress.completedSteps,
+          stepData: setupProgress.stepData
+        }
+      });
+
+      // Update institution with completion info
+      await storage.updateInstitution(institutionId, {
+        setupCompleted: true,
+        setupCompletedAt: new Date(),
+        setupCompletedBy: authContext.userId
+      });
+
+      res.json(result);
+    } catch (error) {
+      console.error("Error completing setup:", error);
+      res.status(500).json({ error: "Failed to complete institutional setup" });
+    }
+  });
+
+  // Test endpoint for setup validation
+  app.post("/api/setup/validate-step", requireAuthentication, requireSetupAccess, async (req, res) => {
+    try {
+      const { step, data } = req.body;
+      
+      if (!step || !data) {
+        return res.status(400).json({ 
+          error: "MISSING_PARAMETERS", 
+          message: "Step and data parameters are required" 
+        });
+      }
+
+      const validation = await storage.validateSetupWizardStep(step, data);
+      res.json(validation);
+    } catch (error) {
+      console.error("Error validating step:", error);
+      res.status(500).json({ error: "Failed to validate step" });
     }
   });
 

@@ -25,6 +25,7 @@ import Settings from "@/pages/Settings";
 import StudentRecords from "@/pages/StudentRecords";
 import RecordAmendments from "@/pages/RecordAmendments";
 import Form104R from "@/pages/Form104R";
+import InstitutionalSetup from "@/pages/InstitutionalSetup";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -45,6 +46,7 @@ function Router() {
       <Route path="/student-records" component={StudentRecords} />
       <Route path="/record-amendments" component={RecordAmendments} />
       <Route path="/settings" component={Settings} />
+      <Route path="/setup" component={InstitutionalSetup} />
       <Route component={NotFound} />
     </Switch>
   );
