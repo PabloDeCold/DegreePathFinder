@@ -45,7 +45,23 @@ import {
   type InstitutionAdmin,
   type CompleteInstitutionalSetup,
   type SetupWizardStatusResponse,
-  type SetupWizardUpdateResponse
+  type SetupWizardUpdateResponse,
+  // Program Template System schemas and types
+  templateSearchFiltersSchema,
+  applyTemplateSchema as applyTemplateRequestSchema,
+  customizeTemplateSchema as customizeTemplateRequestSchema,
+  rateTemplateSchema as rateTemplateRequestSchema,
+  type DegreeProgramTemplate,
+  type TemplatePreview,
+  type TemplateWithDetails,
+  type TemplateSearchFilters,
+  type TemplateSearchResult,
+  type ApplyTemplateRequest,
+  type CustomizeTemplateRequest,
+  type RateTemplateRequest,
+  type TemplateApplicationResult,
+  type TemplateCustomizationResult,
+  type TemplateAnalytics
 } from "@shared/schema";
 import { PDFProcessor } from "./pdfProcessor";
 import { WorksheetDetector } from "./worksheetDetector";
@@ -3708,6 +3724,416 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error validating step:", error);
       res.status(500).json({ error: "Failed to validate step" });
+    }
+  });
+
+  // =============================================================================
+  // PROGRAM TEMPLATE SYSTEM API ENDPOINTS
+  // =============================================================================
+
+  // GET /api/templates - Browse and search degree program templates
+  app.get("/api/templates", requireAuthentication, async (req, res) => {
+    try {
+      const filters: TemplateSearchFilters = {
+        degreeLevel: req.query.degreeLevel as string,
+        category: req.query.category as string,
+        major: req.query.major as string,
+        tags: req.query.tags ? (req.query.tags as string).split(',') : undefined,
+        difficulty: req.query.difficulty as 'standard' | 'accelerated' | 'intensive',
+        transferFriendly: req.query.transferFriendly === 'true' ? true : req.query.transferFriendly === 'false' ? false : undefined,
+        creditRange: req.query.minCredits && req.query.maxCredits ? {
+          min: parseInt(req.query.minCredits as string),
+          max: parseInt(req.query.maxCredits as string)
+        } : undefined,
+        sortBy: (req.query.sortBy as string) || 'name',
+        sortOrder: (req.query.sortOrder as 'asc' | 'desc') || 'asc',
+        limit: parseInt((req.query.limit as string) || '20'),
+        offset: parseInt((req.query.offset as string) || '0')
+      };
+
+      const result = await storage.searchTemplates(filters);
+      res.json(result);
+    } catch (error) {
+      console.error("Error searching templates:", error);
+      res.status(500).json({ error: "Failed to search templates" });
+    }
+  });
+
+  // GET /api/templates/popular - Get popular degree program templates
+  app.get("/api/templates/popular", requireAuthentication, async (req, res) => {
+    try {
+      const limit = parseInt((req.query.limit as string) || '10');
+      const templates = await storage.getPopularTemplates(limit);
+      res.json(templates);
+    } catch (error) {
+      console.error("Error fetching popular templates:", error);
+      res.status(500).json({ error: "Failed to fetch popular templates" });
+    }
+  });
+
+  // GET /api/templates/categories/:category - Get templates by category
+  app.get("/api/templates/categories/:category", requireAuthentication, async (req, res) => {
+    try {
+      const { category } = req.params;
+      const templates = await storage.getTemplatesByCategory(category);
+      res.json(templates);
+    } catch (error) {
+      console.error("Error fetching templates by category:", error);
+      res.status(500).json({ error: "Failed to fetch templates by category" });
+    }
+  });
+
+  // GET /api/templates/degree-levels/:degreeLevel - Get templates by degree level
+  app.get("/api/templates/degree-levels/:degreeLevel", requireAuthentication, async (req, res) => {
+    try {
+      const { degreeLevel } = req.params;
+      const templates = await storage.getTemplatesByDegreeLevel(degreeLevel);
+      res.json(templates);
+    } catch (error) {
+      console.error("Error fetching templates by degree level:", error);
+      res.status(500).json({ error: "Failed to fetch templates by degree level" });
+    }
+  });
+
+  // GET /api/templates/:templateId - Get template details with full information
+  app.get("/api/templates/:templateId", requireAuthentication, async (req, res) => {
+    try {
+      const { templateId } = req.params;
+      const template = await storage.getTemplateWithDetails(templateId);
+      
+      if (!template) {
+        return res.status(404).json({ error: "Template not found" });
+      }
+
+      res.json(template);
+    } catch (error) {
+      console.error("Error fetching template details:", error);
+      res.status(500).json({ error: "Failed to fetch template details" });
+    }
+  });
+
+  // GET /api/templates/:templateId/preview - Get template preview (summary information)
+  app.get("/api/templates/:templateId/preview", requireAuthentication, async (req, res) => {
+    try {
+      const { templateId } = req.params;
+      const preview = await storage.getTemplatePreview(templateId);
+      
+      if (!preview) {
+        return res.status(404).json({ error: "Template not found" });
+      }
+
+      res.json(preview);
+    } catch (error) {
+      console.error("Error fetching template preview:", error);
+      res.status(500).json({ error: "Failed to fetch template preview" });
+    }
+  });
+
+  // POST /api/templates/:templateId/apply - Apply template to create degree program
+  app.post("/api/templates/:templateId/apply", requireAuthentication, requireSetupAccess, async (req, res) => {
+    try {
+      const { templateId } = req.params;
+      const authContext = req.authContext;
+      
+      // Validate request body
+      const validatedRequest = applyTemplateRequestSchema.parse({
+        ...req.body,
+        templateId,
+        institutionId: authContext.tenantId
+      });
+
+      // Preview application for conflicts/warnings
+      const preview = await storage.previewTemplateApplication(templateId, authContext.tenantId);
+      
+      if (preview.conflicts.length > 0) {
+        return res.status(409).json({
+          error: "TEMPLATE_CONFLICTS",
+          message: "Template conflicts with existing data",
+          conflicts: preview.conflicts,
+          warnings: preview.warnings
+        });
+      }
+
+      // Apply the template
+      const result = await storage.applyTemplate(validatedRequest);
+      
+      if (!result.success) {
+        return res.status(400).json({
+          error: "APPLICATION_FAILED",
+          message: "Failed to apply template",
+          errors: result.errors
+        });
+      }
+
+      res.json(result);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        return res.status(400).json({
+          error: "VALIDATION_ERROR",
+          message: "Invalid request data",
+          details: error.errors
+        });
+      }
+      
+      console.error("Error applying template:", error);
+      res.status(500).json({ error: "Failed to apply template" });
+    }
+  });
+
+  // POST /api/templates/:templateId/preview-application - Preview template application
+  app.post("/api/templates/:templateId/preview-application", requireAuthentication, requireSetupAccess, async (req, res) => {
+    try {
+      const { templateId } = req.params;
+      const authContext = req.authContext;
+      
+      const preview = await storage.previewTemplateApplication(templateId, authContext.tenantId);
+      res.json(preview);
+    } catch (error) {
+      console.error("Error previewing template application:", error);
+      res.status(500).json({ error: "Failed to preview template application" });
+    }
+  });
+
+  // POST /api/templates/:templateId/customize - Create template customization
+  app.post("/api/templates/:templateId/customize", requireAuthentication, requireSetupAccess, async (req, res) => {
+    try {
+      const { templateId } = req.params;
+      const authContext = req.authContext;
+      
+      // Validate request body
+      const validatedRequest = customizeTemplateRequestSchema.parse({
+        ...req.body,
+        templateId,
+        institutionId: authContext.tenantId
+      });
+
+      const result = await storage.customizeTemplate(validatedRequest);
+      
+      if (!result.success) {
+        return res.status(400).json({
+          error: "CUSTOMIZATION_FAILED",
+          message: "Failed to customize template",
+          errors: result.errors
+        });
+      }
+
+      res.json(result);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        return res.status(400).json({
+          error: "VALIDATION_ERROR",
+          message: "Invalid request data",
+          details: error.errors
+        });
+      }
+      
+      console.error("Error customizing template:", error);
+      res.status(500).json({ error: "Failed to customize template" });
+    }
+  });
+
+  // GET /api/templates/customizations - Get template customizations for institution
+  app.get("/api/templates/customizations", requireAuthentication, requireSetupAccess, async (req, res) => {
+    try {
+      const authContext = req.authContext;
+      const templateId = req.query.templateId as string;
+      
+      const customizations = await storage.getTemplateCustomizations(authContext.tenantId, templateId);
+      res.json(customizations);
+    } catch (error) {
+      console.error("Error fetching customizations:", error);
+      res.status(500).json({ error: "Failed to fetch customizations" });
+    }
+  });
+
+  // POST /api/templates/customizations/:customizationId/apply - Apply template customization
+  app.post("/api/templates/customizations/:customizationId/apply", requireAuthentication, requireSetupAccess, async (req, res) => {
+    try {
+      const { customizationId } = req.params;
+      
+      const result = await storage.applyTemplateCustomization(customizationId);
+      
+      if (!result.success) {
+        return res.status(400).json({
+          error: "APPLICATION_FAILED",
+          message: "Failed to apply template customization",
+          errors: result.errors
+        });
+      }
+
+      res.json(result);
+    } catch (error) {
+      console.error("Error applying template customization:", error);
+      res.status(500).json({ error: "Failed to apply template customization" });
+    }
+  });
+
+  // DELETE /api/templates/customizations/:customizationId - Delete template customization
+  app.delete("/api/templates/customizations/:customizationId", requireAuthentication, requireSetupAccess, async (req, res) => {
+    try {
+      const { customizationId } = req.params;
+      
+      const success = await storage.deleteTemplateCustomization(customizationId);
+      
+      if (!success) {
+        return res.status(404).json({ error: "Customization not found" });
+      }
+
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting template customization:", error);
+      res.status(500).json({ error: "Failed to delete template customization" });
+    }
+  });
+
+  // POST /api/templates/:templateId/rate - Rate a template
+  app.post("/api/templates/:templateId/rate", requireAuthentication, async (req, res) => {
+    try {
+      const { templateId } = req.params;
+      const authContext = req.authContext;
+      
+      // Validate request body
+      const validatedRequest = rateTemplateRequestSchema.parse({
+        ...req.body,
+        templateId,
+        institutionId: authContext.tenantId
+      });
+
+      await storage.rateTemplate(validatedRequest);
+      res.json({ success: true });
+    } catch (error) {
+      if (error instanceof ZodError) {
+        return res.status(400).json({
+          error: "VALIDATION_ERROR",
+          message: "Invalid request data",
+          details: error.errors
+        });
+      }
+      
+      console.error("Error rating template:", error);
+      res.status(500).json({ error: "Failed to rate template" });
+    }
+  });
+
+  // GET /api/templates/:templateId/rating - Get template rating
+  app.get("/api/templates/:templateId/rating", requireAuthentication, async (req, res) => {
+    try {
+      const { templateId } = req.params;
+      const rating = await storage.getTemplateRating(templateId);
+      res.json(rating);
+    } catch (error) {
+      console.error("Error fetching template rating:", error);
+      res.status(500).json({ error: "Failed to fetch template rating" });
+    }
+  });
+
+  // GET /api/templates/:templateId/analytics - Get template usage analytics
+  app.get("/api/templates/:templateId/analytics", requireAuthentication, requireSetupAccess, async (req, res) => {
+    try {
+      const { templateId } = req.params;
+      const analytics = await storage.getTemplateAnalytics(templateId);
+      res.json(analytics);
+    } catch (error) {
+      console.error("Error fetching template analytics:", error);
+      res.status(500).json({ error: "Failed to fetch template analytics" });
+    }
+  });
+
+  // GET /api/templates/usage/institution - Get institution's template usage
+  app.get("/api/templates/usage/institution", requireAuthentication, requireSetupAccess, async (req, res) => {
+    try {
+      const authContext = req.authContext;
+      const usage = await storage.getInstitutionTemplateUsage(authContext.tenantId);
+      res.json(usage);
+    } catch (error) {
+      console.error("Error fetching institution template usage:", error);
+      res.status(500).json({ error: "Failed to fetch institution template usage" });
+    }
+  });
+
+  // POST /api/templates/:templateId/clone - Clone an existing template
+  app.post("/api/templates/:templateId/clone", requireAuthentication, requireSetupAccess, async (req, res) => {
+    try {
+      const { templateId } = req.params;
+      const { newCode } = req.body;
+      const authContext = req.authContext;
+      
+      if (!newCode || typeof newCode !== 'string') {
+        return res.status(400).json({
+          error: "MISSING_CODE",
+          message: "New template code is required"
+        });
+      }
+
+      // Check if code already exists
+      const existingTemplate = await storage.getTemplateByCode(newCode);
+      if (existingTemplate) {
+        return res.status(409).json({
+          error: "CODE_EXISTS",
+          message: "Template with this code already exists"
+        });
+      }
+
+      const clonedTemplate = await storage.cloneTemplate(templateId, newCode, authContext.tenantId);
+      res.json(clonedTemplate);
+    } catch (error) {
+      console.error("Error cloning template:", error);
+      res.status(500).json({ error: "Failed to clone template" });
+    }
+  });
+
+  // GET /api/templates/:templateId/export - Export template data
+  app.get("/api/templates/:templateId/export", requireAuthentication, requireSetupAccess, async (req, res) => {
+    try {
+      const { templateId } = req.params;
+      const exportData = await storage.exportTemplate(templateId);
+      
+      res.setHeader('Content-Type', 'application/json');
+      res.setHeader('Content-Disposition', `attachment; filename="template-${templateId}.json"`);
+      res.json(exportData);
+    } catch (error) {
+      console.error("Error exporting template:", error);
+      res.status(500).json({ error: "Failed to export template" });
+    }
+  });
+
+  // POST /api/templates/import - Import template from JSON data
+  app.post("/api/templates/import", requireAuthentication, requireSetupAccess, async (req, res) => {
+    try {
+      const templateData = req.body;
+      
+      if (!templateData || !templateData.template) {
+        return res.status(400).json({
+          error: "INVALID_DATA",
+          message: "Valid template data is required"
+        });
+      }
+
+      const importedTemplate = await storage.importTemplate(templateData);
+      res.json(importedTemplate);
+    } catch (error) {
+      console.error("Error importing template:", error);
+      res.status(500).json({ error: "Failed to import template" });
+    }
+  });
+
+  // POST /api/templates/validate - Validate template structure
+  app.post("/api/templates/validate", requireAuthentication, requireSetupAccess, async (req, res) => {
+    try {
+      const templateData = req.body;
+      
+      if (!templateData) {
+        return res.status(400).json({
+          error: "MISSING_DATA",
+          message: "Template data is required"
+        });
+      }
+
+      const validation = await storage.validateTemplateStructure(templateData);
+      res.json(validation);
+    } catch (error) {
+      console.error("Error validating template:", error);
+      res.status(500).json({ error: "Failed to validate template" });
     }
   });
 

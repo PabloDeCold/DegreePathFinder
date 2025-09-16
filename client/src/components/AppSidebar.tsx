@@ -1,4 +1,4 @@
-import { GraduationCap, BookOpen, FileText, ClipboardList, Settings, Home, Calendar, Clock, Calculator, Upload, FileUp, Bot, Sparkles, TrendingUp, Target, Lightbulb, Shield, Edit, Lock, UserCheck } from "lucide-react";
+import { GraduationCap, BookOpen, FileText, ClipboardList, Settings, Home, Calendar, Clock, Calculator, Upload, FileUp, Bot, Sparkles, TrendingUp, Target, Lightbulb, Shield, Edit, Lock, UserCheck, Library } from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
@@ -40,6 +40,12 @@ const coreMenuItems = [
     title: "Academic Timeline",
     url: "/timeline",
     icon: Clock,
+  },
+  {
+    title: "Program Templates",
+    url: "/templates",
+    icon: Library,
+    badge: "Setup",
   },
 ];
 
@@ -130,9 +136,16 @@ export function AppSidebar() {
                     isActive={location === item.url}
                     data-testid={`sidebar-link-${item.title.toLowerCase().replace(' ', '-')}`}
                   >
-                    <a href={item.url}>
-                      <item.icon />
-                      <span>{item.title}</span>
+                    <a href={item.url} className="flex items-center justify-between w-full">
+                      <div className="flex items-center gap-3">
+                        <item.icon />
+                        <span>{item.title}</span>
+                      </div>
+                      {(item as any).badge && (
+                        <Badge variant="secondary" className="text-xs ml-2 shrink-0">
+                          {(item as any).badge}
+                        </Badge>
+                      )}
                     </a>
                   </SidebarMenuButton>
                 </SidebarMenuItem>

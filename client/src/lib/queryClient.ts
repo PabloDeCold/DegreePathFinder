@@ -7,6 +7,56 @@ async function throwIfResNotOk(res: Response) {
   }
 }
 
+function getAuthToken(): string | null {
+  return localStorage.getItem('token');
+}
+
+// JWT decoding utility (basic base64 decode - no validation)
+function decodeJWTPayload(token: string): any {
+  try {
+    const base64Url = token.split('.')[1];
+    const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+    const jsonPayload = decodeURIComponent(
+      atob(base64)
+        .split('')
+        .map(c => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
+        .join('')
+    );
+    return JSON.parse(jsonPayload);
+  } catch (error) {
+    console.error('Error decoding JWT:', error);
+    return null;
+  }
+}
+
+export function getAuthContext(): { userId: string; tenantId: string; role: string } | null {
+  const token = getAuthToken();
+  if (!token) return null;
+  
+  const payload = decodeJWTPayload(token);
+  if (!payload) return null;
+  
+  return {
+    userId: payload.userId,
+    tenantId: payload.tenantId,
+    role: payload.role
+  };
+}
+
+function createAuthHeaders(additionalHeaders?: Record<string, string>): HeadersInit {
+  const token = getAuthToken();
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    ...additionalHeaders
+  };
+  
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+  
+  return headers;
+}
+
 export async function apiRequest(
   method: string,
   url: string,
@@ -14,7 +64,7 @@ export async function apiRequest(
 ): Promise<Response> {
   const res = await fetch(url, {
     method,
-    headers: data ? { "Content-Type": "application/json" } : {},
+    headers: createAuthHeaders(),
     body: data ? JSON.stringify(data) : undefined,
     credentials: "include",
   });
@@ -29,7 +79,46 @@ export const getQueryFn: <T>(options: {
 }) => QueryFunction<T> =
   ({ on401: unauthorizedBehavior }) =>
   async ({ queryKey }) => {
-    const res = await fetch(queryKey.join("/") as string, {
+    let url: string;
+    
+    // Handle different query key structures
+    if (queryKey.length === 1) {
+      // Simple URL: ["/api/templates"]
+      url = queryKey[0] as string;
+    } else if (queryKey.length === 2 && typeof queryKey[1] === 'object' && queryKey[1] !== null) {
+      // URL with query params: ["/api/templates", { filters }]
+      const [baseUrl, params] = queryKey;
+      url = baseUrl as string;
+      
+      const searchParams = new URLSearchParams();
+      Object.entries(params as Record<string, any>).forEach(([key, value]) => {
+        if (value !== undefined && value !== null && value !== '') {
+          if (typeof value === 'object' && !Array.isArray(value)) {
+            // Handle nested objects by flattening or JSON encoding
+            Object.entries(value).forEach(([nestedKey, nestedValue]) => {
+              if (nestedValue !== undefined && nestedValue !== null && nestedValue !== '') {
+                searchParams.append(`${key}.${nestedKey}`, String(nestedValue));
+              }
+            });
+          } else {
+            searchParams.append(key, String(value));
+          }
+        }
+      });
+      
+      if (searchParams.toString()) {
+        url += `?${searchParams.toString()}`;
+      }
+    } else {
+      // Legacy behavior for complex query keys - just join non-object parts
+      const urlParts = queryKey.filter((part, index) => 
+        typeof part === 'string' || (typeof part !== 'object' && index === 0)
+      );
+      url = urlParts.join("/") as string;
+    }
+
+    const res = await fetch(url, {
+      headers: createAuthHeaders(),
       credentials: "include",
     });
 

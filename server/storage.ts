@@ -125,7 +125,28 @@ import {
   type CompleteInstitutionalSetup,
   type SetupWizardStepData,
   type SetupWizardStatusResponse,
-  type SetupWizardUpdateResponse
+  type SetupWizardUpdateResponse,
+  // Program Template System types
+  type DegreeProgramTemplate,
+  type InsertDegreeProgramTemplate,
+  type TemplateRequirement,
+  type InsertTemplateRequirement,
+  type TemplateCourse,
+  type InsertTemplateCourse,
+  type TemplateUsageTracking,
+  type InsertTemplateUsageTracking,
+  type TemplateCustomization,
+  type InsertTemplateCustomization,
+  type TemplateWithDetails,
+  type TemplatePreview,
+  type TemplateSearchResult,
+  type TemplateSearchFilters,
+  type TemplateApplicationResult,
+  type TemplateCustomizationResult,
+  type TemplateAnalytics,
+  type ApplyTemplateRequest,
+  type CustomizeTemplateRequest,
+  type RateTemplateRequest
 } from "@shared/schema";
 import type { ParsedWorksheetData } from "./worksheetParsers";
 import { 
@@ -138,6 +159,11 @@ import {
   validateCreditLoad
 } from "@shared/creditConversion";
 import { randomUUID } from "crypto";
+import { 
+  ALL_DEGREE_TEMPLATES, 
+  generateTemplateRequirements, 
+  generateTemplateCourses 
+} from "@shared/templateData";
 
 export interface IStorage {
   // Students
@@ -408,6 +434,63 @@ export interface IStorage {
   saveInstitutionAsset(institutionId: string, assetType: string, filename: string, data: Buffer): Promise<string>; // Returns asset URL
   deleteInstitutionAsset(institutionId: string, assetUrl: string): Promise<boolean>;
   getInstitutionAssets(institutionId: string): Promise<{ [assetType: string]: string }>; // Returns asset URLs by type
+
+  // PROGRAM TEMPLATE SYSTEM
+  
+  // Template Management
+  getAllTemplates(): Promise<DegreeProgramTemplate[]>;
+  getTemplate(templateId: string): Promise<DegreeProgramTemplate | undefined>;
+  getTemplateByCode(code: string): Promise<DegreeProgramTemplate | undefined>;
+  createTemplate(template: InsertDegreeProgramTemplate): Promise<DegreeProgramTemplate>;
+  updateTemplate(templateId: string, updates: Partial<InsertDegreeProgramTemplate>): Promise<DegreeProgramTemplate | undefined>;
+  deleteTemplate(templateId: string): Promise<boolean>;
+  
+  // Template Requirements Management
+  getTemplateRequirements(templateId: string): Promise<TemplateRequirement[]>;
+  createTemplateRequirement(requirement: InsertTemplateRequirement): Promise<TemplateRequirement>;
+  updateTemplateRequirement(requirementId: string, updates: Partial<InsertTemplateRequirement>): Promise<TemplateRequirement | undefined>;
+  deleteTemplateRequirement(requirementId: string): Promise<boolean>;
+  
+  // Template Courses Management
+  getTemplateCourses(templateId: string): Promise<TemplateCourse[]>;
+  createTemplateCourse(course: InsertTemplateCourse): Promise<TemplateCourse>;
+  updateTemplateCourse(courseId: string, updates: Partial<InsertTemplateCourse>): Promise<TemplateCourse | undefined>;
+  deleteTemplateCourse(courseId: string): Promise<boolean>;
+  
+  // Template Search and Browsing
+  searchTemplates(filters: TemplateSearchFilters): Promise<TemplateSearchResult>;
+  getTemplatePreview(templateId: string): Promise<TemplatePreview | undefined>;
+  getTemplateWithDetails(templateId: string): Promise<TemplateWithDetails | undefined>;
+  getPopularTemplates(limit?: number): Promise<TemplatePreview[]>;
+  getTemplatesByCategory(category: string): Promise<TemplatePreview[]>;
+  getTemplatesByDegreeLevel(degreeLevel: string): Promise<TemplatePreview[]>;
+  
+  // Template Application
+  applyTemplate(request: ApplyTemplateRequest): Promise<TemplateApplicationResult>;
+  previewTemplateApplication(templateId: string, institutionId: string): Promise<{ warnings: string[]; conflicts: string[] }>;
+  
+  // Template Customization
+  customizeTemplate(request: CustomizeTemplateRequest): Promise<TemplateCustomizationResult>;
+  getTemplateCustomizations(institutionId: string, templateId?: string): Promise<TemplateCustomization[]>;
+  applyTemplateCustomization(customizationId: string): Promise<TemplateApplicationResult>;
+  deleteTemplateCustomization(customizationId: string): Promise<boolean>;
+  
+  // Template Usage Tracking
+  trackTemplateUsage(tracking: InsertTemplateUsageTracking): Promise<TemplateUsageTracking>;
+  getTemplateUsage(templateId: string): Promise<TemplateUsageTracking[]>;
+  getTemplateAnalytics(templateId: string): Promise<TemplateAnalytics>;
+  getInstitutionTemplateUsage(institutionId: string): Promise<TemplateUsageTracking[]>;
+  
+  // Template Rating
+  rateTemplate(request: RateTemplateRequest): Promise<void>;
+  getTemplateRating(templateId: string): Promise<{ averageRating: number; totalRatings: number }>;
+  
+  // Template Management Utilities
+  initializeDefaultTemplates(): Promise<void>;
+  validateTemplateStructure(template: InsertDegreeProgramTemplate): Promise<{ valid: boolean; errors?: string[] }>;
+  cloneTemplate(templateId: string, newCode: string, institutionId?: string): Promise<DegreeProgramTemplate>;
+  exportTemplate(templateId: string): Promise<any>; // Returns JSON representation
+  importTemplate(templateData: any): Promise<DegreeProgramTemplate>;
 }
 
 export class MemStorage implements IStorage {
@@ -452,6 +535,13 @@ export class MemStorage implements IStorage {
   private setupWizardProgress: Map<string, SetupWizardProgress>;
   private institutionAssets: Map<string, Map<string, string>>; // institutionId -> assetType -> URL
 
+  // Program Template System Storage Maps
+  private degreeProgramTemplates: Map<string, DegreeProgramTemplate>;
+  private templateRequirements: Map<string, TemplateRequirement>;
+  private templateCourses: Map<string, TemplateCourse>;
+  private templateUsageTracking: Map<string, TemplateUsageTracking>;
+  private templateCustomizations: Map<string, TemplateCustomization>;
+
   constructor() {
     this.students = new Map();
     this.courses = new Map();
@@ -494,10 +584,19 @@ export class MemStorage implements IStorage {
     this.setupWizardProgress = new Map();
     this.institutionAssets = new Map();
     
+    // Initialize Program Template System Maps
+    this.degreeProgramTemplates = new Map();
+    this.templateRequirements = new Map();
+    this.templateCourses = new Map();
+    this.templateUsageTracking = new Map();
+    this.templateCustomizations = new Map();
+    
     // Initialize with mock data for business degree requirements
     this.initializeMockData();
     // Initialize achievements catalog
     this.initializeAchievements();
+    // Initialize default degree program templates
+    this.initializeDefaultTemplates();
   }
 
   // Students
@@ -7385,6 +7484,877 @@ export class MemStorage implements IStorage {
 
   async logSecurityIncident(incident: InsertSecurityIncidentLog): Promise<SecurityIncidentLog> {
     return this.createSecurityIncident(incident);
+  }
+
+  // =============================================================================
+  // PROGRAM TEMPLATE SYSTEM IMPLEMENTATION
+  // =============================================================================
+
+  // Template Management
+  async getAllTemplates(): Promise<DegreeProgramTemplate[]> {
+    return Array.from(this.degreeProgramTemplates.values()).filter(template => template.isActive);
+  }
+
+  async getTemplate(templateId: string): Promise<DegreeProgramTemplate | undefined> {
+    return this.degreeProgramTemplates.get(templateId);
+  }
+
+  async getTemplateByCode(code: string): Promise<DegreeProgramTemplate | undefined> {
+    return Array.from(this.degreeProgramTemplates.values()).find(template => template.code === code);
+  }
+
+  async createTemplate(template: InsertDegreeProgramTemplate): Promise<DegreeProgramTemplate> {
+    const id = randomUUID();
+    const newTemplate: DegreeProgramTemplate = {
+      ...template,
+      id,
+      usageCount: 0,
+      rating: 0,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    };
+    
+    this.degreeProgramTemplates.set(id, newTemplate);
+    return newTemplate;
+  }
+
+  async updateTemplate(templateId: string, updates: Partial<InsertDegreeProgramTemplate>): Promise<DegreeProgramTemplate | undefined> {
+    const template = this.degreeProgramTemplates.get(templateId);
+    if (!template) return undefined;
+
+    const updatedTemplate: DegreeProgramTemplate = {
+      ...template,
+      ...updates,
+      updatedAt: new Date()
+    };
+
+    this.degreeProgramTemplates.set(templateId, updatedTemplate);
+    return updatedTemplate;
+  }
+
+  async deleteTemplate(templateId: string): Promise<boolean> {
+    const template = this.degreeProgramTemplates.get(templateId);
+    if (!template) return false;
+
+    // Soft delete by marking as inactive
+    await this.updateTemplate(templateId, { isActive: false });
+    return true;
+  }
+
+  // Template Requirements Management
+  async getTemplateRequirements(templateId: string): Promise<TemplateRequirement[]> {
+    return Array.from(this.templateRequirements.values())
+      .filter(requirement => requirement.templateId === templateId && requirement.isActive)
+      .sort((a, b) => a.sequenceOrder - b.sequenceOrder);
+  }
+
+  async createTemplateRequirement(requirement: InsertTemplateRequirement): Promise<TemplateRequirement> {
+    const id = randomUUID();
+    const newRequirement: TemplateRequirement = {
+      ...requirement,
+      id,
+      isActive: true,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    };
+
+    this.templateRequirements.set(id, newRequirement);
+    return newRequirement;
+  }
+
+  async updateTemplateRequirement(requirementId: string, updates: Partial<InsertTemplateRequirement>): Promise<TemplateRequirement | undefined> {
+    const requirement = this.templateRequirements.get(requirementId);
+    if (!requirement) return undefined;
+
+    const updatedRequirement: TemplateRequirement = {
+      ...requirement,
+      ...updates,
+      updatedAt: new Date()
+    };
+
+    this.templateRequirements.set(requirementId, updatedRequirement);
+    return updatedRequirement;
+  }
+
+  async deleteTemplateRequirement(requirementId: string): Promise<boolean> {
+    const requirement = this.templateRequirements.get(requirementId);
+    if (!requirement) return false;
+
+    await this.updateTemplateRequirement(requirementId, { isActive: false });
+    return true;
+  }
+
+  // Template Courses Management
+  async getTemplateCourses(templateId: string): Promise<TemplateCourse[]> {
+    return Array.from(this.templateCourses.values())
+      .filter(course => course.templateId === templateId && course.isActive)
+      .sort((a, b) => (a.recommendedTerm || 0) - (b.recommendedTerm || 0));
+  }
+
+  async createTemplateCourse(course: InsertTemplateCourse): Promise<TemplateCourse> {
+    const id = randomUUID();
+    const newCourse: TemplateCourse = {
+      ...course,
+      id,
+      isActive: true,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    };
+
+    this.templateCourses.set(id, newCourse);
+    return newCourse;
+  }
+
+  async updateTemplateCourse(courseId: string, updates: Partial<InsertTemplateCourse>): Promise<TemplateCourse | undefined> {
+    const course = this.templateCourses.get(courseId);
+    if (!course) return undefined;
+
+    const updatedCourse: TemplateCourse = {
+      ...course,
+      ...updates,
+      updatedAt: new Date()
+    };
+
+    this.templateCourses.set(courseId, updatedCourse);
+    return updatedCourse;
+  }
+
+  async deleteTemplateCourse(courseId: string): Promise<boolean> {
+    const course = this.templateCourses.get(courseId);
+    if (!course) return false;
+
+    await this.updateTemplateCourse(courseId, { isActive: false });
+    return true;
+  }
+
+  // Template Search and Browsing
+  async searchTemplates(filters: TemplateSearchFilters): Promise<TemplateSearchResult> {
+    let templates = Array.from(this.degreeProgramTemplates.values()).filter(template => template.isActive);
+
+    // Apply filters
+    if (filters.degreeLevel) {
+      templates = templates.filter(t => t.degreeLevel === filters.degreeLevel);
+    }
+    if (filters.category) {
+      templates = templates.filter(t => t.category === filters.category);
+    }
+    if (filters.major) {
+      templates = templates.filter(t => t.major.toLowerCase().includes(filters.major.toLowerCase()));
+    }
+    if (filters.creditRange) {
+      templates = templates.filter(t => 
+        parseFloat(t.totalCreditsRequired.toString()) >= filters.creditRange!.min &&
+        parseFloat(t.totalCreditsRequired.toString()) <= filters.creditRange!.max
+      );
+    }
+    if (filters.tags && filters.tags.length > 0) {
+      templates = templates.filter(t => 
+        filters.tags!.some(tag => t.tags.includes(tag))
+      );
+    }
+    if (filters.difficulty) {
+      templates = templates.filter(t => t.difficulty === filters.difficulty);
+    }
+    if (filters.transferFriendly !== undefined) {
+      templates = templates.filter(t => t.transferFriendly === filters.transferFriendly);
+    }
+
+    // Sort templates
+    templates.sort((a, b) => {
+      const order = filters.sortOrder === "desc" ? -1 : 1;
+      switch (filters.sortBy) {
+        case "usageCount":
+          return (a.usageCount - b.usageCount) * order;
+        case "rating":
+          return ((a.rating || 0) - (b.rating || 0)) * order;
+        case "createdAt":
+          return (a.createdAt.getTime() - b.createdAt.getTime()) * order;
+        case "totalCredits":
+          return (parseFloat(a.totalCreditsRequired.toString()) - parseFloat(b.totalCreditsRequired.toString())) * order;
+        default: // name
+          return a.name.localeCompare(b.name) * order;
+      }
+    });
+
+    // Apply pagination
+    const totalCount = templates.length;
+    const paginatedTemplates = templates.slice(filters.offset, filters.offset + filters.limit);
+
+    // Generate previews
+    const templatePreviews = await Promise.all(
+      paginatedTemplates.map(async (template) => {
+        const preview = await this.getTemplatePreview(template.id);
+        return preview!;
+      })
+    );
+
+    // Generate filter metadata
+    const allTemplates = Array.from(this.degreeProgramTemplates.values()).filter(t => t.isActive);
+    const availableCategories = [...new Set(allTemplates.map(t => t.category))];
+    const availableMajors = [...new Set(allTemplates.map(t => t.major))];
+    const creditValues = allTemplates.map(t => parseFloat(t.totalCreditsRequired.toString()));
+    const creditRanges = { min: Math.min(...creditValues), max: Math.max(...creditValues) };
+    const availableTags = [...new Set(allTemplates.flatMap(t => t.tags))];
+
+    return {
+      templates: templatePreviews,
+      totalCount,
+      filters: {
+        availableCategories,
+        availableMajors,
+        creditRanges,
+        availableTags
+      }
+    };
+  }
+
+  async getTemplatePreview(templateId: string): Promise<TemplatePreview | undefined> {
+    const template = await this.getTemplate(templateId);
+    if (!template) return undefined;
+
+    const requirements = await this.getTemplateRequirements(templateId);
+    const courses = await this.getTemplateCourses(templateId);
+
+    // Calculate requirement summary
+    const coreCredits = requirements
+      .filter(r => r.requirementType === "core")
+      .reduce((sum, r) => sum + parseFloat(r.creditValueRequired.toString()), 0);
+    
+    const electiveCredits = requirements
+      .filter(r => r.requirementType === "elective")
+      .reduce((sum, r) => sum + parseFloat(r.creditValueRequired.toString()), 0);
+
+    const specialRequirements = requirements
+      .filter(r => r.clinicalHours > 0 || r.internshipRequired || r.capstoneRequired)
+      .map(r => r.title);
+
+    // Calculate course summary
+    const exampleCourses = courses.slice(0, 5); // First 5 courses as examples
+    const subjectAreas = [...new Set(courses.map(c => c.subject))];
+
+    return {
+      template,
+      requirementSummary: {
+        totalRequirements: requirements.length,
+        coreCredits,
+        electiveCredits,
+        specialRequirements
+      },
+      courseSummary: {
+        totalCourses: courses.length,
+        exampleCourses,
+        subjectAreas
+      }
+    };
+  }
+
+  async getTemplateWithDetails(templateId: string): Promise<TemplateWithDetails | undefined> {
+    const template = await this.getTemplate(templateId);
+    if (!template) return undefined;
+
+    const requirements = await this.getTemplateRequirements(templateId);
+    const courses = await this.getTemplateCourses(templateId);
+    const usage = await this.getTemplateUsage(templateId);
+
+    // Calculate usage stats
+    const totalUsage = usage.length;
+    const recentUsage = usage.filter(u => 
+      u.actionTimestamp.getTime() > Date.now() - (30 * 24 * 60 * 60 * 1000) // Last 30 days
+    ).length;
+    const ratings = usage.filter(u => u.rating).map(u => u.rating!);
+    const averageRating = ratings.length > 0 ? ratings.reduce((a, b) => a + b, 0) / ratings.length : 0;
+    const customizations = usage.filter(u => u.action === "customized").length;
+
+    return {
+      ...template,
+      requirements,
+      courses,
+      usageStats: {
+        totalUsage,
+        recentUsage,
+        averageRating,
+        customizations
+      }
+    };
+  }
+
+  async getPopularTemplates(limit = 10): Promise<TemplatePreview[]> {
+    const templates = Array.from(this.degreeProgramTemplates.values())
+      .filter(t => t.isActive)
+      .sort((a, b) => b.usageCount - a.usageCount)
+      .slice(0, limit);
+
+    return Promise.all(templates.map(t => this.getTemplatePreview(t.id))).then(previews => 
+      previews.filter(p => p !== undefined) as TemplatePreview[]
+    );
+  }
+
+  async getTemplatesByCategory(category: string): Promise<TemplatePreview[]> {
+    const templates = Array.from(this.degreeProgramTemplates.values())
+      .filter(t => t.isActive && t.category === category)
+      .sort((a, b) => a.name.localeCompare(b.name));
+
+    return Promise.all(templates.map(t => this.getTemplatePreview(t.id))).then(previews => 
+      previews.filter(p => p !== undefined) as TemplatePreview[]
+    );
+  }
+
+  async getTemplatesByDegreeLevel(degreeLevel: string): Promise<TemplatePreview[]> {
+    const templates = Array.from(this.degreeProgramTemplates.values())
+      .filter(t => t.isActive && t.degreeLevel === degreeLevel)
+      .sort((a, b) => a.name.localeCompare(b.name));
+
+    return Promise.all(templates.map(t => this.getTemplatePreview(t.id))).then(previews => 
+      previews.filter(p => p !== undefined) as TemplatePreview[]
+    );
+  }
+
+  // Template Application
+  async applyTemplate(request: ApplyTemplateRequest): Promise<TemplateApplicationResult> {
+    const template = await this.getTemplate(request.templateId);
+    if (!template) {
+      return {
+        success: false,
+        errors: ["Template not found"]
+      };
+    }
+
+    try {
+      // Create degree program from template
+      const programData: InsertDegreeProgram = {
+        tenantId: request.institutionId,
+        code: request.programOverrides?.code || template.code,
+        name: request.programOverrides?.name || template.name,
+        degreeLevel: template.degreeLevel,
+        major: template.major,
+        concentration: template.concentration,
+        academicSystem: template.academicSystem,
+        creditSystem: template.creditSystem,
+        totalCreditsRequired: template.totalCreditsRequired,
+        requirementsSpec: request.customizations?.requirementsSpec || template.requirementsSpec,
+        catalogYear: request.programOverrides?.catalogYear || "2024-2025",
+        version: 1,
+        effectiveDate: new Date(request.programOverrides?.effectiveDate || Date.now()),
+        description: template.description,
+        isActive: true,
+        metadata: {
+          sourceTemplateId: template.id,
+          customizations: request.customizations
+        }
+      };
+
+      // In a real implementation, this would create a degree program
+      // For now, we'll simulate success
+      const createdProgramId = randomUUID();
+
+      // Track usage
+      await this.trackTemplateUsage({
+        templateId: request.templateId,
+        institutionId: request.institutionId,
+        action: "applied",
+        originalProgramId: createdProgramId,
+        customizations: request.customizations || {},
+        customizationLevel: request.customizations ? "moderate" : "none"
+      });
+
+      // Update template usage count
+      await this.updateTemplate(request.templateId, {
+        usageCount: template.usageCount + 1
+      });
+
+      return {
+        success: true,
+        createdProgramId,
+        warnings: []
+      };
+    } catch (error) {
+      return {
+        success: false,
+        errors: [error instanceof Error ? error.message : "Failed to apply template"]
+      };
+    }
+  }
+
+  async previewTemplateApplication(templateId: string, institutionId: string): Promise<{ warnings: string[]; conflicts: string[] }> {
+    const template = await this.getTemplate(templateId);
+    if (!template) {
+      return { warnings: [], conflicts: ["Template not found"] };
+    }
+
+    const warnings: string[] = [];
+    const conflicts: string[] = [];
+
+    // Check for existing programs with same code
+    // In a real implementation, this would check the institution's existing programs
+    
+    // Check for course conflicts
+    const templateCourses = await this.getTemplateCourses(templateId);
+    // In a real implementation, check against institution's course catalog
+
+    if (templateCourses.length === 0) {
+      warnings.push("This template has no predefined courses. You'll need to create courses manually.");
+    }
+
+    return { warnings, conflicts };
+  }
+
+  // Template Customization
+  async customizeTemplate(request: CustomizeTemplateRequest): Promise<TemplateCustomizationResult> {
+    const template = await this.getTemplate(request.templateId);
+    if (!template) {
+      return {
+        success: false,
+        errors: ["Template not found"]
+      };
+    }
+
+    try {
+      const customizationId = randomUUID();
+      const customization: TemplateCustomization = {
+        id: customizationId,
+        templateId: request.templateId,
+        institutionId: request.institutionId,
+        name: request.customizationName,
+        description: request.description,
+        customRequirementsSpec: template.requirementsSpec, // Start with original
+        customRecommendedSequence: template.recommendedSequence,
+        customizations: request.modifications,
+        isActive: true,
+        appliedToProgramId: null,
+        createdBy: "system", // In real implementation, use actual user ID
+        lastModifiedBy: null,
+        createdAt: new Date(),
+        updatedAt: new Date()
+      };
+
+      this.templateCustomizations.set(customizationId, customization);
+
+      // Track customization
+      await this.trackTemplateUsage({
+        templateId: request.templateId,
+        institutionId: request.institutionId,
+        action: "customized",
+        customizations: request.modifications,
+        customizationLevel: "moderate"
+      });
+
+      return {
+        success: true,
+        customizationId,
+        customization,
+        warnings: []
+      };
+    } catch (error) {
+      return {
+        success: false,
+        errors: [error instanceof Error ? error.message : "Failed to customize template"]
+      };
+    }
+  }
+
+  async getTemplateCustomizations(institutionId: string, templateId?: string): Promise<TemplateCustomization[]> {
+    return Array.from(this.templateCustomizations.values())
+      .filter(customization => 
+        customization.institutionId === institutionId &&
+        customization.isActive &&
+        (!templateId || customization.templateId === templateId)
+      )
+      .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
+  }
+
+  async applyTemplateCustomization(customizationId: string): Promise<TemplateApplicationResult> {
+    const customization = this.templateCustomizations.get(customizationId);
+    if (!customization) {
+      return {
+        success: false,
+        errors: ["Customization not found"]
+      };
+    }
+
+    const applyRequest: ApplyTemplateRequest = {
+      templateId: customization.templateId,
+      institutionId: customization.institutionId,
+      customizations: {
+        requirementsSpec: customization.customRequirementsSpec,
+        recommendedSequence: customization.customRecommendedSequence
+      }
+    };
+
+    const result = await this.applyTemplate(applyRequest);
+    
+    if (result.success && result.createdProgramId) {
+      // Mark customization as applied
+      const updatedCustomization: TemplateCustomization = {
+        ...customization,
+        appliedToProgramId: result.createdProgramId,
+        updatedAt: new Date()
+      };
+      this.templateCustomizations.set(customizationId, updatedCustomization);
+    }
+
+    return result;
+  }
+
+  async deleteTemplateCustomization(customizationId: string): Promise<boolean> {
+    const customization = this.templateCustomizations.get(customizationId);
+    if (!customization) return false;
+
+    const updatedCustomization: TemplateCustomization = {
+      ...customization,
+      isActive: false,
+      updatedAt: new Date()
+    };
+    this.templateCustomizations.set(customizationId, updatedCustomization);
+    return true;
+  }
+
+  // Template Usage Tracking
+  async trackTemplateUsage(tracking: InsertTemplateUsageTracking): Promise<TemplateUsageTracking> {
+    const id = randomUUID();
+    const usageRecord: TemplateUsageTracking = {
+      ...tracking,
+      id,
+      actionTimestamp: new Date(),
+      createdAt: new Date()
+    };
+
+    this.templateUsageTracking.set(id, usageRecord);
+    return usageRecord;
+  }
+
+  async getTemplateUsage(templateId: string): Promise<TemplateUsageTracking[]> {
+    return Array.from(this.templateUsageTracking.values())
+      .filter(usage => usage.templateId === templateId)
+      .sort((a, b) => b.actionTimestamp.getTime() - a.actionTimestamp.getTime());
+  }
+
+  async getTemplateAnalytics(templateId: string): Promise<TemplateAnalytics> {
+    const template = await this.getTemplate(templateId);
+    const usage = await this.getTemplateUsage(templateId);
+
+    if (!template) {
+      throw new Error("Template not found");
+    }
+
+    const applications = usage.filter(u => u.action === "applied");
+    const ratings = usage.filter(u => u.rating).map(u => u.rating!);
+    const customizations = usage.filter(u => u.action === "customized");
+
+    const institutionBreakdown = new Map<string, { name: string; applications: number; customizations: number; lastUsed: Date }>();
+    
+    applications.forEach(app => {
+      const existing = institutionBreakdown.get(app.institutionId) || { name: app.institutionId, applications: 0, customizations: 0, lastUsed: new Date(0) };
+      existing.applications++;
+      if (app.actionTimestamp > existing.lastUsed) {
+        existing.lastUsed = app.actionTimestamp;
+      }
+      institutionBreakdown.set(app.institutionId, existing);
+    });
+
+    customizations.forEach(custom => {
+      const existing = institutionBreakdown.get(custom.institutionId) || { name: custom.institutionId, applications: 0, customizations: 0, lastUsed: new Date(0) };
+      existing.customizations++;
+      if (custom.actionTimestamp > existing.lastUsed) {
+        existing.lastUsed = custom.actionTimestamp;
+      }
+      institutionBreakdown.set(custom.institutionId, existing);
+    });
+
+    // Popular modifications analysis
+    const modificationTypes = new Map<string, number>();
+    customizations.forEach(custom => {
+      Object.keys(custom.customizations).forEach(modType => {
+        modificationTypes.set(modType, (modificationTypes.get(modType) || 0) + 1);
+      });
+    });
+
+    const popularModifications = Array.from(modificationTypes.entries())
+      .map(([type, count]) => ({
+        type,
+        count,
+        percentage: Math.round((count / customizations.length) * 100)
+      }))
+      .sort((a, b) => b.count - a.count);
+
+    return {
+      templateId,
+      templateName: template.name,
+      usageStats: {
+        totalApplications: applications.length,
+        uniqueInstitutions: institutionBreakdown.size,
+        averageRating: ratings.length > 0 ? ratings.reduce((a, b) => a + b, 0) / ratings.length : 0,
+        totalRatings: ratings.length
+      },
+      customizationStats: {
+        totalCustomizations: customizations.length,
+        popularModifications
+      },
+      institutionBreakdown: Array.from(institutionBreakdown.values()).map(inst => ({
+        institutionName: inst.name,
+        applicationsCount: inst.applications,
+        customizationsCount: inst.customizations,
+        lastUsed: inst.lastUsed.toISOString()
+      }))
+    };
+  }
+
+  async getInstitutionTemplateUsage(institutionId: string): Promise<TemplateUsageTracking[]> {
+    return Array.from(this.templateUsageTracking.values())
+      .filter(usage => usage.institutionId === institutionId)
+      .sort((a, b) => b.actionTimestamp.getTime() - a.actionTimestamp.getTime());
+  }
+
+  // Template Rating
+  async rateTemplate(request: RateTemplateRequest): Promise<void> {
+    await this.trackTemplateUsage({
+      templateId: request.templateId,
+      institutionId: request.institutionId,
+      action: "rated",
+      rating: request.rating,
+      feedback: request.feedback,
+      customizations: {},
+      customizationLevel: "none"
+    });
+
+    // Update template's average rating
+    const usage = await this.getTemplateUsage(request.templateId);
+    const ratings = usage.filter(u => u.rating).map(u => u.rating!);
+    const averageRating = ratings.length > 0 ? ratings.reduce((a, b) => a + b, 0) / ratings.length : 0;
+
+    await this.updateTemplate(request.templateId, {
+      rating: averageRating
+    });
+  }
+
+  async getTemplateRating(templateId: string): Promise<{ averageRating: number; totalRatings: number }> {
+    const usage = await this.getTemplateUsage(templateId);
+    const ratings = usage.filter(u => u.rating).map(u => u.rating!);
+    
+    return {
+      averageRating: ratings.length > 0 ? ratings.reduce((a, b) => a + b, 0) / ratings.length : 0,
+      totalRatings: ratings.length
+    };
+  }
+
+  // Template Management Utilities
+  async initializeDefaultTemplates(): Promise<void> {
+    // Only initialize if no templates exist
+    if (this.degreeProgramTemplates.size > 0) return;
+
+    for (const templateData of ALL_DEGREE_TEMPLATES) {
+      const template = await this.createTemplate(templateData);
+      
+      // Generate and create requirements
+      const requirements = generateTemplateRequirements(templateData);
+      for (const req of requirements) {
+        req.templateId = template.id;
+        await this.createTemplateRequirement(req);
+      }
+
+      // Generate and create courses
+      const courses = generateTemplateCourses(templateData);
+      for (const course of courses) {
+        course.templateId = template.id;
+        await this.createTemplateCourse(course);
+      }
+    }
+  }
+
+  async validateTemplateStructure(template: InsertDegreeProgramTemplate): Promise<{ valid: boolean; errors?: string[] }> {
+    const errors: string[] = [];
+
+    // Validate required fields
+    if (!template.code || template.code.length < 3) {
+      errors.push("Template code must be at least 3 characters");
+    }
+    if (!template.name || template.name.length < 5) {
+      errors.push("Template name must be at least 5 characters");
+    }
+    if (parseFloat(template.totalCreditsRequired.toString()) < 15) {
+      errors.push("Total credits must be at least 15");
+    }
+
+    // Validate requirements spec structure
+    if (!template.requirementsSpec || typeof template.requirementsSpec !== 'object') {
+      errors.push("Requirements specification is required");
+    }
+
+    // Validate recommended sequence
+    if (!template.recommendedSequence || typeof template.recommendedSequence !== 'object') {
+      errors.push("Recommended sequence is required");
+    }
+
+    return {
+      valid: errors.length === 0,
+      errors: errors.length > 0 ? errors : undefined
+    };
+  }
+
+  async cloneTemplate(templateId: string, newCode: string, institutionId?: string): Promise<DegreeProgramTemplate> {
+    const originalTemplate = await this.getTemplate(templateId);
+    if (!originalTemplate) {
+      throw new Error("Template not found");
+    }
+
+    const clonedTemplate: InsertDegreeProgramTemplate = {
+      ...originalTemplate,
+      code: newCode,
+      name: `${originalTemplate.name} (Copy)`,
+      usageCount: 0,
+      rating: 0,
+      isPublic: false, // Cloned templates are private by default
+      createdBy: institutionId || "system"
+    };
+
+    const newTemplate = await this.createTemplate(clonedTemplate);
+
+    // Clone requirements and courses
+    const requirements = await this.getTemplateRequirements(templateId);
+    const courses = await this.getTemplateCourses(templateId);
+
+    for (const req of requirements) {
+      const clonedReq: InsertTemplateRequirement = {
+        ...req,
+        templateId: newTemplate.id
+      };
+      await this.createTemplateRequirement(clonedReq);
+    }
+
+    for (const course of courses) {
+      const clonedCourse: InsertTemplateCourse = {
+        ...course,
+        templateId: newTemplate.id
+      };
+      await this.createTemplateCourse(clonedCourse);
+    }
+
+    return newTemplate;
+  }
+
+  async exportTemplate(templateId: string): Promise<any> {
+    const template = await this.getTemplateWithDetails(templateId);
+    if (!template) {
+      throw new Error("Template not found");
+    }
+
+    return {
+      template: {
+        code: template.code,
+        name: template.name,
+        description: template.description,
+        degreeLevel: template.degreeLevel,
+        major: template.major,
+        concentration: template.concentration,
+        totalCreditsRequired: template.totalCreditsRequired,
+        academicSystem: template.academicSystem,
+        creditSystem: template.creditSystem,
+        category: template.category,
+        subcategory: template.subcategory,
+        tags: template.tags,
+        difficulty: template.difficulty,
+        duration: template.duration,
+        transferFriendly: template.transferFriendly,
+        requirementsSpec: template.requirementsSpec,
+        recommendedSequence: template.recommendedSequence
+      },
+      requirements: template.requirements,
+      courses: template.courses,
+      exportedAt: new Date().toISOString(),
+      version: "1.0"
+    };
+  }
+
+  async importTemplate(templateData: any): Promise<DegreeProgramTemplate> {
+    // Validate import data structure
+    if (!templateData.template || !templateData.template.code) {
+      throw new Error("Invalid template data: missing template or code");
+    }
+
+    const importedTemplate: InsertDegreeProgramTemplate = {
+      code: templateData.template.code,
+      name: templateData.template.name,
+      description: templateData.template.description,
+      degreeLevel: templateData.template.degreeLevel,
+      major: templateData.template.major,
+      concentration: templateData.template.concentration,
+      totalCreditsRequired: templateData.template.totalCreditsRequired,
+      academicSystem: templateData.template.academicSystem || "semester",
+      creditSystem: templateData.template.creditSystem || "credit_hours",
+      category: templateData.template.category,
+      subcategory: templateData.template.subcategory,
+      tags: templateData.template.tags || [],
+      difficulty: templateData.template.difficulty || "standard",
+      duration: templateData.template.duration,
+      transferFriendly: templateData.template.transferFriendly || true,
+      requirementsSpec: templateData.template.requirementsSpec,
+      recommendedSequence: templateData.template.recommendedSequence,
+      isPublic: false, // Imported templates are private by default
+      customizable: true,
+      accreditationBodies: [],
+      industryStandards: [],
+      createdBy: "import"
+    };
+
+    const newTemplate = await this.createTemplate(importedTemplate);
+
+    // Import requirements if present
+    if (templateData.requirements && Array.isArray(templateData.requirements)) {
+      for (const req of templateData.requirements) {
+        const importedReq: InsertTemplateRequirement = {
+          templateId: newTemplate.id,
+          requirementType: req.requirementType,
+          category: req.category,
+          title: req.title,
+          description: req.description,
+          creditValueRequired: req.creditValueRequired,
+          creditSystem: req.creditSystem || "credit_hours",
+          requiredCourses: req.requiredCourses || [],
+          courseSubjects: req.courseSubjects || [],
+          courseLevels: req.courseLevels || [],
+          minGradeRequired: req.minGradeRequired || "D",
+          maxCourses: req.maxCourses,
+          minCourses: req.minCourses,
+          prerequisiteRequirements: req.prerequisiteRequirements || [],
+          sequenceOrder: req.sequenceOrder,
+          recommendedTerms: req.recommendedTerms || [],
+          isFlexible: req.isFlexible !== false,
+          clinicalHours: req.clinicalHours || 0,
+          labHours: req.labHours || 0,
+          internshipRequired: req.internshipRequired || false,
+          capstoneRequired: req.capstoneRequired || false
+        };
+        await this.createTemplateRequirement(importedReq);
+      }
+    }
+
+    // Import courses if present
+    if (templateData.courses && Array.isArray(templateData.courses)) {
+      for (const course of templateData.courses) {
+        const importedCourse: InsertTemplateCourse = {
+          templateId: newTemplate.id,
+          requirementId: course.requirementId,
+          courseCode: course.courseCode,
+          title: course.title,
+          description: course.description,
+          creditValue: course.creditValue,
+          creditSystem: course.creditSystem || "credit_hours",
+          prerequisites: course.prerequisites || [],
+          corequisites: course.corequisites || [],
+          subject: course.subject,
+          level: course.level,
+          courseType: course.courseType || "standard",
+          clinicalHours: course.clinicalHours || 0,
+          labHours: course.labHours || 0,
+          specialRequirements: course.specialRequirements || [],
+          recommendedTerm: course.recommendedTerm,
+          isRequired: course.isRequired !== false,
+          alternativeTo: course.alternativeTo || []
+        };
+        await this.createTemplateCourse(importedCourse);
+      }
+    }
+
+    return newTemplate;
   }
 }
 

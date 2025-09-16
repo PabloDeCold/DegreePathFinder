@@ -397,6 +397,205 @@ export const studentAchievements = pgTable("student_achievements", {
   unlockedAt: timestamp("unlocked_at").defaultNow(),
 });
 
+// Program Template System - Universal degree program templates
+
+// Degree Program Templates table - pre-configured degree program templates
+export const degreeProgramTemplates = pgTable("degree_program_templates", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  
+  // Template Identity
+  code: text("code").notNull().unique(), // "AA-LIBERAL-ARTS", "BS-COMPUTER-SCIENCE", etc.
+  name: text("name").notNull(), // "Associate of Arts - Liberal Arts"
+  description: text("description").notNull(),
+  
+  // Academic Classification
+  degreeLevel: text("degree_level").notNull(), // AA, AS, BA, BS, BFA, BSN, MA, MS, MEd, MBA, PhD, JD
+  major: text("major").notNull(), // Computer Science, Business Administration, Liberal Arts
+  concentration: text("concentration"), // Optional specialization
+  
+  // Template Configuration
+  totalCreditsRequired: decimal("total_credits_required", { precision: 4, scale: 1 }).notNull(),
+  academicSystem: text("academic_system").notNull().default("semester"), // semester, quarter, trimester
+  creditSystem: text("credit_system").notNull().default("credit_hours"), // credit_hours, units
+  
+  // Template Structure - JSON specification of requirements
+  requirementsSpec: jsonb("requirements_spec").notNull(), // Detailed requirement structure
+  recommendedSequence: jsonb("recommended_sequence").notNull(), // Suggested course sequence by term
+  
+  // Template Metadata
+  category: text("category").notNull(), // Liberal Arts, STEM, Business, Healthcare, etc.
+  subcategory: text("subcategory"), // More specific categorization
+  tags: text("tags").array().notNull().default([]), // Searchable tags
+  difficulty: text("difficulty").notNull().default("standard"), // standard, accelerated, intensive
+  duration: text("duration").notNull(), // "2 years", "4 years", "1.5 years"
+  
+  // Customization and Usage
+  isPublic: boolean("is_public").notNull().default(true), // Available to all institutions
+  customizable: boolean("customizable").notNull().default(true), // Can be modified by institutions
+  usageCount: integer("usage_count").notNull().default(0), // Times this template has been used
+  rating: decimal("rating", { precision: 2, scale: 1 }).default(0), // Average rating from institutions
+  
+  // Accreditation and Standards
+  accreditationBodies: text("accreditation_bodies").array().default([]), // ABET, AACSB, etc.
+  industryStandards: text("industry_standards").array().default([]), // Industry requirements this meets
+  transferFriendly: boolean("transfer_friendly").notNull().default(true), // Designed for credit transfer
+  
+  // Administrative
+  createdBy: varchar("created_by").notNull().default("system"), // Who created this template
+  isActive: boolean("is_active").notNull().default(true),
+  version: integer("version").notNull().default(1),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Template Requirements - specific requirements within degree templates
+export const templateRequirements = pgTable("template_requirements", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  templateId: varchar("template_id").notNull().references(() => degreeProgramTemplates.id),
+  
+  // Requirement Definition
+  requirementType: text("requirement_type").notNull(), // core, elective, major, general_ed, clinical, practicum, capstone
+  category: text("category").notNull(), // Core Courses, Major Electives, General Education, etc.
+  title: text("title").notNull(), // "Core Computer Science Courses"
+  description: text("description").notNull(),
+  
+  // Credit Configuration
+  creditValueRequired: decimal("credit_value_required", { precision: 4, scale: 1 }).notNull(),
+  creditSystem: text("credit_system").notNull().default("credit_hours"),
+  
+  // Course Selection Criteria
+  requiredCourses: text("required_courses").array().default([]), // Specific course codes (if pre-defined)
+  courseSubjects: text("course_subjects").array().default([]), // Subject areas (MATH, ENGL, etc.)
+  courseLevels: text("course_levels").array().default([]), // Course levels (100, 200, 300, 400, graduate)
+  
+  // Constraints and Rules
+  minGradeRequired: text("min_grade_required").default("D"), // Minimum grade to satisfy requirement
+  maxCourses: integer("max_courses"), // Maximum number of courses for this requirement
+  minCourses: integer("min_courses"), // Minimum number of courses required
+  prerequisiteRequirements: text("prerequisite_requirements").array().default([]), // Other requirement IDs that must be completed first
+  
+  // Sequence and Timing
+  sequenceOrder: integer("sequence_order").notNull(), // Order in which this should be completed
+  recommendedTerms: text("recommended_terms").array().default([]), // When this should typically be taken
+  isFlexible: boolean("is_flexible").notNull().default(true), // Can timing be adjusted
+  
+  // Special Attributes
+  clinicalHours: integer("clinical_hours").default(0), // Required clinical hours
+  labHours: integer("lab_hours").default(0), // Required lab hours
+  internshipRequired: boolean("internship_required").notNull().default(false),
+  capstoneRequired: boolean("capstone_required").notNull().default(false),
+  
+  // Administrative
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Template Courses - example courses that fit within template requirements
+export const templateCourses = pgTable("template_courses", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  templateId: varchar("template_id").notNull().references(() => degreeProgramTemplates.id),
+  requirementId: varchar("requirement_id").references(() => templateRequirements.id), // Optional link to specific requirement
+  
+  // Course Identity
+  courseCode: text("course_code").notNull(), // MATH101, ENGL200, CS350, etc.
+  title: text("title").notNull(),
+  description: text("description").notNull(),
+  
+  // Credit Information
+  creditValue: decimal("credit_value", { precision: 3, scale: 1 }).notNull(),
+  creditSystem: text("credit_system").notNull().default("credit_hours"),
+  
+  // Course Relationships
+  prerequisites: text("prerequisites").array().default([]), // Course codes that are prerequisites
+  corequisites: text("corequisites").array().default([]), // Courses taken simultaneously
+  
+  // Classification
+  subject: text("subject").notNull(), // MATH, ENGL, CS, etc.
+  level: integer("level").notNull(), // 100, 200, 300, 400, 500+
+  courseType: text("course_type").notNull().default("standard"), // standard, lab, clinical, practicum, capstone
+  
+  // Special Requirements
+  clinicalHours: integer("clinical_hours").default(0),
+  labHours: integer("lab_hours").default(0),
+  specialRequirements: text("special_requirements").array().default([]),
+  
+  // Sequencing Information
+  recommendedTerm: integer("recommended_term"), // 1st semester, 2nd semester, etc.
+  isRequired: boolean("is_required").notNull().default(true), // vs. optional/elective
+  alternativeTo: text("alternative_to").array().default([]), // Course codes this can replace
+  
+  // Administrative
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Template Usage Tracking - analytics on template adoption and customization
+export const templateUsageTracking = pgTable("template_usage_tracking", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  templateId: varchar("template_id").notNull().references(() => degreeProgramTemplates.id),
+  institutionId: varchar("institution_id").notNull().references(() => institutions.id),
+  
+  // Usage Details
+  action: text("action").notNull(), // viewed, customized, applied, rated
+  originalProgramId: varchar("original_program_id").references(() => degreePrograms.id), // Program created from template
+  
+  // Customization Tracking
+  customizations: jsonb("customizations").default({}), // What changes were made to the template
+  customizationLevel: text("customization_level").notNull().default("none"), // none, minor, moderate, major
+  
+  // Feedback and Rating
+  rating: integer("rating"), // 1-5 star rating
+  feedback: text("feedback"), // User feedback about the template
+  
+  // Session Information
+  userId: varchar("user_id").references(() => users.id), // User who performed the action
+  sessionData: jsonb("session_data").default({}), // Additional session context
+  
+  // Timing
+  actionTimestamp: timestamp("action_timestamp").defaultNow(),
+  sessionDuration: integer("session_duration"), // How long spent with template (seconds)
+  
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => {
+  return {
+    templateInstitutionIndex: unique("template_institution_usage").on(table.templateId, table.institutionId),
+  };
+});
+
+// Template Customizations - saved customized versions of templates by institution
+export const templateCustomizations = pgTable("template_customizations", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  templateId: varchar("template_id").notNull().references(() => degreeProgramTemplates.id),
+  institutionId: varchar("institution_id").notNull().references(() => institutions.id),
+  
+  // Customization Identity
+  name: text("name").notNull(), // Custom name for this variation
+  description: text("description"), // Why this customization was made
+  
+  // Customized Structure
+  customRequirementsSpec: jsonb("custom_requirements_spec").notNull(), // Modified requirements
+  customRecommendedSequence: jsonb("custom_recommended_sequence").notNull(), // Modified sequence
+  customizations: jsonb("customizations").notNull(), // Detailed list of changes made
+  
+  // Status and Usage
+  isActive: boolean("is_active").notNull().default(true),
+  appliedToProgramId: varchar("applied_to_program_id").references(() => degreePrograms.id), // If used to create a program
+  
+  // Administrative
+  createdBy: varchar("created_by").notNull().references(() => users.id),
+  lastModifiedBy: varchar("last_modified_by").references(() => users.id),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => {
+  return {
+    uniqueCustomizationPerTemplate: unique("unique_customization_per_template").on(table.templateId, table.institutionId, table.name),
+  };
+});
+
 // Create insert schemas for new tables
 
 // Institution schemas
@@ -2776,4 +2975,323 @@ export interface SetupWizardUpdateResponse {
   institutionId: string;
   currentStep: string;
   message?: string;
+}
+
+// =============================================================================
+// PROGRAM TEMPLATE SYSTEM - SCHEMAS AND TYPES
+// =============================================================================
+
+// Insert schemas for template tables
+export const insertDegreeProgramTemplateSchema = createInsertSchema(degreeProgramTemplates).omit({
+  id: true,
+  usageCount: true,
+  rating: true,
+  createdAt: true,
+  updatedAt: true,
+}).extend({
+  // Custom validation for template fields
+  degreeLevel: z.enum(["AA", "AS", "BA", "BS", "BFA", "BSN", "MA", "MS", "MEd", "MBA", "JD", "PhD"]),
+  category: z.enum(["Liberal Arts", "STEM", "Business", "Healthcare", "Education", "Engineering", "Arts", "Social Sciences"]),
+  difficulty: z.enum(["standard", "accelerated", "intensive"]),
+  tags: z.array(z.string()).min(1, "At least one tag required"),
+  totalCreditsRequired: z.number().min(15).max(200),
+});
+
+export const insertTemplateRequirementSchema = createInsertSchema(templateRequirements).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+}).extend({
+  requirementType: z.enum(["core", "elective", "major", "general_ed", "clinical", "practicum", "capstone", "thesis"]),
+  creditValueRequired: z.number().min(1).max(50),
+  sequenceOrder: z.number().min(1).max(20),
+});
+
+export const insertTemplateCourseSchema = createInsertSchema(templateCourses).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+}).extend({
+  creditValue: z.number().min(0.5).max(12),
+  level: z.number().min(100).max(800),
+  courseType: z.enum(["standard", "lab", "clinical", "practicum", "capstone", "thesis"]),
+});
+
+export const insertTemplateUsageTrackingSchema = createInsertSchema(templateUsageTracking).omit({
+  id: true,
+  createdAt: true,
+}).extend({
+  action: z.enum(["viewed", "customized", "applied", "rated", "shared"]),
+  customizationLevel: z.enum(["none", "minor", "moderate", "major"]),
+  rating: z.number().min(1).max(5).optional(),
+});
+
+export const insertTemplateCustomizationSchema = createInsertSchema(templateCustomizations).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// Template browsing and filtering schemas
+export const templateSearchFiltersSchema = z.object({
+  degreeLevel: z.enum(["AA", "AS", "BA", "BS", "BFA", "BSN", "MA", "MS", "MEd", "MBA", "JD", "PhD"]).optional(),
+  category: z.enum(["Liberal Arts", "STEM", "Business", "Healthcare", "Education", "Engineering", "Arts", "Social Sciences"]).optional(),
+  major: z.string().optional(),
+  creditRange: z.object({
+    min: z.number().min(15).max(200),
+    max: z.number().min(15).max(200),
+  }).optional(),
+  tags: z.array(z.string()).optional(),
+  difficulty: z.enum(["standard", "accelerated", "intensive"]).optional(),
+  duration: z.string().optional(),
+  transferFriendly: z.boolean().optional(),
+  sortBy: z.enum(["name", "usageCount", "rating", "createdAt", "totalCredits"]).default("name"),
+  sortOrder: z.enum(["asc", "desc"]).default("asc"),
+  limit: z.number().min(1).max(100).default(20),
+  offset: z.number().min(0).default(0),
+});
+
+// Template application schema
+export const applyTemplateSchema = z.object({
+  templateId: z.string(),
+  institutionId: z.string(),
+  customizations: z.record(z.any()).optional(),
+  programOverrides: z.object({
+    code: z.string().optional(),
+    name: z.string().optional(),
+    catalogYear: z.string().optional(),
+    effectiveDate: z.string().optional(),
+  }).optional(),
+});
+
+// Template customization schema
+export const customizeTemplateSchema = z.object({
+  templateId: z.string(),
+  institutionId: z.string(),
+  customizationName: z.string().min(1, "Customization name required"),
+  description: z.string().optional(),
+  modifications: z.object({
+    requirements: z.array(z.object({
+      action: z.enum(["add", "modify", "remove"]),
+      requirementId: z.string().optional(),
+      data: z.record(z.any()).optional(),
+    })).optional(),
+    courses: z.array(z.object({
+      action: z.enum(["add", "modify", "remove"]),
+      courseId: z.string().optional(),
+      data: z.record(z.any()).optional(),
+    })).optional(),
+    sequence: z.record(z.any()).optional(),
+    credits: z.object({
+      totalCreditsRequired: z.number().optional(),
+    }).optional(),
+  }),
+});
+
+// Template rating schema
+export const rateTemplateSchema = z.object({
+  templateId: z.string(),
+  institutionId: z.string(),
+  rating: z.number().min(1).max(5),
+  feedback: z.string().optional(),
+});
+
+// =============================================================================
+// PROGRAM TEMPLATE TYPES
+// =============================================================================
+
+// Template table types
+export type DegreeProgramTemplate = typeof degreeProgramTemplates.$inferSelect;
+export type InsertDegreeProgramTemplate = z.infer<typeof insertDegreeProgramTemplateSchema>;
+
+export type TemplateRequirement = typeof templateRequirements.$inferSelect;
+export type InsertTemplateRequirement = z.infer<typeof insertTemplateRequirementSchema>;
+
+export type TemplateCourse = typeof templateCourses.$inferSelect;
+export type InsertTemplateCourse = z.infer<typeof insertTemplateCourseSchema>;
+
+export type TemplateUsageTracking = typeof templateUsageTracking.$inferSelect;
+export type InsertTemplateUsageTracking = z.infer<typeof insertTemplateUsageTrackingSchema>;
+
+export type TemplateCustomization = typeof templateCustomizations.$inferSelect;
+export type InsertTemplateCustomization = z.infer<typeof insertTemplateCustomizationSchema>;
+
+// Complex template types
+export interface TemplateWithDetails extends DegreeProgramTemplate {
+  requirements: TemplateRequirement[];
+  courses: TemplateCourse[];
+  usageStats: {
+    totalUsage: number;
+    recentUsage: number;
+    averageRating: number;
+    customizations: number;
+  };
+}
+
+export interface TemplatePreview {
+  template: DegreeProgramTemplate;
+  requirementSummary: {
+    totalRequirements: number;
+    coreCredits: number;
+    electiveCredits: number;
+    specialRequirements: string[];
+  };
+  courseSummary: {
+    totalCourses: number;
+    exampleCourses: TemplateCourse[];
+    subjectAreas: string[];
+  };
+}
+
+export interface TemplateSearchResult {
+  templates: TemplatePreview[];
+  totalCount: number;
+  filters: {
+    availableCategories: string[];
+    availableMajors: string[];
+    creditRanges: { min: number; max: number };
+    availableTags: string[];
+  };
+}
+
+export interface TemplateApplicationResult {
+  success: boolean;
+  createdProgramId?: string;
+  createdProgram?: DegreeProgram;
+  warnings?: string[];
+  errors?: string[];
+}
+
+export interface TemplateCustomizationResult {
+  success: boolean;
+  customizationId?: string;
+  customization?: TemplateCustomization;
+  previewRequirements?: TemplateRequirement[];
+  warnings?: string[];
+  errors?: string[];
+}
+
+// Template analytics types
+export interface TemplateAnalytics {
+  templateId: string;
+  templateName: string;
+  usageStats: {
+    totalApplications: number;
+    uniqueInstitutions: number;
+    averageRating: number;
+    totalRatings: number;
+  };
+  customizationStats: {
+    totalCustomizations: number;
+    popularModifications: Array<{
+      type: string;
+      count: number;
+      percentage: number;
+    }>;
+  };
+  institutionBreakdown: Array<{
+    institutionName: string;
+    applicationsCount: number;
+    customizationsCount: number;
+    lastUsed: string;
+  }>;
+}
+
+// Template filter and search types
+export type TemplateSearchFilters = z.infer<typeof templateSearchFiltersSchema>;
+export type ApplyTemplateRequest = z.infer<typeof applyTemplateSchema>;
+export type CustomizeTemplateRequest = z.infer<typeof customizeTemplateSchema>;
+export type RateTemplateRequest = z.infer<typeof rateTemplateSchema>;
+
+// Template categories for filtering
+export type TemplateCategory = 
+  | "Liberal Arts"
+  | "STEM" 
+  | "Business"
+  | "Healthcare"
+  | "Education"
+  | "Engineering"
+  | "Arts"
+  | "Social Sciences";
+
+export type TemplateDegreeLevel = 
+  | "AA" | "AS"           // Associate degrees
+  | "BA" | "BS" | "BFA" | "BSN"  // Bachelor's degrees
+  | "MA" | "MS" | "MEd" | "MBA"  // Master's degrees
+  | "JD" | "PhD";         // Professional/Doctoral degrees
+
+export type TemplateDifficulty = "standard" | "accelerated" | "intensive";
+
+export type TemplateRequirementType = 
+  | "core"
+  | "elective" 
+  | "major"
+  | "general_ed"
+  | "clinical"
+  | "practicum"
+  | "capstone"
+  | "thesis";
+
+// Template requirements specification structure
+export interface RequirementSpec {
+  core: RequirementGroup[];
+  electives: RequirementGroup[];
+  generalEducation: RequirementGroup[];
+  major: RequirementGroup[];
+  capstone?: RequirementGroup;
+  clinical?: RequirementGroup[];
+  practicum?: RequirementGroup[];
+  thesis?: RequirementGroup;
+}
+
+export interface RequirementGroup {
+  id: string;
+  title: string;
+  description: string;
+  creditHours: number;
+  courses: CourseRequirement[];
+  constraints?: RequirementConstraints;
+}
+
+export interface CourseRequirement {
+  courseCode?: string;
+  subject?: string;
+  level?: number;
+  creditHours: number;
+  title?: string;
+  prerequisites?: string[];
+  isRequired: boolean;
+}
+
+export interface RequirementConstraints {
+  minGrade?: string;
+  maxCourses?: number;
+  minCourses?: number;
+  mustTakeInSequence?: boolean;
+  preferredTerms?: string[];
+}
+
+// Template recommended sequence structure
+export interface RecommendedSequence {
+  totalTerms: number;
+  termsPerYear: number;
+  terms: TermPlan[];
+}
+
+export interface TermPlan {
+  termNumber: number;
+  termName: string; // "Fall Year 1", "Spring Year 2", etc.
+  recommendedCredits: number;
+  courses: PlannedCourse[];
+  notes?: string;
+}
+
+export interface PlannedCourse {
+  courseCode: string;
+  title: string;
+  creditHours: number;
+  requirementCategory: string;
+  isRequired: boolean;
+  prerequisites?: string[];
+  notes?: string;
 }
