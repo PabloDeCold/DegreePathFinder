@@ -268,62 +268,68 @@ export default function Dashboard() {
 
   return (
     <div className="p-6 space-y-6">
-      {/* Gamification Section */}
-      <div className="space-y-4 slide-up">
-        {/* XP Progress Bar */}
-        <Card className="card-hover glass-effect" data-testid="card-gamification">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 font-bold gradient-text">
-              <Trophy className="h-5 w-5" />
-              Academic Progress
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {isLoadingGamification ? (
-              <div className="space-y-2">
-                <div className="h-4 bg-muted animate-pulse rounded" />
-                <div className="h-6 bg-muted animate-pulse rounded" />
-              </div>
-            ) : (
-              <XpProgressBar 
-                gamificationData={gamificationData || mockGamificationData}
-                size="lg"
-                className="mb-4"
-              />
-            )}
-          </CardContent>
-        </Card>
+      {/* Student Section - First */}
+      <StudentDashboard 
+        student={mockStudent}
+        progress={studentProgress || mockProgress}
+        onViewRequirements={handleViewRequirements}
+        onViewTranscript={handleViewTranscript}
+        onGenerateAudit={handleGenerateAudit}
+      />
 
-        {/* Recent Achievements */}
-        <Card className="card-hover glass-effect" data-testid="card-achievements">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 font-bold gradient-text">
-              <Star className="h-5 w-5" />
-              Recent Achievements
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {isLoadingAchievements ? (
-              <div className="grid grid-cols-4 gap-3">
-                {Array.from({ length: 8 }).map((_, i) => (
-                  <div key={i} className="w-20 h-20 bg-muted animate-pulse rounded-md" />
-                ))}
-              </div>
-            ) : (
-              <BadgeGrid 
-                achievements={achievements || mockAchievements}
-                maxDisplay={8}
-                size="md"
-                onBadgeClick={(achievement) => {
-                  console.log('Badge clicked:', achievement.title);
-                }}
-              />
-            )}
-          </CardContent>
-        </Card>
-      </div>
+      {/* Academic Progress Section - Second */}
+      <Card className="card-hover glass-effect slide-up" data-testid="card-gamification">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 font-bold gradient-text">
+            <Trophy className="h-5 w-5" />
+            Academic Progress
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          {isLoadingGamification ? (
+            <div className="space-y-2">
+              <div className="h-4 bg-muted animate-pulse rounded" />
+              <div className="h-6 bg-muted animate-pulse rounded" />
+            </div>
+          ) : (
+            <XpProgressBar 
+              gamificationData={gamificationData || mockGamificationData}
+              size="lg"
+              className="mb-4"
+            />
+          )}
+        </CardContent>
+      </Card>
 
-      {/* AI-Powered Career Insights Section */}
+      {/* Recent Achievements Section - Third */}
+      <Card className="card-hover glass-effect slide-up" data-testid="card-achievements">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 font-bold gradient-text">
+            <Star className="h-5 w-5" />
+            Recent Achievements
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          {isLoadingAchievements ? (
+            <div className="grid grid-cols-4 gap-3">
+              {Array.from({ length: 8 }).map((_, i) => (
+                <div key={i} className="w-20 h-20 bg-muted animate-pulse rounded-md" />
+              ))}
+            </div>
+          ) : (
+            <BadgeGrid 
+              achievements={achievements || mockAchievements}
+              maxDisplay={8}
+              size="md"
+              onBadgeClick={(achievement) => {
+                console.log('Badge clicked:', achievement.title);
+              }}
+            />
+          )}
+        </CardContent>
+      </Card>
+
+      {/* AI Academic Assistant Section - Fourth/Last */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
         {/* Career Insights */}
         {student && (
@@ -432,14 +438,6 @@ export default function Dashboard() {
           </div>
         </CardContent>
       </Card>
-
-      <StudentDashboard 
-        student={mockStudent}
-        progress={studentProgress || mockProgress}
-        onViewRequirements={handleViewRequirements}
-        onViewTranscript={handleViewTranscript}
-        onGenerateAudit={handleGenerateAudit}
-      />
 
       {/* Achievement Toast for celebrations */}
       <AchievementToast
