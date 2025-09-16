@@ -1,4 +1,4 @@
-import fetch from "node-fetch";
+// Using built-in fetch (available in Node.js 18+)
 import { FerpaAuditService } from './audit';
 import { StudentConsentService } from './consent';
 import { DataSecurityService } from './security';
@@ -170,7 +170,7 @@ export class PerplexityService {
           userEmail: context.userEmail,
           studentId: request.studentId,
           action: 'read',
-          recordType: 'academic_progress',
+          recordType: 'transcript',
           ipAddress: context.ipAddress,
           sessionId: context.sessionId,
           reason: 'AI course recommendations - consent denied',
@@ -266,7 +266,7 @@ Focus on current, real courses offered at major universities and consider both d
         userEmail: context.userEmail,
         studentId: request.studentId,
         action: 'read',
-        recordType: 'academic_progress',
+        recordType: 'transcript',
         recordId: requestId,
         ipAddress: context.ipAddress,
         sessionId: context.sessionId,
@@ -289,7 +289,7 @@ Focus on current, real courses offered at major universities and consider both d
         userId: context.userId,
         aiService: 'perplexity',
         processingPurpose: 'course_recommendations',
-        dataTypes: ['academic_progress'],
+        dataTypes: ['transcript'],
         requestId,
         ipAddress: context.ipAddress,
         processingDurationMs: processingDuration,
@@ -529,15 +529,4 @@ Focus on providing accurate, current information from authoritative academic and
 // Export singleton instance
 export const perplexityService = new PerplexityService();
 
-// Export types for use in other files
-export type {
-  PerplexityMessage,
-  PerplexityRequest,
-  PerplexityResponse,
-  CourseRecommendationRequest,
-  CourseRecommendation,
-  CareerInsightRequest,
-  CareerInsight,
-  AcademicResearchRequest,
-  AcademicResearchResponse
-};
+// Types are already exported above - no need to re-export
