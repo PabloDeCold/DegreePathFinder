@@ -34,15 +34,15 @@
 
   --sidebar-border: 220 14% 87%;
 
-  --sidebar-primary: 258 84% 64%;
+  --sidebar-primary: 217 100% 24%;
 
-  --sidebar-primary-foreground: 220 80% 97%;
+  --sidebar-primary-foreground: 0 0% 98%;
 
-  --sidebar-accent: 45 100% 86%;
+  --sidebar-accent: 207 93% 85%;
 
-  --sidebar-accent-foreground: 45 100% 18%;
+  --sidebar-accent-foreground: 217 100% 15%;
 
-  --sidebar-ring: 258 84% 64%;
+  --sidebar-ring: 217 100% 24%;
 
   --popover: 220 16% 92%;
 
@@ -50,39 +50,39 @@
 
   --popover-border: 220 14% 86%;
 
-  --primary: 258 84% 64%;
+  --primary: 217 100% 24%;
 
-  --primary-foreground: 220 80% 97%;
+  --primary-foreground: 0 0% 98%;
 
-  --secondary: 195 100% 50%;
+  --secondary: 207 93% 49%;
 
-  --secondary-foreground: 45 100% 15%;
+  --secondary-foreground: 0 0% 98%;
 
   --muted: 240 5% 94%;
 
   --muted-foreground: 240 5% 45%;
 
-  --accent: 45 100% 85%;
+  --accent: 207 93% 85%;
 
-  --accent-foreground: 45 100% 20%;
+  --accent-foreground: 217 100% 15%;
 
   --destructive: 0 84% 60%;
 
   --destructive-foreground: 0 100% 97%;
 
   --input: 220 18% 75%;
-  --ring: 258 84% 64%;
-  --chart-1: 258 84% 64%;
-  --chart-2: 195 100% 50%;
-  --chart-3: 210 70% 40%;
-  --chart-4: 220 60% 45%;
-  --chart-5: 45 80% 60%;
+  --ring: 217 100% 24%;
+  --chart-1: 217 100% 24%;
+  --chart-2: 207 93% 49%;
+  --chart-3: 0 0% 40%;
+  --chart-4: 0 0% 60%;
+  --chart-5: 217 100% 45%;
 
   /* Gamification System Colors */
-  --neon-purple: 270 100% 80%;
-  --neon-purple-dark: 270 100% 60%;
-  --neon-cyan: 190 100% 70%;
-  --neon-cyan-dark: 190 100% 50%;
+  --neon-purple: 217 100% 75%;
+  --neon-purple-dark: 217 100% 55%;
+  --neon-cyan: 207 93% 70%;
+  --neon-cyan-dark: 207 93% 50%;
   --neon-pink: 320 100% 75%;
   --neon-green: 120 100% 70%;
   --neon-yellow: 50 100% 70%;
@@ -90,25 +90,25 @@
 
   /* Achievement Rarity Colors */
   --achievement-common: 120 30% 50%;
-  --achievement-rare: 220 80% 55%;
-  --achievement-epic: 270 80% 60%;
-  --achievement-legendary: 45 100% 55%;
+  --achievement-rare: 207 93% 55%;
+  --achievement-epic: 217 100% 60%;
+  --achievement-legendary: 217 100% 45%;
 
   /* XP Progress Bar Colors */
   --xp-bar-bg: 220 14% 85%;
-  --xp-bar-fill: 270 100% 70%;
-  --xp-bar-glow: 270 100% 80%;
+  --xp-bar-fill: 217 100% 60%;
+  --xp-bar-glow: 217 100% 75%;
 
   /* Level Badge Colors */
-  --level-bg: 270 100% 15%;
-  --level-border: 270 100% 30%;
-  --level-text: 270 100% 95%;
+  --level-bg: 217 100% 15%;
+  --level-border: 217 100% 30%;
+  --level-text: 217 100% 95%;
 
   /* Achievement Badge States */
-  --badge-unlocked-glow: 270 100% 80%;
+  --badge-unlocked-glow: 217 100% 75%;
   --badge-locked-bg: 220 10% 80%;
   --badge-locked-border: 220 10% 70%;
-  --badge-progress-fill: 190 100% 60%;
+  --badge-progress-fill: 207 93% 60%;
 
   --font-sans: 'Poppins', -apple-system, BlinkMacSystemFont, sans-serif;
   --font-serif: 'Outfit', Georgia, serif;
@@ -190,15 +190,15 @@
 
   --sidebar-border: 220 13% 16%;
 
-  --sidebar-primary: 258 84% 70%;
+  --sidebar-primary: 217 100% 65%;
 
-  --sidebar-primary-foreground: 220 30% 8%;
+  --sidebar-primary-foreground: 0 0% 8%;
 
-  --sidebar-accent: 45 100% 40%;
+  --sidebar-accent: 207 93% 45%;
 
-  --sidebar-accent-foreground: 45 100% 85%;
+  --sidebar-accent-foreground: 217 100% 85%;
 
-  --sidebar-ring: 258 84% 70%;
+  --sidebar-ring: 217 100% 65%;
 
   --popover: 220 13% 16%;
 
@@ -206,39 +206,39 @@
 
   --popover-border: 220 13% 22%;
 
-  --primary: 258 84% 70%;
+  --primary: 217 100% 65%;
 
-  --primary-foreground: 220 80% 97%;
+  --primary-foreground: 0 0% 98%;
 
-  --secondary: 195 100% 60%;
+  --secondary: 207 93% 55%;
 
-  --secondary-foreground: 45 100% 10%;
+  --secondary-foreground: 0 0% 10%;
 
   --muted: 240 10% 15%;
 
   --muted-foreground: 240 5% 65%;
 
-  --accent: 45 100% 45%;
+  --accent: 207 93% 45%;
 
-  --accent-foreground: 45 100% 85%;
+  --accent-foreground: 217 100% 85%;
 
   --destructive: 0 84% 60%;
 
   --destructive-foreground: 0 100% 97%;
 
   --input: 220 18% 35%;
-  --ring: 258 84% 70%;
-  --chart-1: 258 84% 70%;
-  --chart-2: 195 100% 60%;
-  --chart-3: 210 70% 50%;
-  --chart-4: 220 60% 55%;
-  --chart-5: 45 80% 70%;
+  --ring: 217 100% 65%;
+  --chart-1: 217 100% 65%;
+  --chart-2: 207 93% 55%;
+  --chart-3: 0 0% 50%;
+  --chart-4: 0 0% 70%;
+  --chart-5: 217 100% 55%;
 
   /* Gamification System Colors - Dark Mode */
-  --neon-purple: 270 100% 85%;
-  --neon-purple-dark: 270 100% 70%;
-  --neon-cyan: 190 100% 75%;
-  --neon-cyan-dark: 190 100% 60%;
+  --neon-purple: 217 100% 80%;
+  --neon-purple-dark: 217 100% 65%;
+  --neon-cyan: 207 93% 75%;
+  --neon-cyan-dark: 207 93% 60%;
   --neon-pink: 320 100% 80%;
   --neon-green: 120 100% 75%;
   --neon-yellow: 50 100% 75%;
@@ -246,25 +246,25 @@
 
   /* Achievement Rarity Colors - Dark Mode */
   --achievement-common: 120 30% 60%;
-  --achievement-rare: 220 80% 65%;
-  --achievement-epic: 270 80% 70%;
-  --achievement-legendary: 45 100% 65%;
+  --achievement-rare: 207 93% 65%;
+  --achievement-epic: 217 100% 70%;
+  --achievement-legendary: 217 100% 55%;
 
   /* XP Progress Bar Colors - Dark Mode */
   --xp-bar-bg: 220 13% 25%;
-  --xp-bar-fill: 270 100% 75%;
-  --xp-bar-glow: 270 100% 85%;
+  --xp-bar-fill: 217 100% 70%;
+  --xp-bar-glow: 217 100% 80%;
 
   /* Level Badge Colors - Dark Mode */
-  --level-bg: 270 100% 20%;
-  --level-border: 270 100% 40%;
-  --level-text: 270 100% 95%;
+  --level-bg: 217 100% 20%;
+  --level-border: 217 100% 40%;
+  --level-text: 217 100% 95%;
 
   /* Achievement Badge States - Dark Mode */
-  --badge-unlocked-glow: 270 100% 85%;
+  --badge-unlocked-glow: 217 100% 80%;
   --badge-locked-bg: 220 10% 25%;
   --badge-locked-border: 220 10% 35%;
-  --badge-progress-fill: 190 100% 65%;
+  --badge-progress-fill: 207 93% 65%;
 
   --shadow-2xs: 0px 1px 2px 0px hsl(220 43% 2% / 0.15);
   --shadow-xs: 0px 1px 3px 0px hsl(220 43% 2% / 0.25);

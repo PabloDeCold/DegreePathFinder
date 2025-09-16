@@ -5,21 +5,22 @@
 
 ## Core Design Elements
 
-### Color Palette - "Electric Academic"
+### Color Palette - "Moravian Blue Academic"
 **Light Mode:**
-- Primary: 258 84% 64% (Electric purple - bold, engaging)
-- Secondary: 195 100% 50% (Cyan accent - energetic)
+- Primary: 217 100% 24% (Moravian Blue #00267A - professional, trustworthy)
+- Secondary: 207 93% 49% (Accent Blue #078CF5 - energetic, modern)
+- Supporting Greys: #CCCCCC (0 0% 80%), #F0F0F0 (0 0% 94%), #666666 (0 0% 40%)
 - Success: 142 76% 50% (Bright green - achievement)
 - Warning: 38 100% 55% (Electric orange - attention)
 - Error: 0 84% 65% (Bright red - clear alerts)
-- Gradient: from-purple-500 to-cyan-400 (Dynamic backgrounds)
+- Gradient: from-[hsl(217_100%_24%)] to-[hsl(207_93%_49%)] (Professional blue gradient)
 
 **Dark Mode:**
-- Primary: 258 84% 70% (Lighter electric purple)
-- Secondary: 195 100% 60% (Brighter cyan for contrast)
-- Surface: 240 10% 8% (Deep dark - Discord-style)
+- Primary: 217 100% 65% (Lighter Moravian Blue for contrast)
+- Secondary: 207 93% 55% (Brighter accent blue for visibility)
+- Surface: 240 10% 8% (Deep dark - professional feel)
 - Text: 0 0% 95% (Pure high contrast)
-- Gradient: from-purple-400 to-cyan-300 (Softer gradients)
+- Gradient: from-[hsl(217_100%_65%)] to-[hsl(207_93%_55%)] (Softer blue gradients)
 
 ### Typography - "Modern Academic"
 - **Primary**: Poppins (Google Fonts) - trendy, rounded, Gen Z friendly
