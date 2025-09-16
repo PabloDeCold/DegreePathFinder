@@ -1541,3 +1541,860 @@ export interface EnhancedTranscriptAnalysis extends TranscriptAnalysis {
   totalMilitaryCredits?: number;
   militaryCreditsTransferred?: number;
 }
+
+// =============================================================================
+// AUTHENTICATION & AUTHORIZATION SCHEMAS
+// =============================================================================
+
+// JWT token payloads and validation schemas
+export const jwtPayloadSchema = z.object({
+  userId: z.string().uuid(),
+  tenantId: z.string().uuid(),
+  role: z.enum(["student", "advisor", "registrar", "admin"]),
+  studentId: z.string().optional(), // Only present for student users
+  permissions: z.array(z.string()).default([]),
+  iat: z.number(),
+  exp: z.number(),
+  jti: z.string().optional(), // JWT ID for token revocation
+});
+
+export const authTokenSchema = z.object({
+  token: z.string(),
+  refreshToken: z.string().optional(),
+  expiresIn: z.number(), // Seconds until expiration
+  tokenType: z.literal("Bearer").default("Bearer"),
+});
+
+// User login/authentication request schemas
+export const loginRequestSchema = z.object({
+  email: z.string().email("Invalid email format"),
+  password: z.string().min(8, "Password must be at least 8 characters"),
+  tenantShortName: z.string().optional(), // For multi-tenant login
+  rememberMe: z.boolean().default(false),
+});
+
+export const refreshTokenRequestSchema = z.object({
+  refreshToken: z.string(),
+});
+
+export const logoutRequestSchema = z.object({
+  token: z.string().optional(),
+  logoutAll: z.boolean().default(false), // Logout from all devices
+});
+
+// RBAC Permission system
+export const rolePermissions = {
+  student: [
+    'read:own_transcript',
+    'read:own_courses', 
+    'read:own_audit',
+    'read:own_profile',
+    'upload:own_transcript',
+    'upload:own_jst',
+    'create:own_plan',
+    'read:own_plan',
+    'update:own_plan'
+  ],
+  advisor: [
+    'read:assigned_students',
+    'read:student_transcripts',
+    'read:student_audits', 
+    'read:student_profiles',
+    'update:student_plans',
+    'create:academic_notes',
+    'read:degree_requirements',
+    'approve:course_substitutions'
+  ],
+  registrar: [
+    'read:all_students',
+    'read:all_transcripts',
+    'create:courses',
+    'update:courses',
+    'read:all_audits',
+    'approve:credit_transfers',
+    'manage:degree_requirements',
+    'process:transcript_uploads',
+    'process:jst_uploads'
+  ],
+  admin: [
+    'manage:users',
+    'manage:roles',
+    'read:system_logs',
+    'manage:tenant_settings',
+    'manage:degree_programs',
+    'backup:data',
+    'manage:integrations'
+  ]
+} as const;
+
+export const permissionSchema = z.enum([
+  'read:own_transcript',
+  'read:own_courses', 
+  'read:own_audit',
+  'read:own_profile',
+  'upload:own_transcript',
+  'upload:own_jst',
+  'create:own_plan',
+  'read:own_plan',
+  'update:own_plan',
+  'read:assigned_students',
+  'read:student_transcripts',
+  'read:student_audits',
+  'read:student_profiles',
+  'update:student_plans',
+  'create:academic_notes',
+  'read:degree_requirements',
+  'approve:course_substitutions',
+  'read:all_students',
+  'read:all_transcripts',
+  'create:courses',
+  'update:courses',
+  'read:all_audits',
+  'approve:credit_transfers',
+  'manage:degree_requirements',
+  'process:transcript_uploads',
+  'process:jst_uploads',
+  'manage:users',
+  'manage:roles',
+  'read:system_logs',
+  'manage:tenant_settings',
+  'manage:degree_programs',
+  'backup:data',
+  'manage:integrations'
+]);
+
+export const roleSchema = z.enum(["student", "advisor", "registrar", "admin"]);
+
+// Authorization request context schema
+export const authContextSchema = z.object({
+  userId: z.string().uuid(),
+  tenantId: z.string().uuid(),
+  role: roleSchema,
+  permissions: z.array(permissionSchema),
+  studentId: z.string().optional(),
+  assignedStudents: z.array(z.string()).optional(), // For advisors
+});
+
+// Sessions table for secure session management
+export const userSessions = pgTable("user_sessions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id),
+  tenantId: varchar("tenant_id").notNull().references(() => institutions.id),
+  
+  // Session tokens
+  sessionToken: text("session_token").notNull().unique(),
+  refreshToken: text("refresh_token").unique(),
+  
+  // Session metadata
+  deviceInfo: text("device_info"), // User agent, device fingerprint
+  ipAddress: text("ip_address"),
+  
+  // Security
+  lastActivity: timestamp("last_activity").defaultNow(),
+  isActive: boolean("is_active").notNull().default(true),
+  
+  // Expiration
+  expiresAt: timestamp("expires_at").notNull(),
+  refreshExpiresAt: timestamp("refresh_expires_at"),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Token blacklist for logout/revocation
+export const tokenBlacklist = pgTable("token_blacklist", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => institutions.id),
+  
+  // Token info
+  tokenHash: text("token_hash").notNull().unique(), // Hash of the token
+  jti: text("jti").unique(), // JWT ID if present
+  
+  // Metadata
+  userId: varchar("user_id").references(() => users.id),
+  reason: text("reason").notNull().default("logout"), // logout, security, admin_revoke
+  
+  // Expiration (tokens are removed after they would expire naturally)
+  originalExpiry: timestamp("original_expiry").notNull(),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Insert schemas for authentication tables
+export const insertUserSessionSchema = createInsertSchema(userSessions).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertTokenBlacklistSchema = createInsertSchema(tokenBlacklist).omit({
+  id: true,
+  createdAt: true,
+});
+
+// Type exports for authentication
+export type JwtPayload = z.infer<typeof jwtPayloadSchema>;
+export type AuthToken = z.infer<typeof authTokenSchema>;
+export type LoginRequest = z.infer<typeof loginRequestSchema>;
+export type RefreshTokenRequest = z.infer<typeof refreshTokenRequestSchema>;
+export type LogoutRequest = z.infer<typeof logoutRequestSchema>;
+export type Permission = z.infer<typeof permissionSchema>;
+export type Role = z.infer<typeof roleSchema>;
+export type AuthContext = z.infer<typeof authContextSchema>;
+
+export type InsertUserSession = z.infer<typeof insertUserSessionSchema>;
+export type UserSession = typeof userSessions.$inferSelect;
+
+export type InsertTokenBlacklist = z.infer<typeof insertTokenBlacklistSchema>;
+export type TokenBlacklist = typeof tokenBlacklist.$inferSelect;
+
+// ===============================
+// FERPA COMPLIANCE AUDIT LOGGING
+// ===============================
+
+// Comprehensive audit log for all student record access (FERPA required)
+export const studentRecordAuditLog = pgTable("student_record_audit_log", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => institutions.id),
+  
+  // WHO: User who performed the action
+  userId: varchar("user_id").notNull().references(() => users.id),
+  userRole: text("user_role").notNull(),
+  userEmail: text("user_email").notNull(),
+  
+  // WHAT: What student record was accessed
+  studentId: varchar("student_id").notNull().references(() => students.id),
+  studentRecordType: text("student_record_type").notNull(), // transcript, grades, progress, etc.
+  action: text("action").notNull(), // create, read, update, delete, upload, download
+  recordId: text("record_id"), // ID of specific record accessed (enrollment ID, etc.)
+  
+  // WHEN: Precise timestamp
+  timestamp: timestamp("timestamp").notNull().defaultNow(),
+  
+  // WHERE: Request context
+  ipAddress: text("ip_address").notNull(),
+  userAgent: text("user_agent"),
+  sessionId: text("session_id"),
+  
+  // HOW: Additional context
+  requestPath: text("request_path"), // API endpoint accessed
+  httpMethod: text("http_method"), // GET, POST, PUT, DELETE
+  requestSize: integer("request_size"), // Size of request payload
+  responseSize: integer("response_size"), // Size of response
+  
+  // DETAILS: What exactly was accessed/changed
+  fieldsAccessed: text("fields_accessed").array(), // Which fields were read/modified
+  oldValues: jsonb("old_values"), // Previous values for updates
+  newValues: jsonb("new_values"), // New values for updates
+  reason: text("reason"), // Legitimate educational interest reason
+  
+  // SECURITY: Tamper detection
+  checksumPrevious: text("checksum_previous"), // Hash of previous log entry
+  checksumCurrent: text("checksum_current").notNull(), // Hash of this entry
+  
+  // STATUS
+  isAuthorized: boolean("is_authorized").notNull(), // Whether access was authorized
+  authorizationSource: text("authorization_source"), // RBAC, explicit consent, etc.
+  complianceFlags: text("compliance_flags").array(), // Any compliance concerns
+});
+
+// AI Service Data Processing Consent and Audit
+export const aiDataProcessingLog = pgTable("ai_data_processing_log", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => institutions.id),
+  
+  // STUDENT CONSENT
+  studentId: varchar("student_id").notNull().references(() => students.id),
+  consentGiven: boolean("consent_given").notNull(),
+  consentTimestamp: timestamp("consent_timestamp"),
+  consentExpiresAt: timestamp("consent_expires_at"),
+  
+  // AI SERVICE DETAILS
+  aiService: text("ai_service").notNull(), // perplexity, gemini, etc.
+  serviceEndpoint: text("service_endpoint"),
+  processingPurpose: text("processing_purpose").notNull(), // transcript_analysis, career_guidance, etc.
+  
+  // DATA MINIMIZATION
+  dataTypes: text("data_types").array().notNull(), // transcript, grades, personal_info, etc.
+  piiRedacted: boolean("pii_redacted").notNull().default(true),
+  dataRetentionPeriod: text("data_retention_period"), // How long AI service retains data
+  
+  // PROCESSING DETAILS
+  requestId: text("request_id").notNull(), // Unique request identifier
+  processedBy: varchar("processed_by").notNull().references(() => users.id),
+  timestamp: timestamp("timestamp").notNull().defaultNow(),
+  ipAddress: text("ip_address").notNull(),
+  
+  // AUDIT TRAIL
+  inputDataSizeBytes: integer("input_data_size_bytes"),
+  outputDataSizeBytes: integer("output_data_size_bytes"),
+  processingDurationMs: integer("processing_duration_ms"),
+  success: boolean("success").notNull(),
+  errorMessage: text("error_message"),
+  
+  // COMPLIANCE
+  complianceReview: boolean("compliance_review").notNull().default(false),
+  reviewedBy: varchar("reviewed_by").references(() => users.id),
+  reviewTimestamp: timestamp("review_timestamp"),
+  complianceNotes: text("compliance_notes"),
+});
+
+// File Upload Security Audit
+export const fileUploadAuditLog = pgTable("file_upload_audit_log", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => institutions.id),
+  
+  // UPLOAD DETAILS
+  studentId: varchar("student_id").notNull().references(() => students.id),
+  uploadedBy: varchar("uploaded_by").notNull().references(() => users.id),
+  fileName: text("file_name").notNull(),
+  originalFileName: text("original_file_name").notNull(),
+  fileSize: integer("file_size").notNull(),
+  mimeType: text("mime_type").notNull(),
+  
+  // SECURITY VALIDATION
+  fileTypeValidated: boolean("file_type_validated").notNull(),
+  virusScanPassed: boolean("virus_scan_passed").notNull().default(true),
+  contentValidated: boolean("content_validated").notNull(),
+  encryptionStatus: text("encryption_status"), // encrypted, not_encrypted, failed
+  
+  // PROCESSING
+  uploadStatus: text("upload_status").notNull(), // success, failed, quarantined
+  processingStarted: timestamp("processing_started"),
+  processingCompleted: timestamp("processing_completed"),
+  storageLocation: text("storage_location"), // Where file is stored
+  retentionPolicy: text("retention_policy"), // How long file will be kept
+  
+  // AUDIT
+  uploadTimestamp: timestamp("upload_timestamp").notNull().defaultNow(),
+  ipAddress: text("ip_address").notNull(),
+  userAgent: text("user_agent"),
+  sessionId: text("session_id"),
+  
+  // DELETION/CLEANUP
+  scheduledDeletion: timestamp("scheduled_deletion"),
+  actualDeletion: timestamp("actual_deletion"),
+  deletedBy: varchar("deleted_by").references(() => users.id),
+  deletionReason: text("deletion_reason"),
+});
+
+// Security Incidents and Anomaly Detection
+export const securityIncidentLog = pgTable("security_incident_log", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => institutions.id),
+  
+  // INCIDENT CLASSIFICATION
+  incidentType: text("incident_type").notNull(), // unauthorized_access, data_breach, suspicious_activity
+  severity: text("severity").notNull(), // low, medium, high, critical
+  status: text("status").notNull().default("open"), // open, investigating, resolved, closed
+  
+  // AFFECTED ENTITIES
+  affectedUserId: varchar("affected_user_id").references(() => users.id),
+  affectedStudentId: varchar("affected_student_id").references(() => students.id),
+  affectedRecords: text("affected_records").array(), // List of record IDs affected
+  
+  // INCIDENT DETAILS
+  description: text("description").notNull(),
+  detectionMethod: text("detection_method"), // automated, manual, reported
+  detectedAt: timestamp("detected_at").notNull().defaultNow(),
+  sourceIpAddress: text("source_ip_address"),
+  userAgent: text("user_agent"),
+  
+  // RESPONSE
+  responseActions: text("response_actions").array(), // Actions taken in response
+  respondedBy: varchar("responded_by").references(() => users.id),
+  responseTimestamp: timestamp("response_timestamp"),
+  escalated: boolean("escalated").notNull().default(false),
+  escalatedTo: text("escalated_to"), // Security team, admin, external
+  
+  // RESOLUTION
+  resolutionSummary: text("resolution_summary"),
+  resolvedAt: timestamp("resolved_at"),
+  resolvedBy: varchar("resolved_by").references(() => users.id),
+  
+  // COMPLIANCE
+  regulatoryNotificationRequired: boolean("regulatory_notification_required").notNull().default(false),
+  notificationSent: boolean("notification_sent").notNull().default(false),
+  notificationTimestamp: timestamp("notification_timestamp"),
+});
+
+// Data Access Consent Management
+export const studentDataConsent = pgTable("student_data_consent", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => institutions.id),
+  studentId: varchar("student_id").notNull().references(() => students.id),
+  
+  // CONSENT DETAILS
+  consentType: text("consent_type").notNull(), // ai_processing, data_sharing, research, etc.
+  purpose: text("purpose").notNull(), // Specific purpose for data use
+  dataTypes: text("data_types").array().notNull(), // Types of data covered
+  
+  // CONSENT STATUS
+  consentGiven: boolean("consent_given").notNull(),
+  consentDate: timestamp("consent_date").notNull().defaultNow(),
+  consentMethod: text("consent_method").notNull(), // web_form, verbal, written, etc.
+  consentEvidence: text("consent_evidence"), // Reference to consent record
+  
+  // EXPIRATION
+  expiresAt: timestamp("expires_at"),
+  autoRenewal: boolean("auto_renewal").notNull().default(false),
+  
+  // WITHDRAWAL
+  withdrawn: boolean("withdrawn").notNull().default(false),
+  withdrawnAt: timestamp("withdrawn_at"),
+  withdrawnBy: varchar("withdrawn_by").references(() => users.id),
+  withdrawalReason: text("withdrawal_reason"),
+  
+  // PROCESSING SCOPE
+  allowedServices: text("allowed_services").array(), // Which services can process data
+  processingLimitations: text("processing_limitations").array(), // Any restrictions
+  dataRetentionLimitDays: integer("data_retention_limit_days"),
+  
+  // AUDIT
+  createdBy: varchar("created_by").references(() => users.id),
+  lastUpdated: timestamp("last_updated").defaultNow(),
+  ipAddress: text("ip_address"),
+  sessionId: text("session_id"),
+});
+
+// Compliance Report Generation Tracking
+export const complianceReports = pgTable("compliance_reports", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => institutions.id),
+  
+  // REPORT DETAILS
+  reportType: text("report_type").notNull(), // ferpa_audit, access_summary, incident_report
+  title: text("title").notNull(),
+  description: text("description"),
+  
+  // DATE RANGE
+  reportPeriodStart: timestamp("report_period_start").notNull(),
+  reportPeriodEnd: timestamp("report_period_end").notNull(),
+  
+  // GENERATION
+  generatedBy: varchar("generated_by").notNull().references(() => users.id),
+  generatedAt: timestamp("generated_at").notNull().defaultNow(),
+  generationParameters: jsonb("generation_parameters"), // Filters and parameters used
+  
+  // REPORT DATA
+  recordCount: integer("record_count").notNull(), // Number of records in report
+  reportData: jsonb("report_data"), // Actual report data (may be large)
+  reportSummary: jsonb("report_summary"), // Executive summary
+  
+  // FILE EXPORT
+  exportFormat: text("export_format"), // pdf, csv, json
+  filePath: text("file_path"), // Where exported file is stored
+  fileSize: integer("file_size"),
+  downloadCount: integer("download_count").notNull().default(0),
+  
+  // ACCESS CONTROL
+  accessLevel: text("access_level").notNull().default("restricted"), // public, restricted, confidential
+  authorizedUsers: text("authorized_users").array(), // User IDs who can access
+  
+  // RETENTION
+  retentionPeriodYears: integer("retention_period_years").notNull().default(7),
+  scheduledDeletion: timestamp("scheduled_deletion"),
+  archived: boolean("archived").notNull().default(false),
+  archivedAt: timestamp("archived_at"),
+});
+
+// Create insert schemas for audit tables
+export const insertStudentRecordAuditLogSchema = createInsertSchema(studentRecordAuditLog).omit({
+  id: true,
+  timestamp: true,
+});
+
+export const insertAiDataProcessingLogSchema = createInsertSchema(aiDataProcessingLog).omit({
+  id: true,
+  timestamp: true,
+});
+
+export const insertFileUploadAuditLogSchema = createInsertSchema(fileUploadAuditLog).omit({
+  id: true,
+  uploadTimestamp: true,
+});
+
+export const insertSecurityIncidentLogSchema = createInsertSchema(securityIncidentLog).omit({
+  id: true,
+  detectedAt: true,
+});
+
+export const insertStudentDataConsentSchema = createInsertSchema(studentDataConsent).omit({
+  id: true,
+  consentDate: true,
+  lastUpdated: true,
+});
+
+export const insertComplianceReportSchema = createInsertSchema(complianceReports).omit({
+  id: true,
+  generatedAt: true,
+});
+
+// FERPA Audit Types
+export type InsertStudentRecordAuditLog = z.infer<typeof insertStudentRecordAuditLogSchema>;
+export type StudentRecordAuditLog = typeof studentRecordAuditLog.$inferSelect;
+
+export type InsertAiDataProcessingLog = z.infer<typeof insertAiDataProcessingLogSchema>;
+export type AiDataProcessingLog = typeof aiDataProcessingLog.$inferSelect;
+
+export type InsertFileUploadAuditLog = z.infer<typeof insertFileUploadAuditLogSchema>;
+export type FileUploadAuditLog = typeof fileUploadAuditLog.$inferSelect;
+
+export type InsertSecurityIncidentLog = z.infer<typeof insertSecurityIncidentLogSchema>;
+export type SecurityIncidentLog = typeof securityIncidentLog.$inferSelect;
+
+export type InsertStudentDataConsent = z.infer<typeof insertStudentDataConsentSchema>;
+export type StudentDataConsent = typeof studentDataConsent.$inferSelect;
+
+export type InsertComplianceReport = z.infer<typeof insertComplianceReportSchema>;
+export type ComplianceReport = typeof complianceReports.$inferSelect;
+
+// FERPA Compliance Event Types
+export type AuditAction = 
+  | "create" 
+  | "read" 
+  | "update" 
+  | "delete" 
+  | "upload" 
+  | "download" 
+  | "view" 
+  | "export" 
+  | "share"
+  | "process";
+
+export type StudentRecordType = 
+  | "transcript" 
+  | "grades" 
+  | "enrollment" 
+  | "progress" 
+  | "profile" 
+  | "degree_audit" 
+  | "plan" 
+  | "worksheet" 
+  | "jst" 
+  | "financial_aid"
+  | "disciplinary";
+
+export type AiServiceType = 
+  | "perplexity" 
+  | "gemini" 
+  | "custom_ai";
+
+export type IncidentSeverity = 
+  | "low" 
+  | "medium" 
+  | "high" 
+  | "critical";
+
+export type ConsentType = 
+  | "ai_processing" 
+  | "data_sharing" 
+  | "research" 
+  | "marketing" 
+  | "analytics";
+
+// Student Record Amendment Requests (FERPA Section 99.20)
+export const studentRecordAmendments = pgTable("student_record_amendments", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => institutions.id),
+  
+  // STUDENT REQUEST
+  studentId: varchar("student_id").notNull().references(() => students.id),
+  requestedBy: varchar("requested_by").notNull().references(() => users.id),
+  requestDate: timestamp("request_date").notNull().defaultNow(),
+  
+  // RECORD IDENTIFICATION
+  recordType: text("record_type").notNull(), // transcript, grades, enrollment, etc.
+  recordId: text("record_id"), // Specific record ID being amended
+  fieldName: text("field_name").notNull(), // Specific field being challenged
+  
+  // CURRENT AND REQUESTED VALUES
+  currentValue: text("current_value").notNull(),
+  requestedValue: text("requested_value").notNull(),
+  justification: text("justification").notNull(), // Student's reason for amendment
+  supportingDocuments: text("supporting_documents").array(), // File references
+  
+  // INSTITUTIONAL REVIEW
+  status: text("status").notNull().default("pending"), // pending, approved, denied, in_review
+  reviewedBy: varchar("reviewed_by").references(() => users.id),
+  reviewDate: timestamp("review_date"),
+  reviewDecision: text("review_decision"), // approve, deny, partial_approve
+  reviewReason: text("review_reason"), // Institutional rationale for decision
+  alternativeResolution: text("alternative_resolution"), // If denied, what alternatives offered
+  
+  // HEARING PROCESS (FERPA requires hearing right)
+  hearingRequested: boolean("hearing_requested").notNull().default(false),
+  hearingDate: timestamp("hearing_date"),
+  hearingOfficer: varchar("hearing_officer").references(() => users.id),
+  hearingOutcome: text("hearing_outcome"), // sustained, overturned, modified
+  
+  // FINAL RESOLUTION
+  finalStatus: text("final_status"), // completed, withdrawn, appeal
+  completionDate: timestamp("completion_date"),
+  actionTaken: text("action_taken"), // record_updated, statement_added, no_change
+  explanatoryStatement: text("explanatory_statement"), // Student's statement if amendment denied
+  
+  // AUDIT TRAIL
+  ipAddress: text("ip_address").notNull(),
+  sessionId: text("session_id"),
+  lastUpdated: timestamp("last_updated").defaultNow(),
+});
+
+// Student Record Access History - detailed log for student's own record access
+export const studentRecordAccessHistory = pgTable("student_record_access_history", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => institutions.id),
+  
+  // ACCESS DETAILS
+  studentId: varchar("student_id").notNull().references(() => students.id),
+  accessDate: timestamp("access_date").notNull().defaultNow(),
+  recordsAccessed: text("records_accessed").array().notNull(), // Which records were viewed
+  
+  // ACCESS METHOD
+  accessMethod: text("access_method").notNull(), // web_portal, api, export, print
+  ipAddress: text("ip_address").notNull(),
+  userAgent: text("user_agent"),
+  sessionId: text("session_id"),
+  
+  // WHAT WAS ACCESSED
+  pagesViewed: text("pages_viewed").array(), // Web pages accessed
+  fieldsViewed: text("fields_viewed").array(), // Specific data fields accessed
+  documentsDownloaded: text("documents_downloaded").array(), // Downloaded files
+  exportFormat: text("export_format"), // pdf, json, csv if exported
+  
+  // CONTEXT
+  accessReason: text("access_reason"), // self_review, graduation_prep, transfer, etc.
+  accessDuration: integer("access_duration_seconds"), // How long they spent accessing
+  
+  // PRIVACY TRACKING
+  thirdPartyPresent: boolean("third_party_present").notNull().default(false), // If authorized third party helped
+  thirdPartyDetails: text("third_party_details"), // Who helped (parent, spouse, etc.)
+});
+
+// Data Retention Policies and Lifecycle Management
+export const dataRetentionPolicies = pgTable("data_retention_policies", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => institutions.id),
+  
+  // POLICY DEFINITION
+  policyName: text("policy_name").notNull(),
+  recordType: text("record_type").notNull(), // transcript, enrollment, grades, etc.
+  description: text("description").notNull(),
+  
+  // RETENTION RULES
+  retentionPeriodYears: integer("retention_period_years").notNull(),
+  retentionTrigger: text("retention_trigger").notNull(), // graduation, withdrawal, last_attendance
+  triggerDate: text("trigger_date"), // Field name to calculate retention from
+  
+  // LEGAL BASIS
+  legalBasis: text("legal_basis").notNull(), // FERPA, state_law, institutional_policy
+  regulatoryReference: text("regulatory_reference"), // Specific regulation citation
+  businessJustification: text("business_justification"),
+  
+  // DELETION RULES
+  automaticDeletion: boolean("automatic_deletion").notNull().default(false),
+  deletionMethod: text("deletion_method"), // secure_delete, anonymize, archive
+  preservationExceptions: text("preservation_exceptions").array(), // Legal holds, ongoing investigations
+  
+  // POLICY MANAGEMENT
+  effectiveDate: timestamp("effective_date").notNull(),
+  expirationDate: timestamp("expiration_date"),
+  approvedBy: varchar("approved_by").notNull().references(() => users.id),
+  reviewFrequency: text("review_frequency"), // annually, biannually, etc.
+  lastReviewed: timestamp("last_reviewed"),
+  
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Data Retention Execution Log - tracks actual data lifecycle actions
+export const dataRetentionExecutionLog = pgTable("data_retention_execution_log", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => institutions.id),
+  
+  // RETENTION ACTION
+  policyId: varchar("policy_id").notNull().references(() => dataRetentionPolicies.id),
+  recordType: text("record_type").notNull(),
+  recordId: text("record_id").notNull(), // ID of the specific record
+  
+  // STUDENT AFFECTED
+  studentId: varchar("student_id").references(() => students.id), // May be null if student deleted
+  studentIdentifier: text("student_identifier"), // Student ID for deleted students
+  
+  // ACTION TAKEN
+  action: text("action").notNull(), // delete, anonymize, archive, purge, restore
+  actionDate: timestamp("action_date").notNull().defaultNow(),
+  triggeredBy: text("triggered_by").notNull(), // policy_schedule, manual_request, legal_hold
+  executedBy: varchar("executed_by").references(() => users.id),
+  
+  // EXECUTION DETAILS
+  recordsAffected: integer("records_affected").notNull(),
+  dataSize: integer("data_size_bytes"), // How much data was affected
+  executionMethod: text("execution_method"), // automated, manual, batch_job
+  verificationMethod: text("verification_method"), // checksum, manual_verify, audit
+  
+  // EVIDENCE AND COMPLIANCE
+  deletionCertificate: text("deletion_certificate"), // Cryptographic proof of deletion
+  backupsCleaned: boolean("backups_cleaned").notNull().default(false),
+  archiveLocation: text("archive_location"), // If archived instead of deleted
+  retentionEvidence: text("retention_evidence"), // Reference to retention documentation
+  
+  // REVERSIBILITY (for legal holds, errors)
+  reversible: boolean("reversible").notNull().default(false),
+  reversalDeadline: timestamp("reversal_deadline"),
+  reversed: boolean("reversed").notNull().default(false),
+  reversalDate: timestamp("reversal_date"),
+  reversalReason: text("reversal_reason"),
+  
+  // AUDIT
+  complianceVerified: boolean("compliance_verified").notNull().default(false),
+  verifiedBy: varchar("verified_by").references(() => users.id),
+  verificationDate: timestamp("verification_date"),
+  notes: text("notes"),
+});
+
+// Student Rights Exercise Log - tracks when students exercise FERPA rights
+export const studentRightsExerciseLog = pgTable("student_rights_exercise_log", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => institutions.id),
+  
+  // STUDENT AND RIGHT EXERCISED
+  studentId: varchar("student_id").notNull().references(() => students.id),
+  rightType: text("right_type").notNull(), // inspect_records, request_amendment, consent_disclosure, file_complaint
+  exerciseDate: timestamp("exercise_date").notNull().defaultNow(),
+  
+  // REQUEST DETAILS
+  requestDescription: text("request_description").notNull(),
+  recordsInvolved: text("records_involved").array(), // Which records are involved
+  specificRequest: text("specific_request"), // Exact request made by student
+  
+  // INSTITUTIONAL RESPONSE
+  responseRequired: boolean("response_required").notNull().default(true),
+  responseDeadline: timestamp("response_deadline"), // FERPA requires 45-day response
+  actualResponseDate: timestamp("actual_response_date"),
+  responseMethod: text("response_method"), // email, mail, in_person, phone
+  responseSummary: text("response_summary"),
+  
+  // OUTCOMES
+  rightFulfilled: boolean("right_fulfilled").notNull().default(false),
+  fulfillmentMethod: text("fulfillment_method"), // records_provided, amendment_made, consent_recorded
+  reasonForDenial: text("reason_for_denial"), // If right was not fulfilled
+  alternativeOffered: text("alternative_offered"), // Alternative resolution if applicable
+  
+  // FOLLOW-UP
+  studentSatisfied: boolean("student_satisfied").default(true),
+  followUpRequired: boolean("follow_up_required").notNull().default(false),
+  followUpDate: timestamp("follow_up_date"),
+  escalated: boolean("escalated").notNull().default(false),
+  escalationReason: text("escalation_reason"),
+  
+  // COMPLIANCE TRACKING
+  handledBy: varchar("handled_by").notNull().references(() => users.id),
+  supervisorNotified: boolean("supervisor_notified").notNull().default(false),
+  complianceReviewed: boolean("compliance_reviewed").notNull().default(false),
+  
+  ipAddress: text("ip_address").notNull(),
+  sessionId: text("session_id"),
+});
+
+// Create insert schemas for student rights tables
+export const insertStudentRecordAmendmentSchema = createInsertSchema(studentRecordAmendments).omit({
+  id: true,
+  requestDate: true,
+  lastUpdated: true,
+});
+
+export const insertStudentRecordAccessHistorySchema = createInsertSchema(studentRecordAccessHistory).omit({
+  id: true,
+  accessDate: true,
+});
+
+export const insertDataRetentionPolicySchema = createInsertSchema(dataRetentionPolicies).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertDataRetentionExecutionLogSchema = createInsertSchema(dataRetentionExecutionLog).omit({
+  id: true,
+  actionDate: true,
+});
+
+export const insertStudentRightsExerciseLogSchema = createInsertSchema(studentRightsExerciseLog).omit({
+  id: true,
+  exerciseDate: true,
+});
+
+// Student Rights Types
+export type InsertStudentRecordAmendment = z.infer<typeof insertStudentRecordAmendmentSchema>;
+export type StudentRecordAmendment = typeof studentRecordAmendments.$inferSelect;
+
+export type InsertStudentRecordAccessHistory = z.infer<typeof insertStudentRecordAccessHistorySchema>;
+export type StudentRecordAccessHistory = typeof studentRecordAccessHistory.$inferSelect;
+
+export type InsertDataRetentionPolicy = z.infer<typeof insertDataRetentionPolicySchema>;
+export type DataRetentionPolicy = typeof dataRetentionPolicies.$inferSelect;
+
+export type InsertDataRetentionExecutionLog = z.infer<typeof insertDataRetentionExecutionLogSchema>;
+export type DataRetentionExecutionLog = typeof dataRetentionExecutionLog.$inferSelect;
+
+export type InsertStudentRightsExerciseLog = z.infer<typeof insertStudentRightsExerciseLogSchema>;
+export type StudentRightsExerciseLog = typeof studentRightsExerciseLog.$inferSelect;
+
+// Additional FERPA Rights Types
+export type AmendmentStatus = 
+  | "pending" 
+  | "in_review" 
+  | "approved" 
+  | "denied" 
+  | "hearing_requested"
+  | "completed"
+  | "withdrawn";
+
+export type StudentRightType = 
+  | "inspect_records" 
+  | "request_amendment" 
+  | "consent_disclosure" 
+  | "file_complaint"
+  | "directory_opt_out"
+  | "data_deletion";
+
+export type RetentionTrigger = 
+  | "graduation" 
+  | "withdrawal" 
+  | "last_attendance" 
+  | "record_creation"
+  | "program_completion";
+
+export type DataAction = 
+  | "delete" 
+  | "anonymize" 
+  | "archive" 
+  | "purge" 
+  | "restore"
+  | "migrate";
+
+// FERPA Audit Event Interface
+export interface FerpaAuditEvent {
+  tenantId: string;
+  userId: string;
+  userRole: string;
+  userEmail: string;
+  studentId: string;
+  action: AuditAction;
+  recordType: StudentRecordType;
+  recordId?: string;
+  fieldsAccessed?: string[];
+  oldValues?: any;
+  newValues?: any;
+  reason?: string;
+  ipAddress: string;
+  userAgent?: string;
+  sessionId?: string;
+  requestPath?: string;
+  httpMethod?: string;
+  isAuthorized: boolean;
+  authorizationSource?: string;
+  complianceFlags?: string[];
+}

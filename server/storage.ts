@@ -73,6 +73,33 @@ import {
   type InsertStudentMilitaryCredit,
   type EnhancedTranscriptAnalysis,
   type MilitaryBranch,
+  // FERPA Student Rights Types
+  type StudentRecordAmendment,
+  type InsertStudentRecordAmendment,
+  type StudentRecordAccessHistory,
+  type InsertStudentRecordAccessHistory,
+  type DataRetentionPolicy,
+  type InsertDataRetentionPolicy,
+  type DataRetentionExecutionLog,
+  type InsertDataRetentionExecutionLog,
+  type StudentRightsExerciseLog,
+  type InsertStudentRightsExerciseLog,
+  type StudentDataConsent,
+  type InsertStudentDataConsent,
+  type StudentRecordAuditLog,
+  type InsertStudentRecordAuditLog,
+  type FileUploadAuditLog,
+  type InsertFileUploadAuditLog,
+  type SecurityIncidentLog,
+  type InsertSecurityIncidentLog,
+  type AiDataProcessingLog,
+  type InsertAiDataProcessingLog,
+  type ComplianceReport,
+  type InsertComplianceReport,
+  type UserSession,
+  type InsertUserSession,
+  type TokenBlacklist,
+  type InsertTokenBlacklist,
   // Additional types
   type UserRole,
   type DegreeRequirementsSpec
@@ -239,6 +266,72 @@ export interface IStorage {
     appliedToRequirements: number;
     remainingToApply: number;
   }>;
+
+  // FERPA COMPLIANCE - STUDENT RIGHTS SYSTEM
+  
+  // Student Record Access & Review (FERPA Section 99.12)
+  getStudentEducationalRecords(studentId: string): Promise<{
+    transcripts: StudentEnrollment[];
+    degreeProgress: StudentProgress;
+    achievements: StudentAchievement[];
+    militaryCredits: StudentMilitaryCredit[];
+    worksheetAnalyses: WorksheetAnalysis[];
+    accessHistory: StudentRecordAccessHistory[];
+  }>;
+  logStudentRecordAccess(accessLog: InsertStudentRecordAccessHistory): Promise<StudentRecordAccessHistory>;
+  exportStudentRecords(studentId: string, format: 'pdf' | 'json' | 'csv'): Promise<{ content: Buffer | string; filename: string }>;
+  
+  // Record Amendment Requests (FERPA Section 99.20)
+  createAmendmentRequest(request: InsertStudentRecordAmendment): Promise<StudentRecordAmendment>;
+  getAmendmentRequest(id: string): Promise<StudentRecordAmendment | undefined>;
+  getAmendmentRequests(studentId: string): Promise<StudentRecordAmendment[]>;
+  updateAmendmentRequest(id: string, updates: Partial<InsertStudentRecordAmendment>): Promise<StudentRecordAmendment | undefined>;
+  processAmendmentDecision(requestId: string, decision: 'approve' | 'deny' | 'partial_approve', reviewedBy: string, reason?: string): Promise<StudentRecordAmendment>;
+  
+  // Privacy Consent Management (FERPA Section 99.30)
+  getStudentConsents(studentId: string): Promise<StudentDataConsent[]>;
+  updateStudentConsent(studentId: string, consentType: string, updates: Partial<InsertStudentDataConsent>): Promise<StudentDataConsent>;
+  recordConsentDecision(consent: InsertStudentDataConsent): Promise<StudentDataConsent>;
+  checkConsentStatus(studentId: string, consentType: string): Promise<StudentDataConsent | undefined>;
+  
+  // Data Retention & Lifecycle Management
+  getDataRetentionPolicies(tenantId: string): Promise<DataRetentionPolicy[]>;
+  createDataRetentionPolicy(policy: InsertDataRetentionPolicy): Promise<DataRetentionPolicy>;
+  updateDataRetentionPolicy(id: string, updates: Partial<InsertDataRetentionPolicy>): Promise<DataRetentionPolicy | undefined>;
+  executeDataRetention(policyId: string, recordIds: string[]): Promise<DataRetentionExecutionLog[]>;
+  getRetentionExecutionLog(tenantId: string, dateRange?: { start: Date; end: Date }): Promise<DataRetentionExecutionLog[]>;
+  
+  // Student Rights Exercise Tracking
+  logStudentRightsExercise(exerciseLog: InsertStudentRightsExerciseLog): Promise<StudentRightsExerciseLog>;
+  getStudentRightsHistory(studentId: string): Promise<StudentRightsExerciseLog[]>;
+  updateRightsExerciseResponse(logId: string, response: Partial<InsertStudentRightsExerciseLog>): Promise<StudentRightsExerciseLog>;
+  
+  // FERPA Audit & Security Logging
+  createAuditLog(auditEntry: InsertStudentRecordAuditLog): Promise<StudentRecordAuditLog>;
+  getAuditLogs(filters: { studentId?: string; userId?: string; dateRange?: { start: Date; end: Date }; recordType?: string }): Promise<StudentRecordAuditLog[]>;
+  
+  // Security & File Management
+  createFileUploadAudit(auditEntry: InsertFileUploadAuditLog): Promise<FileUploadAuditLog>;
+  getFileUploadAudits(studentId?: string): Promise<FileUploadAuditLog[]>;
+  createSecurityIncident(incident: InsertSecurityIncidentLog): Promise<SecurityIncidentLog>;
+  getSecurityIncidents(tenantId: string, filters?: { severity?: string; status?: string }): Promise<SecurityIncidentLog[]>;
+  
+  // AI Data Processing Compliance
+  logAiDataProcessing(processingLog: InsertAiDataProcessingLog): Promise<AiDataProcessingLog>;
+  getAiProcessingLogs(studentId: string): Promise<AiDataProcessingLog[]>;
+  
+  // Compliance Reporting
+  generateComplianceReport(reportType: string, tenantId: string, parameters: any): Promise<ComplianceReport>;
+  getComplianceReports(tenantId: string): Promise<ComplianceReport[]>;
+  
+  // Authentication & Authorization Support
+  isTokenBlacklisted(tokenHash: string): Promise<boolean>;
+  blacklistToken(tokenEntry: InsertTokenBlacklist): Promise<TokenBlacklist>;
+  createUserSession(session: InsertUserSession): Promise<UserSession>;
+  getUserSession(sessionId: string): Promise<UserSession | undefined>;
+  updateUserSession(sessionId: string, updates: Partial<InsertUserSession>): Promise<UserSession | undefined>;
+  getStudentById(studentId: string): Promise<Student | undefined>;
+  getAssignedStudents(advisorId: string): Promise<Student[]>;
 }
 
 export class MemStorage implements IStorage {
@@ -256,6 +349,21 @@ export class MemStorage implements IStorage {
   private militaryCreditMappings: Map<string, MilitaryCreditMapping>;
   private studentMilitaryRecords: Map<string, StudentMilitaryRecord>;
   private studentMilitaryCredits: Map<string, StudentMilitaryCredit>;
+  
+  // FERPA Compliance Storage Maps
+  private studentRecordAmendments: Map<string, StudentRecordAmendment>;
+  private studentRecordAccessHistory: Map<string, StudentRecordAccessHistory>;
+  private dataRetentionPolicies: Map<string, DataRetentionPolicy>;
+  private dataRetentionExecutionLogs: Map<string, DataRetentionExecutionLog>;
+  private studentRightsExerciseLogs: Map<string, StudentRightsExerciseLog>;
+  private studentDataConsents: Map<string, StudentDataConsent>;
+  private studentRecordAuditLogs: Map<string, StudentRecordAuditLog>;
+  private fileUploadAuditLogs: Map<string, FileUploadAuditLog>;
+  private securityIncidentLogs: Map<string, SecurityIncidentLog>;
+  private aiDataProcessingLogs: Map<string, AiDataProcessingLog>;
+  private complianceReports: Map<string, ComplianceReport>;
+  private userSessions: Map<string, UserSession>;
+  private tokenBlacklist: Map<string, TokenBlacklist>;
 
   constructor() {
     this.students = new Map();
@@ -272,6 +380,21 @@ export class MemStorage implements IStorage {
     this.militaryCreditMappings = new Map();
     this.studentMilitaryRecords = new Map();
     this.studentMilitaryCredits = new Map();
+    
+    // Initialize FERPA Compliance Maps
+    this.studentRecordAmendments = new Map();
+    this.studentRecordAccessHistory = new Map();
+    this.dataRetentionPolicies = new Map();
+    this.dataRetentionExecutionLogs = new Map();
+    this.studentRightsExerciseLogs = new Map();
+    this.studentDataConsents = new Map();
+    this.studentRecordAuditLogs = new Map();
+    this.fileUploadAuditLogs = new Map();
+    this.securityIncidentLogs = new Map();
+    this.aiDataProcessingLogs = new Map();
+    this.complianceReports = new Map();
+    this.userSessions = new Map();
+    this.tokenBlacklist = new Map();
     
     // Initialize with mock data for business degree requirements
     this.initializeMockData();

@@ -1,5 +1,9 @@
 import * as fs from "fs";
 import { GoogleGenerativeAI } from "@google/generative-ai";
+import { FerpaAuditService } from './audit';
+import { StudentConsentService } from './consent';
+import { DataSecurityService } from './security';
+import { randomUUID } from 'crypto';
 import type { 
   TranscriptAnalysis, 
   JstAnalysis, 
@@ -29,25 +33,103 @@ interface ExtractedCourse {
   transferCredit?: boolean;
 }
 
-export async function analyzeTranscript(transcriptText: string): Promise<TranscriptAnalysis> {
+export async function analyzeTranscript(
+  transcriptText: string,
+  context: {
+    studentId: string;
+    tenantId: string;
+    userId: string;
+    userRole: string;
+    userEmail: string;
+    ipAddress: string;
+    sessionId?: string;
+  }
+): Promise<TranscriptAnalysis> {
+  const requestId = randomUUID();
+  const startTime = Date.now();
+  
   if (!genAI) {
     throw new Error("AI service unavailable: GEMINI_API_KEY not configured. Please contact system administrator.");
   }
 
-  const model = genAI.getGenerativeModel({ 
-    model: "gemini-2.5-pro",
-    generationConfig: {
-      responseMimeType: "application/json",
-    },
-  });
+  try {
+    // 1. FERPA Consent Verification
+    const consentCheck = await StudentConsentService.checkConsent(
+      context.tenantId,
+      context.studentId,
+      'ai_processing',
+      'transcript_analysis',
+      ['gemini']
+    );
+    
+    if (!consentCheck.hasConsent) {
+      // Log unauthorized access attempt
+      await FerpaAuditService.logStudentRecordAccess({
+        tenantId: context.tenantId,
+        userId: context.userId,
+        userRole: context.userRole,
+        userEmail: context.userEmail,
+        studentId: context.studentId,
+        action: 'read',
+        recordType: 'transcript',
+        ipAddress: context.ipAddress,
+        sessionId: context.sessionId,
+        reason: 'AI transcript analysis - consent denied',
+        isAuthorized: false,
+        authorizationSource: 'consent_check',
+        complianceFlags: ['ai_processing_consent_required']
+      });
+      
+      throw new Error(`AI processing consent required: ${consentCheck.reason}`);
+    }
+    
+    // 2. Data Minimization and PII Redaction
+    const redactionResult = DataSecurityService.redactPII(transcriptText, 'standard');
+    const sanitizedTranscript = redactionResult.redactedText;
+    
+    // 3. Validate transcript data for security
+    const validationResult = DataSecurityService.validateStudentData(
+      { transcriptText: sanitizedTranscript },
+      {
+        dataType: 'transcript',
+        source: 'ai_processing',
+        userId: context.userId,
+        tenantId: context.tenantId
+      }
+    );
+    
+    if (!validationResult.isValid) {
+      await FerpaAuditService.logSecurityIncident({
+        tenantId: context.tenantId,
+        incidentType: 'data_validation_failure',
+        severity: 'medium',
+        description: `Transcript validation failed: ${validationResult.errors.join(', ')}`,
+        detectionMethod: 'automated',
+        sourceIpAddress: context.ipAddress,
+        affectedStudentId: context.studentId,
+        affectedUserId: context.userId
+      });
+      
+      throw new Error(`Transcript validation failed: ${validationResult.errors.join(', ')}`);
+    }
 
-  const prompt = `
-Analyze this academic transcript and extract structured information. Return a JSON object with the following structure:
+    const model = genAI.getGenerativeModel({ 
+      model: "gemini-2.5-pro",
+      generationConfig: {
+        responseMimeType: "application/json",
+      },
+    });
+
+    // 4. Prepare FERPA-compliant prompt (no PII, sanitized data)
+    const prompt = `
+Analyze this academic transcript and extract structured information. Return a JSON object with the following structure.
+
+IMPORTANT: Do NOT include any personally identifiable information (names, student IDs, SSNs) in your response. Use placeholder values like "[STUDENT_NAME_REDACTED]" if needed.
 
 {
-  "institutionName": "University/College name",
-  "studentName": "Student's full name", 
-  "studentId": "Student ID number",
+  "institutionName": "University/College name (or [INSTITUTION_REDACTED] if PII)",
+  "studentName": "[STUDENT_NAME_REDACTED]", 
+  "studentId": "[STUDENT_ID_REDACTED]",
   "degreeLevel": "AA" | "BA" | "MA" | "PhD" | "unknown",
   "major": "Academic major/program",
   "concentration": "Concentration/minor if any",
@@ -78,12 +160,13 @@ Important extraction guidelines:
 - Extract exact course codes and titles as they appear
 - For unknown fields, use null or appropriate default values
 - Be as accurate as possible with numerical data (GPA, credits, years)
+- REDACT all personally identifiable information in your response
 
-Transcript text:
-${transcriptText}
+Transcript text (PII has been redacted):
+${sanitizedTranscript}
 `;
 
-  try {
+    // 5. Make the API request
     const result = await model.generateContent(prompt);
     const response = result.response;
     const text = response.text();
@@ -94,13 +177,73 @@ ${transcriptText}
 
     const analysis = JSON.parse(text) as TranscriptAnalysis;
     
-    // Validate required fields
+    // 6. Validate required fields
     if (!analysis.institutionName || !analysis.courses || analysis.courses.length === 0) {
       throw new Error("Invalid transcript analysis - missing required fields");
     }
+    
+    const endTime = Date.now();
+    const processingDuration = endTime - startTime;
+    
+    // 7. Log AI Data Processing
+    await FerpaAuditService.logAiDataProcessing({
+      tenantId: context.tenantId,
+      studentId: context.studentId,
+      userId: context.userId,
+      aiService: 'gemini',
+      processingPurpose: 'transcript_analysis',
+      dataTypes: ['transcript', 'grades', 'academic_progress'],
+      requestId,
+      ipAddress: context.ipAddress,
+      inputDataSizeBytes: Buffer.byteLength(transcriptText, 'utf8'),
+      outputDataSizeBytes: Buffer.byteLength(JSON.stringify(analysis), 'utf8'),
+      processingDurationMs: processingDuration,
+      success: true,
+      serviceEndpoint: 'https://generativelanguage.googleapis.com',
+      piiRedacted: true
+    });
+    
+    // 8. Log student record access
+    await FerpaAuditService.logStudentRecordAccess({
+      tenantId: context.tenantId,
+      userId: context.userId,
+      userRole: context.userRole,
+      userEmail: context.userEmail,
+      studentId: context.studentId,
+      action: 'read',
+      recordType: 'transcript',
+      recordId: requestId,
+      ipAddress: context.ipAddress,
+      sessionId: context.sessionId,
+      reason: 'AI-powered transcript analysis',
+      isAuthorized: true,
+      authorizationSource: 'ai_consent_verified',
+      fieldsAccessed: ['transcript_text', 'courses', 'grades', 'gpa']
+    });
 
     return analysis;
+    
   } catch (error) {
+    const endTime = Date.now();
+    const processingDuration = endTime - startTime;
+    
+    // Log failed AI processing
+    await FerpaAuditService.logAiDataProcessing({
+      tenantId: context.tenantId,
+      studentId: context.studentId,
+      userId: context.userId,
+      aiService: 'gemini',
+      processingPurpose: 'transcript_analysis',
+      dataTypes: ['transcript'],
+      requestId,
+      ipAddress: context.ipAddress,
+      processingDurationMs: processingDuration,
+      success: false,
+      errorMessage: error instanceof Error ? error.message : 'Unknown error',
+      serviceEndpoint: 'https://generativelanguage.googleapis.com',
+      piiRedacted: true
+    }).catch(console.error);
+    
     console.error("Error analyzing transcript:", error);
     throw new Error(`Failed to analyze transcript: ${error instanceof Error ? error.message : 'Unknown error'}`);
   }

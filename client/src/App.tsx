@@ -22,6 +22,8 @@ import Audit from "@/pages/Audit";
 import WhatIf from "@/pages/WhatIf";
 import AiGuidance from "@/pages/AiGuidance";
 import Settings from "@/pages/Settings";
+import StudentRecords from "@/pages/StudentRecords";
+import RecordAmendments from "@/pages/RecordAmendments";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -38,6 +40,8 @@ function Router() {
       <Route path="/audit" component={Audit} />
       <Route path="/what-if" component={WhatIf} />
       <Route path="/ai-guidance" component={AiGuidance} />
+      <Route path="/student-records" component={StudentRecords} />
+      <Route path="/record-amendments" component={RecordAmendments} />
       <Route path="/settings" component={Settings} />
       <Route component={NotFound} />
     </Switch>

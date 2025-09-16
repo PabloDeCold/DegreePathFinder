@@ -1,4 +1,8 @@
 import fetch from "node-fetch";
+import { FerpaAuditService } from './audit';
+import { StudentConsentService } from './consent';
+import { DataSecurityService } from './security';
+import { randomUUID } from 'crypto';
 
 // Perplexity API Configuration
 const PERPLEXITY_API_URL = "https://api.perplexity.ai/chat/completions";
@@ -132,18 +136,76 @@ export class PerplexityService {
     return data;
   }
 
-  // Academic Course Recommendations
-  async getCourseRecommendations(request: CourseRecommendationRequest): Promise<CourseRecommendation[]> {
-    const systemPrompt = `You are an expert academic advisor with deep knowledge of university curricula, career paths, and current job market trends. Provide specific, actionable course recommendations based on degree requirements and career goals.`;
+  // Academic Course Recommendations with FERPA Compliance
+  async getCourseRecommendations(
+    request: CourseRecommendationRequest,
+    context: {
+      tenantId: string;
+      userId: string;
+      userRole: string;
+      userEmail: string;
+      ipAddress: string;
+      sessionId?: string;
+    }
+  ): Promise<CourseRecommendation[]> {
+    const requestId = randomUUID();
+    const startTime = Date.now();
+    
+    try {
+      // 1. FERPA Consent Verification
+      const consentCheck = await StudentConsentService.checkConsent(
+        context.tenantId,
+        request.studentId,
+        'ai_processing',
+        'course_recommendations',
+        ['perplexity']
+      );
+      
+      if (!consentCheck.hasConsent) {
+        // Log unauthorized access attempt
+        await FerpaAuditService.logStudentRecordAccess({
+          tenantId: context.tenantId,
+          userId: context.userId,
+          userRole: context.userRole,
+          userEmail: context.userEmail,
+          studentId: request.studentId,
+          action: 'read',
+          recordType: 'academic_progress',
+          ipAddress: context.ipAddress,
+          sessionId: context.sessionId,
+          reason: 'AI course recommendations - consent denied',
+          isAuthorized: false,
+          authorizationSource: 'consent_check',
+          complianceFlags: ['ai_processing_consent_required']
+        });
+        
+        throw new Error(`AI processing consent required: ${consentCheck.reason}`);
+      }
+      
+      // 2. Data Minimization and PII Redaction
+      const { sanitizedData, processingParams, redactionReport } = 
+        await StudentConsentService.prepareDataForAiProcessing(
+          {
+            major: request.major,
+            completedCourses: request.completedCourses,
+            remainingRequirements: request.remainingRequirements,
+            careerGoals: request.careerGoals,
+            interests: request.interests
+          },
+          consentCheck.consentRecord!
+        );
+      
+      // 3. Prepare FERPA-compliant prompt (no student identifying information)
+      const systemPrompt = `You are an expert academic advisor with deep knowledge of university curricula, career paths, and current job market trends. Provide specific, actionable course recommendations based on degree requirements and career goals. Do NOT include any personally identifiable information in your response.`;
 
-    const userPrompt = `I need course recommendations for a ${request.major} student. 
+      const userPrompt = `I need course recommendations for a ${sanitizedData.major} student. 
 
-Student Context:
-- Major: ${request.major}
-- Completed Courses: ${request.completedCourses.join(", ")}
-- Remaining Requirements: ${request.remainingRequirements.join(", ")}
-${request.careerGoals ? `- Career Goals: ${request.careerGoals}` : ''}
-${request.interests ? `- Interests: ${request.interests.join(", ")}` : ''}
+Academic Context:
+- Major: ${sanitizedData.major}
+- Completed Courses: ${sanitizedData.completedCourses?.join(", ") || "Various core courses"}
+- Remaining Requirements: ${sanitizedData.remainingRequirements?.join(", ") || "General requirements"}
+${sanitizedData.careerGoals ? `- Career Goals: ${sanitizedData.careerGoals}` : ''}
+${sanitizedData.interests ? `- Interests: ${sanitizedData.interests.join(", ")}` : ''}
 
 Please recommend 5-7 specific courses that would be most beneficial for this student's academic and career progression. For each course, provide:
 1. Course code and name
@@ -155,27 +217,88 @@ Please recommend 5-7 specific courses that would be most beneficial for this stu
 
 Focus on current, real courses offered at major universities and consider both degree completion and career preparation.`;
 
-    const requestData: PerplexityRequest = {
-      model: "sonar",
-      messages: [
-        { role: "system", content: systemPrompt },
-        { role: "user", content: userPrompt }
-      ],
-      temperature: 0.3,
-      top_p: 0.9,
-      search_recency_filter: "month",
-      return_related_questions: false,
-      max_tokens: 2000
-    };
+      const requestData: PerplexityRequest = {
+        model: "sonar",
+        messages: [
+          { role: "system", content: systemPrompt },
+          { role: "user", content: userPrompt }
+        ],
+        temperature: 0.3,
+        top_p: 0.9,
+        search_recency_filter: "month",
+        return_related_questions: false,
+        max_tokens: 2000
+      };
 
-    try {
+      // 4. Make the API request
       const response = await this.makeRequest(requestData);
       const content = response.choices[0]?.message?.content || "";
       
-      // Parse the response to extract structured recommendations
+      // 5. Parse the response
       const recommendations = this.parseCourseRecommendations(content, response.citations || []);
+      
+      const endTime = Date.now();
+      const processingDuration = endTime - startTime;
+      
+      // 6. Log AI Data Processing
+      await FerpaAuditService.logAiDataProcessing({
+        tenantId: context.tenantId,
+        studentId: request.studentId,
+        userId: context.userId,
+        aiService: 'perplexity',
+        processingPurpose: 'course_recommendations',
+        dataTypes: processingParams.allowedDataTypes,
+        requestId,
+        ipAddress: context.ipAddress,
+        inputDataSizeBytes: redactionReport.originalSize,
+        outputDataSizeBytes: Buffer.byteLength(JSON.stringify(recommendations), 'utf8'),
+        processingDurationMs: processingDuration,
+        success: true,
+        serviceEndpoint: PERPLEXITY_API_URL,
+        piiRedacted: true
+      });
+      
+      // 7. Log student record access
+      await FerpaAuditService.logStudentRecordAccess({
+        tenantId: context.tenantId,
+        userId: context.userId,
+        userRole: context.userRole,
+        userEmail: context.userEmail,
+        studentId: request.studentId,
+        action: 'read',
+        recordType: 'academic_progress',
+        recordId: requestId,
+        ipAddress: context.ipAddress,
+        sessionId: context.sessionId,
+        reason: 'AI-powered course recommendations',
+        isAuthorized: true,
+        authorizationSource: 'ai_consent_verified',
+        fieldsAccessed: ['major', 'completed_courses', 'remaining_requirements', 'career_goals']
+      });
+      
       return recommendations;
+      
     } catch (error) {
+      const endTime = Date.now();
+      const processingDuration = endTime - startTime;
+      
+      // Log failed AI processing
+      await FerpaAuditService.logAiDataProcessing({
+        tenantId: context.tenantId,
+        studentId: request.studentId,
+        userId: context.userId,
+        aiService: 'perplexity',
+        processingPurpose: 'course_recommendations',
+        dataTypes: ['academic_progress'],
+        requestId,
+        ipAddress: context.ipAddress,
+        processingDurationMs: processingDuration,
+        success: false,
+        errorMessage: error instanceof Error ? error.message : 'Unknown error',
+        serviceEndpoint: PERPLEXITY_API_URL,
+        piiRedacted: true
+      }).catch(console.error);
+      
       console.error("Error getting course recommendations:", error);
       throw new Error(`Failed to get course recommendations: ${error instanceof Error ? error.message : 'Unknown error'}`);
     }
