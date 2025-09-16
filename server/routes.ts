@@ -3,7 +3,8 @@ import { createServer, type Server } from "http";
 import multer from "multer";
 import * as fs from "fs";
 import { storage } from "./storage";
-import { analyzeTranscript, analyzeTranscriptImage } from "./gemini";
+import { analyzeTranscript, analyzeTranscriptImage, analyzeEnhancedTranscript, detectJST, analyzeJSTImage } from "./gemini";
+import { processJstUpload, getAceRecommendation, convertMilitaryHoursToCredits, getMilitaryBranchInfo } from "./jst";
 import { perplexityService } from "./perplexity";
 import { 
   whatIfRequestSchema, 
@@ -16,9 +17,12 @@ import {
   careerInsightRequestSchema,
   academicResearchRequestSchema,
   aiChatMessageSchema,
+  jstUploadRequestSchema,
   type GamificationEvent,
   type PlanRequest,
-  type CourseOfferingFilters 
+  type CourseOfferingFilters,
+  type JstUploadRequest,
+  type MilitaryBranch 
 } from "@shared/schema";
 import { PDFProcessor } from "./pdfProcessor";
 import { WorksheetDetector } from "./worksheetDetector";
@@ -290,6 +294,269 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       res.status(500).json({ error: "Failed to analyze transcript" });
+    }
+  });
+
+  // JST (Joint Service Transcript) Routes
+  
+  // POST /api/upload-jst - Upload and analyze JST document  
+  app.post("/api/upload-jst", requireAuthentication, upload.single('jstFile'), async (req, res) => {
+    try {
+      // Rate limiting for JST uploads
+      if (!checkRateLimit(`jst-upload-${req.ip}`, 5, 300000)) { // 5 uploads per 5 minutes
+        return res.status(429).json({ error: "Too many JST uploads. Please try again later." });
+      }
+
+      const requestData = {
+        ...req.body,
+        autoCreateMilitaryCredits: req.body.autoCreateMilitaryCredits === 'true',
+        autoApplyAceRecommendations: req.body.autoApplyAceRecommendations === 'true',
+      };
+
+      // Validate request body
+      const validatedRequest = jstUploadRequestSchema.parse(requestData);
+      
+      // Security check: validate studentId format
+      if (!validateStudentId(validatedRequest.studentId)) {
+        return res.status(400).json({ error: "Invalid student ID format" });
+      }
+
+      // Tenant-aware security: ensure student belongs to current tenant
+      const student = await storage.getStudentById(validatedRequest.studentId);
+      if (!student) {
+        return res.status(404).json({ error: "Student not found or access denied" });
+      }
+
+      // Additional file validation for JST documents
+      if (req.file) {
+        const maxSize = 10 * 1024 * 1024; // 10MB
+        if (req.file.size > maxSize) {
+          // Clean up the uploaded file
+          if (fs.existsSync(req.file.path)) {
+            fs.unlinkSync(req.file.path);
+          }
+          return res.status(400).json({ 
+            error: "File too large. JST documents must be under 10MB." 
+          });
+        }
+
+        // Validate JST-specific file types
+        const jstAllowedTypes = ['text/plain', 'image/jpeg', 'image/png', 'image/gif', 'image/bmp'];
+        if (!jstAllowedTypes.includes(req.file.mimetype)) {
+          // Clean up the uploaded file
+          if (fs.existsSync(req.file.path)) {
+            fs.unlinkSync(req.file.path);
+          }
+          return res.status(400).json({ 
+            error: "Invalid file type for JST. Please upload text files or images (JPG, PNG, GIF, BMP)." 
+          });
+        }
+      }
+
+      let jstResult;
+      
+      if (req.file) {
+        // Handle JST file upload (image or text file)
+        const filePath = req.file.path;
+        const mimeType = req.file.mimetype;
+        
+        try {
+          if (mimeType.startsWith('image/')) {
+            // Process JST image
+            const jstAnalysis = await analyzeJSTImage(filePath, validatedRequest.militaryService);
+            jstResult = await processJstUpload({
+              ...validatedRequest,
+              jstText: JSON.stringify(jstAnalysis) // Convert analysis to text for processing
+            });
+          } else if (mimeType === 'text/plain') {
+            // Process JST text file
+            const jstText = fs.readFileSync(filePath, 'utf-8');
+            jstResult = await processJstUpload({
+              ...validatedRequest,
+              jstText
+            });
+          } else {
+            return res.status(400).json({ 
+              error: "Unsupported file type. JST uploads support text files and images." 
+            });
+          }
+        } finally {
+          // Clean up uploaded file
+          if (fs.existsSync(filePath)) {
+            fs.unlinkSync(filePath);
+          }
+        }
+      } else if (validatedRequest.jstText) {
+        // Handle text-based JST input
+        jstResult = await processJstUpload(validatedRequest);
+      } else {
+        return res.status(400).json({ 
+          error: "Either JST file upload or JST text content is required" 
+        });
+      }
+
+      // Store JST analysis in database if successful
+      if (jstResult.success && jstResult.jstAnalysis) {
+        try {
+          await storage.processJstUpload(validatedRequest, jstResult);
+        } catch (storageError) {
+          console.error("Error storing JST analysis:", storageError);
+          // Continue even if storage fails, return the analysis result
+        }
+      }
+
+      res.json(jstResult);
+    } catch (error) {
+      console.error("Error processing JST upload:", error);
+      
+      if (error instanceof ZodError) {
+        return res.status(400).json({ 
+          error: "Invalid request data", 
+          details: error.errors 
+        });
+      }
+      
+      if (error instanceof Error) {
+        return res.status(500).json({ 
+          error: "Failed to process JST", 
+          message: error.message 
+        });
+      }
+      
+      res.status(500).json({ error: "Failed to process JST document" });
+    }
+  });
+
+  // POST /api/jst/detect - Detect if a document is a JST
+  app.post("/api/jst/detect", requireAuthentication, async (req, res) => {
+    try {
+      const { documentText } = req.body;
+      
+      if (!documentText || typeof documentText !== 'string') {
+        return res.status(400).json({ 
+          error: "documentText is required and must be a string" 
+        });
+      }
+
+      const detection = await detectJST(documentText);
+      
+      res.json({ 
+        success: true, 
+        detection,
+        isJST: detection.isJST,
+        confidence: detection.confidence
+      });
+    } catch (error) {
+      console.error("Error detecting JST:", error);
+      
+      if (error instanceof Error) {
+        return res.status(500).json({ 
+          error: "Failed to detect JST", 
+          message: error.message 
+        });
+      }
+      
+      res.status(500).json({ error: "Failed to detect JST document type" });
+    }
+  });
+
+  // GET /api/jst/ace-recommendations/:mosCode - Get ACE recommendations for MOS
+  app.get("/api/jst/ace-recommendations/:mosCode", requireAuthentication, async (req, res) => {
+    try {
+      const { mosCode } = req.params;
+      const { branch } = req.query;
+      
+      if (!mosCode || !branch) {
+        return res.status(400).json({ 
+          error: "MOS code and military branch are required" 
+        });
+      }
+      
+      if (!['army', 'navy', 'air_force', 'marines', 'coast_guard', 'space_force'].includes(branch as string)) {
+        return res.status(400).json({ 
+          error: "Invalid military branch" 
+        });
+      }
+
+      const aceRecommendation = await getAceRecommendation(mosCode, branch as MilitaryBranch);
+      
+      if (aceRecommendation) {
+        res.json({ 
+          success: true, 
+          aceRecommendation,
+          hasRecommendation: true
+        });
+      } else {
+        res.json({ 
+          success: true, 
+          aceRecommendation: null,
+          hasRecommendation: false,
+          message: `No ACE recommendation found for ${branch.toUpperCase()} MOS ${mosCode}`
+        });
+      }
+    } catch (error) {
+      console.error("Error fetching ACE recommendations:", error);
+      
+      if (error instanceof Error) {
+        return res.status(500).json({ 
+          error: "Failed to fetch ACE recommendations", 
+          message: error.message 
+        });
+      }
+      
+      res.status(500).json({ error: "Failed to fetch ACE recommendations" });
+    }
+  });
+
+  // TODO: POST /api/jst/convert-credits - Convert military contact hours to academic credits
+  // Temporarily commented out due to missing schema - will be fixed in next iteration
+  /*
+  app.post("/api/jst/convert-credits", requireAuthentication, async (req, res) => {
+    try {
+      // Simple validation without schema for now
+      const { contactHours, branch, trainingType } = req.body;
+      
+      const convertedCredits = convertMilitaryHoursToCredits(
+        contactHours,
+        branch,
+        trainingType
+      );
+
+      const branchInfo = getMilitaryBranchInfo(branch);
+      
+      res.json({
+        success: true,
+        conversion: {
+          contactHours,
+          convertedCredits,
+          branch,
+          trainingType,
+          branchInfo
+        }
+      });
+    } catch (error) {
+      console.error("Error converting military credits:", error);
+      res.status(500).json({ error: "Failed to convert military credits" });
+    }
+  });
+  */
+
+  // GET /api/jst/branches - Get military branch information
+  app.get("/api/jst/branches", requireAuthentication, async (req, res) => {
+    try {
+      const branches: MilitaryBranch[] = ["army", "navy", "air_force", "marines", "coast_guard", "space_force"];
+      const branchInfo = branches.map(branch => ({
+        branch,
+        ...getMilitaryBranchInfo(branch)
+      }));
+
+      res.json({
+        success: true,
+        branches: branchInfo
+      });
+    } catch (error) {
+      console.error("Error fetching military branches:", error);
+      res.status(500).json({ error: "Failed to fetch military branch information" });
     }
   });
 

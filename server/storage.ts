@@ -61,6 +61,18 @@ import {
   type InsertRequirementOverride,
   type WorksheetUploadRequest,
   type WorksheetAnalysisResult,
+  // JST (Joint Service Transcript) types
+  type JstUploadRequest,
+  type JstUploadResult,
+  type JstAnalysis,
+  type MilitaryCreditMapping,
+  type InsertMilitaryCreditMapping,
+  type StudentMilitaryRecord,
+  type InsertStudentMilitaryRecord,
+  type StudentMilitaryCredit,
+  type InsertStudentMilitaryCredit,
+  type EnhancedTranscriptAnalysis,
+  type MilitaryBranch,
   // Additional types
   type UserRole,
   type DegreeRequirementsSpec
@@ -193,6 +205,40 @@ export interface IStorage {
   getRequirementOverridesByWorksheet(worksheetAnalysisId: string): Promise<RequirementOverride[]>;
   updateRequirementOverride(id: string, updates: Partial<InsertRequirementOverride>): Promise<RequirementOverride | undefined>;
   approveRequirementOverrides(overrideIds: string[], approvedBy: string): Promise<RequirementOverride[]>;
+  
+  // JST (Joint Service Transcript) System
+  // JST Analysis Processing
+  processJstUpload(request: JstUploadRequest, result: JstUploadResult): Promise<void>;
+  
+  // Military Credit Mappings
+  getMilitaryCreditMapping(id: string): Promise<MilitaryCreditMapping | undefined>;
+  getMilitaryCreditMappingByMilitary(branch: MilitaryBranch, militaryCourseCode: string): Promise<MilitaryCreditMapping | undefined>;
+  getAllMilitaryCreditMappings(): Promise<MilitaryCreditMapping[]>;
+  createMilitaryCreditMapping(mapping: InsertMilitaryCreditMapping): Promise<MilitaryCreditMapping>;
+  updateMilitaryCreditMapping(id: string, updates: Partial<InsertMilitaryCreditMapping>): Promise<MilitaryCreditMapping | undefined>;
+  
+  // Student Military Records
+  getStudentMilitaryRecord(id: string): Promise<StudentMilitaryRecord | undefined>;
+  getStudentMilitaryRecordByStudent(studentId: string): Promise<StudentMilitaryRecord | undefined>;
+  createStudentMilitaryRecord(record: InsertStudentMilitaryRecord): Promise<StudentMilitaryRecord>;
+  updateStudentMilitaryRecord(id: string, updates: Partial<InsertStudentMilitaryRecord>): Promise<StudentMilitaryRecord | undefined>;
+  
+  // Student Military Credits
+  getStudentMilitaryCredit(id: string): Promise<StudentMilitaryCredit | undefined>;
+  getStudentMilitaryCredits(studentId: string): Promise<StudentMilitaryCredit[]>;
+  getStudentMilitaryCreditsByRecord(militaryRecordId: string): Promise<StudentMilitaryCredit[]>;
+  createStudentMilitaryCredit(credit: InsertStudentMilitaryCredit): Promise<StudentMilitaryCredit>;
+  updateStudentMilitaryCredit(id: string, updates: Partial<InsertStudentMilitaryCredit>): Promise<StudentMilitaryCredit | undefined>;
+  getMilitaryCreditsBySubject(studentId: string): Promise<Record<string, { credits: number; courses: number }>>;
+  
+  // JST Integration with Degree Audit
+  calculateMilitaryCreditsProgress(studentId: string): Promise<{
+    totalMilitaryCredits: number;
+    aceRecommendedCredits: number;
+    transferableCredits: number;
+    appliedToRequirements: number;
+    remainingToApply: number;
+  }>;
 }
 
 export class MemStorage implements IStorage {
@@ -207,6 +253,9 @@ export class MemStorage implements IStorage {
   private worksheetUploads: Map<string, WorksheetUpload>;
   private worksheetAnalyses: Map<string, WorksheetAnalysis>;
   private requirementOverrides: Map<string, RequirementOverride>;
+  private militaryCreditMappings: Map<string, MilitaryCreditMapping>;
+  private studentMilitaryRecords: Map<string, StudentMilitaryRecord>;
+  private studentMilitaryCredits: Map<string, StudentMilitaryCredit>;
 
   constructor() {
     this.students = new Map();
@@ -220,6 +269,9 @@ export class MemStorage implements IStorage {
     this.worksheetUploads = new Map();
     this.worksheetAnalyses = new Map();
     this.requirementOverrides = new Map();
+    this.militaryCreditMappings = new Map();
+    this.studentMilitaryRecords = new Map();
+    this.studentMilitaryCredits = new Map();
     
     // Initialize with mock data for business degree requirements
     this.initializeMockData();
@@ -417,7 +469,7 @@ export class MemStorage implements IStorage {
     let totalCreditsEarned = 0;
     let totalCreditsInProgress = 0;
     
-    // Calculate completed and in-progress credits
+    // Calculate completed and in-progress credits from enrollments
     for (const enrollment of enrollments) {
       const course = await this.getCourse(enrollment.courseId);
       if (!course) continue;
@@ -427,6 +479,17 @@ export class MemStorage implements IStorage {
       } else if (enrollment.status === "enrolled" || enrollment.status === "in_progress") {
         totalCreditsInProgress += course.creditHours;
       }
+    }
+
+    // CRITICAL FIX: Include JST military credits in total credits earned
+    try {
+      const militaryCreditsProgress = await this.calculateMilitaryCreditsProgress(studentId);
+      totalCreditsEarned += militaryCreditsProgress.appliedToRequirements;
+      
+      // Add transferable but not yet applied credits to completed total
+      totalCreditsEarned += (militaryCreditsProgress.transferableCredits - militaryCreditsProgress.appliedToRequirements);
+    } catch (error) {
+      // Silently continue if no military credits exist yet
     }
 
     // Calculate requirement progress
@@ -442,6 +505,39 @@ export class MemStorage implements IStorage {
           courses: []
         };
       }
+    }
+
+    // Include military credits in requirement progress where applicable
+    try {
+      const militaryCredits = await this.getStudentMilitaryCredits(studentId);
+      const militaryCreditsBySubject = await this.getMilitaryCreditsBySubject(studentId);
+      
+      // Map military credits to requirements where possible
+      for (const [subject, creditInfo] of Object.entries(militaryCreditsBySubject)) {
+        // Look for matching requirements based on subject area
+        for (const req of requirements) {
+          const key = `${req.requirementType}-${req.category || 'general'}`;
+          
+          // Simple subject matching - could be enhanced with more sophisticated mapping
+          if (req.category && (
+            subject.toLowerCase().includes(req.category.toLowerCase()) ||
+            req.category.toLowerCase().includes(subject.toLowerCase()) ||
+            (subject.includes("General") && req.requirementType === "elective")
+          )) {
+            if (requirementProgress[key]) {
+              requirementProgress[key].completed += creditInfo.credits;
+              requirementProgress[key].courses.push({
+                type: 'military',
+                subject: subject,
+                credits: creditInfo.credits,
+                courses: creditInfo.courses
+              });
+            }
+          }
+        }
+      }
+    } catch (error) {
+      // Silently continue if no military credits exist yet
     }
 
     const totalCreditsRequired = requirements.reduce((sum, req) => sum + (req.creditHoursRequired || 0), 0);
@@ -6194,6 +6290,226 @@ export class MemStorage implements IStorage {
     }
 
     return recommendations;
+  }
+
+  // JST (Joint Service Transcript) System Implementation
+  async processJstUpload(request: JstUploadRequest, result: JstUploadResult): Promise<void> {
+    const studentId = request.studentId;
+    
+    // Create or update student military record
+    let militaryRecord = await this.getStudentMilitaryRecordByStudent(studentId);
+    if (!militaryRecord) {
+      militaryRecord = await this.createStudentMilitaryRecord({
+        studentId,
+        militaryBranch: result.analysis.militaryBranch,
+        serviceStartDate: result.analysis.serviceStartDate,
+        serviceEndDate: result.analysis.serviceEndDate,
+        rank: result.analysis.rank || null,
+        militaryOccupationalSpecialty: result.analysis.militaryOccupationalSpecialty || null,
+        deployments: result.analysis.deployments || null,
+        awards: result.analysis.awards || null,
+        tenantId: "default-tenant"
+      });
+    }
+
+    // Process and store military credits
+    for (const credit of result.analysis.militaryCredits) {
+      await this.createStudentMilitaryCredit({
+        studentId,
+        militaryRecordId: militaryRecord.id,
+        militaryCourseCode: credit.courseCode,
+        militaryCourseTitle: credit.courseTitle,
+        militaryCredits: credit.militaryCredits,
+        aceRecommendedCredits: credit.aceRecommendedCredits,
+        aceRecommendedSubject: credit.aceRecommendedSubject,
+        learningLevel: credit.learningLevel || null,
+        instructionalMethod: credit.instructionalMethod || null,
+        courseDescription: credit.courseDescription || null,
+        transferable: credit.transferable ?? true,
+        appliedToRequirement: null,
+        conversionNotes: credit.conversionNotes || null,
+        evaluatedBy: request.uploadedBy || null,
+        evaluatedAt: new Date(),
+        tenantId: "default-tenant"
+      });
+    }
+
+    // Trigger gamification events for JST upload
+    await this.processGamificationEvent({
+      studentId,
+      eventType: "jst_upload",
+      points: 50,
+      description: "Uploaded Joint Service Transcript",
+      metadata: {
+        totalCredits: result.analysis.militaryCredits.reduce((sum, c) => sum + c.aceRecommendedCredits, 0),
+        totalCourses: result.analysis.militaryCredits.length
+      }
+    });
+  }
+
+  // Military Credit Mappings
+  async getMilitaryCreditMapping(id: string): Promise<MilitaryCreditMapping | undefined> {
+    return this.militaryCreditMappings.get(id);
+  }
+
+  async getMilitaryCreditMappingByMilitary(branch: MilitaryBranch, militaryCourseCode: string): Promise<MilitaryCreditMapping | undefined> {
+    return Array.from(this.militaryCreditMappings.values()).find(
+      mapping => mapping.militaryBranch === branch && mapping.militaryCourseCode === militaryCourseCode
+    );
+  }
+
+  async getAllMilitaryCreditMappings(): Promise<MilitaryCreditMapping[]> {
+    return Array.from(this.militaryCreditMappings.values());
+  }
+
+  async createMilitaryCreditMapping(insertMapping: InsertMilitaryCreditMapping): Promise<MilitaryCreditMapping> {
+    const id = randomUUID();
+    const mapping: MilitaryCreditMapping = {
+      ...insertMapping,
+      id,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      tenantId: insertMapping.tenantId || "default-tenant",
+      isActive: insertMapping.isActive ?? true,
+      lastReviewedAt: insertMapping.lastReviewedAt || new Date(),
+      reviewedBy: insertMapping.reviewedBy || null
+    };
+    this.militaryCreditMappings.set(id, mapping);
+    return mapping;
+  }
+
+  async updateMilitaryCreditMapping(id: string, updates: Partial<InsertMilitaryCreditMapping>): Promise<MilitaryCreditMapping | undefined> {
+    const mapping = this.militaryCreditMappings.get(id);
+    if (!mapping) return undefined;
+
+    const updated = { ...mapping, ...updates, updatedAt: new Date() };
+    this.militaryCreditMappings.set(id, updated);
+    return updated;
+  }
+
+  // Student Military Records
+  async getStudentMilitaryRecord(id: string): Promise<StudentMilitaryRecord | undefined> {
+    return this.studentMilitaryRecords.get(id);
+  }
+
+  async getStudentMilitaryRecordByStudent(studentId: string): Promise<StudentMilitaryRecord | undefined> {
+    return Array.from(this.studentMilitaryRecords.values()).find(
+      record => record.studentId === studentId
+    );
+  }
+
+  async createStudentMilitaryRecord(insertRecord: InsertStudentMilitaryRecord): Promise<StudentMilitaryRecord> {
+    const id = randomUUID();
+    const record: StudentMilitaryRecord = {
+      ...insertRecord,
+      id,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      tenantId: insertRecord.tenantId || "default-tenant"
+    };
+    this.studentMilitaryRecords.set(id, record);
+    return record;
+  }
+
+  async updateStudentMilitaryRecord(id: string, updates: Partial<InsertStudentMilitaryRecord>): Promise<StudentMilitaryRecord | undefined> {
+    const record = this.studentMilitaryRecords.get(id);
+    if (!record) return undefined;
+
+    const updated = { ...record, ...updates, updatedAt: new Date() };
+    this.studentMilitaryRecords.set(id, updated);
+    return updated;
+  }
+
+  // Student Military Credits
+  async getStudentMilitaryCredit(id: string): Promise<StudentMilitaryCredit | undefined> {
+    return this.studentMilitaryCredits.get(id);
+  }
+
+  async getStudentMilitaryCredits(studentId: string): Promise<StudentMilitaryCredit[]> {
+    return Array.from(this.studentMilitaryCredits.values()).filter(
+      credit => credit.studentId === studentId
+    );
+  }
+
+  async getStudentMilitaryCreditsByRecord(militaryRecordId: string): Promise<StudentMilitaryCredit[]> {
+    return Array.from(this.studentMilitaryCredits.values()).filter(
+      credit => credit.militaryRecordId === militaryRecordId
+    );
+  }
+
+  async createStudentMilitaryCredit(insertCredit: InsertStudentMilitaryCredit): Promise<StudentMilitaryCredit> {
+    const id = randomUUID();
+    const credit: StudentMilitaryCredit = {
+      ...insertCredit,
+      id,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      tenantId: insertCredit.tenantId || "default-tenant"
+    };
+    this.studentMilitaryCredits.set(id, credit);
+    return credit;
+  }
+
+  async updateStudentMilitaryCredit(id: string, updates: Partial<InsertStudentMilitaryCredit>): Promise<StudentMilitaryCredit | undefined> {
+    const credit = this.studentMilitaryCredits.get(id);
+    if (!credit) return undefined;
+
+    const updated = { ...credit, ...updates, updatedAt: new Date() };
+    this.studentMilitaryCredits.set(id, updated);
+    return updated;
+  }
+
+  async getMilitaryCreditsBySubject(studentId: string): Promise<Record<string, { credits: number; courses: number }>> {
+    const militaryCredits = await this.getStudentMilitaryCredits(studentId);
+    const subjectSummary: Record<string, { credits: number; courses: number }> = {};
+
+    for (const credit of militaryCredits) {
+      const subject = credit.aceRecommendedSubject || "General Military Training";
+      if (!subjectSummary[subject]) {
+        subjectSummary[subject] = { credits: 0, courses: 0 };
+      }
+      subjectSummary[subject].credits += credit.aceRecommendedCredits;
+      subjectSummary[subject].courses += 1;
+    }
+
+    return subjectSummary;
+  }
+
+  // JST Integration with Degree Audit
+  async calculateMilitaryCreditsProgress(studentId: string): Promise<{
+    totalMilitaryCredits: number;
+    aceRecommendedCredits: number;
+    transferableCredits: number;
+    appliedToRequirements: number;
+    remainingToApply: number;
+  }> {
+    const militaryCredits = await this.getStudentMilitaryCredits(studentId);
+    
+    let totalMilitaryCredits = 0;
+    let aceRecommendedCredits = 0;
+    let transferableCredits = 0;
+    let appliedToRequirements = 0;
+
+    for (const credit of militaryCredits) {
+      totalMilitaryCredits += credit.militaryCredits;
+      aceRecommendedCredits += credit.aceRecommendedCredits;
+      
+      if (credit.transferable) {
+        transferableCredits += credit.aceRecommendedCredits;
+      }
+      
+      if (credit.appliedToRequirement) {
+        appliedToRequirements += credit.aceRecommendedCredits;
+      }
+    }
+
+    return {
+      totalMilitaryCredits,
+      aceRecommendedCredits,
+      transferableCredits,
+      appliedToRequirements,
+      remainingToApply: transferableCredits - appliedToRequirements
+    };
   }
 }
 

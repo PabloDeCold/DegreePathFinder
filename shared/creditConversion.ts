@@ -413,3 +413,331 @@ export function getNextTerm(
     }
   }
 }
+
+// ==================== JST (Joint Service Transcript) Credit Extensions ====================
+
+// Military branch type for credit conversions
+export type MilitaryBranch = "army" | "navy" | "air_force" | "marines" | "coast_guard" | "space_force";
+
+// Military credit conversion constants
+export const JST_CONVERSION_CONSTANTS = {
+  // Contact hours to credit hour ratios (how many contact hours = 1 credit hour)
+  STANDARD_MILITARY_RATIO: 15,      // 15 contact hours = 1 credit hour (typical)
+  INTENSIVE_TECHNICAL_RATIO: 12,    // 12 contact hours = 1 credit hour (intensive technical)
+  PRACTICAL_TRAINING_RATIO: 20,     // 20 contact hours = 1 credit hour (hands-on training)
+  LEADERSHIP_TRAINING_RATIO: 18,    // 18 contact hours = 1 credit hour (leadership courses)
+  
+  // Branch-specific multipliers for different training intensity
+  BRANCH_MULTIPLIERS: {
+    army: 1.0,
+    navy: 1.0,
+    air_force: 0.95,      // Often more theoretical content
+    marines: 1.1,         // Often more intensive training
+    coast_guard: 1.0,
+    space_force: 0.9      // More technology-focused, theoretical
+  } as Record<MilitaryBranch, number>,
+  
+  // Maximum military credits typically accepted by institutions
+  MAX_MILITARY_CREDITS: 60,
+  MIN_CONTACT_HOURS_FOR_CREDIT: 8,  // Minimum hours to qualify for any credit
+} as const;
+
+// ACE credit level mappings
+export type AceCreditLevel = "lower_division" | "upper_division" | "graduate" | "vocational";
+
+export const aceCreditLevelSchema = z.enum(["lower_division", "upper_division", "graduate", "vocational"]);
+
+// Military training types for credit conversion
+export type MilitaryTrainingType = "standard" | "intensive_technical" | "practical" | "leadership" | "specialized";
+
+export const militaryTrainingTypeSchema = z.enum(["standard", "intensive_technical", "practical", "leadership", "specialized"]);
+
+/**
+ * Convert military contact hours to academic credit hours
+ */
+export function convertMilitaryHoursToCredits(
+  contactHours: number,
+  branch: MilitaryBranch,
+  trainingType: MilitaryTrainingType = "standard"
+): number {
+  if (contactHours < JST_CONVERSION_CONSTANTS.MIN_CONTACT_HOURS_FOR_CREDIT) {
+    return 0;
+  }
+
+  // Select appropriate conversion ratio based on training type
+  let baseRatio: number;
+  switch (trainingType) {
+    case "intensive_technical":
+      baseRatio = JST_CONVERSION_CONSTANTS.INTENSIVE_TECHNICAL_RATIO;
+      break;
+    case "practical":
+      baseRatio = JST_CONVERSION_CONSTANTS.PRACTICAL_TRAINING_RATIO;
+      break;
+    case "leadership":
+      baseRatio = JST_CONVERSION_CONSTANTS.LEADERSHIP_TRAINING_RATIO;
+      break;
+    case "specialized":
+      baseRatio = JST_CONVERSION_CONSTANTS.INTENSIVE_TECHNICAL_RATIO; // Use intensive ratio for specialized
+      break;
+    default:
+      baseRatio = JST_CONVERSION_CONSTANTS.STANDARD_MILITARY_RATIO;
+  }
+
+  // Apply branch-specific multiplier
+  const branchMultiplier = JST_CONVERSION_CONSTANTS.BRANCH_MULTIPLIERS[branch];
+  
+  // Calculate raw credit value
+  const rawCredits = (contactHours / baseRatio) * branchMultiplier;
+  
+  // Round to nearest 0.5 credit for practical academic scheduling
+  return roundToNearestHalf(Math.max(0.5, rawCredits)); // Minimum 0.5 credit
+}
+
+/**
+ * Validate military credit transfer based on institutional policy
+ */
+export function validateMilitaryCredits(
+  totalMilitaryCredits: number,
+  institutionPolicy?: {
+    maxMilitaryCredits?: number;
+    aceRecommendationRequired?: boolean;
+    minimumContactHours?: number;
+  }
+): {
+  isValid: boolean;
+  acceptableCredits: number;
+  excessCredits: number;
+  warnings: string[];
+} {
+  const policy = {
+    maxMilitaryCredits: JST_CONVERSION_CONSTANTS.MAX_MILITARY_CREDITS,
+    aceRecommendationRequired: false,
+    minimumContactHours: JST_CONVERSION_CONSTANTS.MIN_CONTACT_HOURS_FOR_CREDIT,
+    ...institutionPolicy
+  };
+
+  const warnings: string[] = [];
+  let acceptableCredits = totalMilitaryCredits;
+  let excessCredits = 0;
+
+  // Check against maximum military credits
+  if (totalMilitaryCredits > policy.maxMilitaryCredits) {
+    acceptableCredits = policy.maxMilitaryCredits;
+    excessCredits = totalMilitaryCredits - policy.maxMilitaryCredits;
+    warnings.push(`Military credits exceed institution maximum (${policy.maxMilitaryCredits}). ${excessCredits} credits may not transfer.`);
+  }
+
+  return {
+    isValid: excessCredits === 0,
+    acceptableCredits,
+    excessCredits,
+    warnings
+  };
+}
+
+/**
+ * Calculate military credit breakdown by subject area
+ */
+export function calculateMilitaryCreditsBySubject(
+  militaryCourses: Array<{
+    courseCode: string;
+    contactHours: number;
+    subjectArea: string;
+    aceRecommended?: boolean;
+    creditHours?: number;
+  }>,
+  branch: MilitaryBranch
+): Record<string, { credits: number; courses: number; aceRecommended: number }> {
+  const creditsBySubject: Record<string, { credits: number; courses: number; aceRecommended: number }> = {};
+
+  for (const course of militaryCourses) {
+    const subjectArea = course.subjectArea || "General Military Training";
+    
+    if (!creditsBySubject[subjectArea]) {
+      creditsBySubject[subjectArea] = { credits: 0, courses: 0, aceRecommended: 0 };
+    }
+
+    // Use provided credit hours or calculate from contact hours
+    const courseCredits = course.creditHours || 
+                         convertMilitaryHoursToCredits(course.contactHours, branch);
+    
+    creditsBySubject[subjectArea].credits += courseCredits;
+    creditsBySubject[subjectArea].courses += 1;
+    
+    if (course.aceRecommended) {
+      creditsBySubject[subjectArea].aceRecommended += 1;
+    }
+  }
+
+  return creditsBySubject;
+}
+
+/**
+ * Map military training to degree requirements
+ */
+export function mapMilitaryCreditsToRequirements(
+  militaryCredits: Record<string, number>,
+  degreeRequirements: Array<{ category: string; requiredCredits: number; acceptableSubjects: string[] }>
+): Array<{
+  requirementCategory: string;
+  creditsApplied: number;
+  creditsNeeded: number;
+  fullyMet: boolean;
+  applicableMilitarySubjects: string[];
+}> {
+  const applications = [];
+
+  for (const requirement of degreeRequirements) {
+    let creditsApplied = 0;
+    const applicableMilitarySubjects: string[] = [];
+
+    // Find military subjects that match this requirement
+    for (const [militarySubject, credits] of Object.entries(militaryCredits)) {
+      const isApplicable = requirement.acceptableSubjects.some(acceptable => 
+        militarySubject.toLowerCase().includes(acceptable.toLowerCase()) ||
+        acceptable.toLowerCase().includes(militarySubject.toLowerCase())
+      );
+
+      if (isApplicable) {
+        creditsApplied += credits;
+        applicableMilitarySubjects.push(militarySubject);
+      }
+    }
+
+    // Cap applied credits at requirement maximum
+    creditsApplied = Math.min(creditsApplied, requirement.requiredCredits);
+
+    applications.push({
+      requirementCategory: requirement.category,
+      creditsApplied,
+      creditsNeeded: Math.max(0, requirement.requiredCredits - creditsApplied),
+      fullyMet: creditsApplied >= requirement.requiredCredits,
+      applicableMilitarySubjects
+    });
+  }
+
+  return applications;
+}
+
+/**
+ * Generate military credit transfer recommendations
+ */
+export function generateMilitaryCreditRecommendations(
+  totalMilitaryCredits: number,
+  transferableCredits: number,
+  creditsBySubject: Record<string, number>,
+  degreeRequirements?: Array<{ category: string; requiredCredits: number }>
+): {
+  recommendations: string[];
+  nextSteps: string[];
+  potentialSavings: {
+    creditsTransferred: number;
+    estimatedTimeReduction: string;
+    estimatedCostSavings: string;
+  };
+} {
+  const recommendations: string[] = [];
+  const nextSteps: string[] = [];
+
+  // Basic recommendations
+  if (transferableCredits > 0) {
+    recommendations.push(`${transferableCredits} military credits are eligible for transfer, potentially reducing degree requirements.`);
+  }
+
+  if (totalMilitaryCredits > transferableCredits) {
+    const nonTransferableCredits = totalMilitaryCredits - transferableCredits;
+    recommendations.push(`${nonTransferableCredits} military credits may require individual evaluation for transfer.`);
+    nextSteps.push("Submit non-ACE recommended military courses for individual credit evaluation");
+  }
+
+  // Subject-specific recommendations
+  const subjectAreas = Object.keys(creditsBySubject);
+  if (subjectAreas.length > 1) {
+    recommendations.push(`Military training covers ${subjectAreas.length} subject areas: ${subjectAreas.slice(0, 3).join(", ")}${subjectAreas.length > 3 ? "..." : ""}.`);
+  }
+
+  // Generate next steps
+  if (transferableCredits > 0) {
+    nextSteps.push("Schedule appointment with academic advisor to apply military credits to degree plan");
+    nextSteps.push("Request official JST from military records for transcript evaluation");
+  }
+
+  // Calculate potential savings
+  const creditsTransferred = transferableCredits;
+  const estimatedTimeReduction = `${Math.floor(creditsTransferred / 15)} semester(s)`;
+  const estimatedCostSavings = `$${(creditsTransferred * 500).toLocaleString()}`; // Rough estimate
+
+  return {
+    recommendations,
+    nextSteps,
+    potentialSavings: {
+      creditsTransferred,
+      estimatedTimeReduction,
+      estimatedCostSavings
+    }
+  };
+}
+
+/**
+ * Get military branch display information for UI
+ */
+export function getMilitaryBranchDisplayInfo(branch: MilitaryBranch): {
+  name: string;
+  abbreviation: string;
+  color: string;
+  icon?: string;
+} {
+  const branchInfo = {
+    army: { 
+      name: "United States Army", 
+      abbreviation: "USA", 
+      color: "#4B5D31",
+      icon: "🎖️"
+    },
+    navy: { 
+      name: "United States Navy", 
+      abbreviation: "USN", 
+      color: "#000080",
+      icon: "⚓"
+    },
+    air_force: { 
+      name: "United States Air Force", 
+      abbreviation: "USAF", 
+      color: "#00308F",
+      icon: "✈️"
+    },
+    marines: { 
+      name: "United States Marine Corps", 
+      abbreviation: "USMC", 
+      color: "#CC0000",
+      icon: "🦅"
+    },
+    coast_guard: { 
+      name: "United States Coast Guard", 
+      abbreviation: "USCG", 
+      color: "#FF8C00",
+      icon: "🚢"
+    },
+    space_force: { 
+      name: "United States Space Force", 
+      abbreviation: "USSF", 
+      color: "#1C3F95",
+      icon: "🚀"
+    }
+  };
+  
+  return branchInfo[branch];
+}
+
+/**
+ * Validate JST credit conversion request
+ */
+export const jstCreditConversionRequestSchema = z.object({
+  contactHours: z.number().min(0).max(2000),
+  branch: z.enum(["army", "navy", "air_force", "marines", "coast_guard", "space_force"]),
+  trainingType: militaryTrainingTypeSchema.default("standard"),
+  aceRecommended: z.boolean().default(false),
+  subjectArea: z.string().optional(),
+});
+
+export type JstCreditConversionRequest = z.infer<typeof jstCreditConversionRequestSchema>;

@@ -92,10 +92,8 @@ export function AiGuidance({
   // Chat mutation
   const chatMutation = useMutation({
     mutationFn: async (messages: AiChatMessage[]) => {
-      return apiRequest("/api/ai/chat", {
-        method: "POST",
-        body: JSON.stringify({ messages }),
-      });
+      const response = await apiRequest("POST", "/api/ai/chat", { messages });
+      return response.json();
     },
     onSuccess: (data) => {
       if (data.success && data.response.message) {
@@ -455,15 +453,13 @@ export function CourseRecommendationCard({
 }) {
   const recommendationsMutation = useMutation({
     mutationFn: async () => {
-      return apiRequest("/api/ai/course-recommendations", {
-        method: "POST",
-        body: JSON.stringify({
-          studentId,
-          major,
-          completedCourses,
-          remainingRequirements,
-        }),
+      const response = await apiRequest("POST", "/api/ai/course-recommendations", {
+        studentId,
+        major,
+        completedCourses,
+        remainingRequirements,
       });
+      return response.json();
     },
     onError: (error) => {
       console.error("Course recommendations error:", error);
@@ -535,13 +531,11 @@ export function CareerInsightsCard({
 }) {
   const insightsMutation = useMutation({
     mutationFn: async () => {
-      return apiRequest("/api/ai/career-insights", {
-        method: "POST",
-        body: JSON.stringify({
-          major,
-          degreeLevel,
-        }),
+      const response = await apiRequest("POST", "/api/ai/career-insights", {
+        major,
+        degreeLevel,
       });
+      return response.json();
     },
     onError: (error) => {
       console.error("Career insights error:", error);

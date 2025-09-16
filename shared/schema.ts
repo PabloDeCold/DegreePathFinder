@@ -1259,3 +1259,285 @@ export interface AcademicResearchResponse {
   relatedQuestions?: string[];
   confidence: "high" | "medium" | "low";
 }
+
+// ==================== JST (Joint Service Transcript) Extensions ====================
+
+// Military branch enum
+export type MilitaryBranch = "army" | "navy" | "air_force" | "marines" | "coast_guard" | "space_force";
+
+export const militaryBranchSchema = z.enum([
+  "army", "navy", "air_force", "marines", "coast_guard", "space_force"
+]);
+
+// Military Occupational Specialty (MOS) codes
+export const mosCodeSchema = z.object({
+  branch: militaryBranchSchema,
+  code: z.string(), // e.g., "25B", "IT2", "3D1X2"
+  title: z.string(), // e.g., "Information Technology Specialist"
+  description: z.string().optional(),
+});
+
+export type MosCode = z.infer<typeof mosCodeSchema>;
+
+// ACE (American Council on Education) credit recommendations
+export const aceRecommendationSchema = z.object({
+  courseTitle: z.string(),
+  courseCode: z.string().optional(), // Military course code
+  creditHours: z.number(),
+  creditType: z.enum(["lower_division", "upper_division", "graduate", "vocational"]),
+  subjectArea: z.string(), // e.g., "Computer Science", "Leadership", "Electronics"
+  aceId: z.string().optional(), // ACE recommendation ID
+  effectiveDate: z.string().optional(),
+  expirationDate: z.string().optional(),
+});
+
+export type AceRecommendation = z.infer<typeof aceRecommendationSchema>;
+
+// Military service information
+export const militaryServiceSchema = z.object({
+  branch: militaryBranchSchema,
+  entryDate: z.string(), // ISO date string
+  separationDate: z.string().optional(), // ISO date string
+  rank: z.string().optional(), // Final rank achieved
+  primaryMos: mosCodeSchema,
+  secondaryMos: z.array(mosCodeSchema).default([]),
+  serviceComponent: z.enum(["active_duty", "reserve", "national_guard"]).optional(),
+  veteranStatus: z.boolean().default(false),
+});
+
+export type MilitaryService = z.infer<typeof militaryServiceSchema>;
+
+// JST course record
+export const jstCourseSchema = z.object({
+  courseCode: z.string(), // Military course code
+  courseTitle: z.string(),
+  institutionName: z.string(), // Military training institution
+  completionDate: z.string(), // ISO date string
+  contactHours: z.number().optional(), // Training hours
+  creditHours: z.number().optional(), // If already converted
+  grade: z.string().optional(), // Pass/Fail, letter grade, etc.
+  aceRecommendation: aceRecommendationSchema.optional(),
+  branch: militaryBranchSchema,
+  trainingLocation: z.string().optional(),
+  certificationsEarned: z.array(z.string()).default([]),
+});
+
+export type JstCourse = z.infer<typeof jstCourseSchema>;
+
+// Enhanced JST transcript analysis
+export const jstAnalysisSchema = z.object({
+  serviceMember: z.object({
+    name: z.string(),
+    serviceNumber: z.string().optional(), // SSN/Service Number (partially redacted)
+    branch: militaryBranchSchema,
+    entryDate: z.string().optional(),
+    separationDate: z.string().optional(),
+    finalRank: z.string().optional(),
+  }),
+  militaryEducation: z.array(jstCourseSchema),
+  totalMilitaryCredits: z.number().optional(),
+  aceRecommendedCredits: z.number().optional(),
+  transferableCredits: z.number().optional(),
+  majorCredits: z.object({
+    lowerDivision: z.number().default(0),
+    upperDivision: z.number().default(0),
+    graduate: z.number().default(0),
+    vocational: z.number().default(0),
+  }).optional(),
+  creditsBySubject: z.record(z.number()).optional(), // Subject area -> credit hours
+  evaluationDate: z.string().optional(),
+  evaluatedBy: z.string().optional(), // Institution/evaluator
+});
+
+export type JstAnalysis = z.infer<typeof jstAnalysisSchema>;
+
+// JST upload request schema
+export const jstUploadRequestSchema = z.object({
+  studentId: z.string(),
+  militaryService: militaryServiceSchema.optional(),
+  jstText: z.string().optional(), // For text-based JST input
+  autoCreateMilitaryCredits: z.boolean().default(true),
+  autoApplyAceRecommendations: z.boolean().default(true),
+  institutionTransferPolicy: z.object({
+    maxMilitaryCredits: z.number().default(60),
+    aceRecommendationsRequired: z.boolean().default(false),
+    minimumContactHours: z.number().default(15), // Min hours for 1 credit
+  }).optional(),
+});
+
+export type JstUploadRequest = z.infer<typeof jstUploadRequestSchema>;
+
+// JST upload result
+export const jstUploadResultSchema = z.object({
+  success: z.boolean(),
+  message: z.string(),
+  jstAnalysis: jstAnalysisSchema.optional(),
+  creditEvaluation: z.object({
+    totalMilitaryCredits: z.number(),
+    aceRecommendedCredits: z.number(),
+    transferableCredits: z.number(),
+    nonTransferableCredits: z.number(),
+    creditsBySubject: z.record(z.number()),
+    warnings: z.array(z.string()).default([]),
+    aceGaps: z.array(z.object({
+      courseTitle: z.string(),
+      reason: z.string(),
+      suggestion: z.string().optional(),
+    })).default([]),
+  }).optional(),
+  degreeApplications: z.array(z.object({
+    requirementCategory: z.string(),
+    coursesApplied: z.array(z.string()),
+    creditsApplied: z.number(),
+  })).default([]),
+  nextSteps: z.array(z.string()).default([]),
+  warnings: z.array(z.string()).default([]),
+  errors: z.array(z.string()).default([]),
+});
+
+export type JstUploadResult = z.infer<typeof jstUploadResultSchema>;
+
+// Military credit conversion mappings table (tenant-isolated)
+export const militaryCreditMappings = pgTable("military_credit_mappings", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => institutions.id),
+  
+  // Military Course Information
+  branch: text("branch").notNull(), // Military branch
+  militaryCourseCode: text("military_course_code").notNull(),
+  militaryCourseTitle: text("military_course_title").notNull(),
+  contactHours: integer("contact_hours").default(0),
+  
+  // Civilian Equivalent Mapping
+  equivalentCourseId: varchar("equivalent_course_id").references(() => courses.id),
+  equivalentCourseCode: text("equivalent_course_code"), // If no direct course match
+  subjectArea: text("subject_area").notNull(), // General education category
+  creditValue: decimal("credit_value", { precision: 3, scale: 1 }).notNull(),
+  creditLevel: text("credit_level").notNull().default("lower_division"), // lower_division, upper_division, graduate
+  
+  // ACE Recommendation Info
+  aceRecommended: boolean("ace_recommended").default(false),
+  aceId: text("ace_id"), // ACE recommendation ID
+  aceEffectiveDate: timestamp("ace_effective_date"),
+  aceExpirationDate: timestamp("ace_expiration_date"),
+  
+  // Institution-specific settings
+  acceptedByInstitution: boolean("accepted_by_institution").default(true),
+  requiresAdditionalEvaluation: boolean("requires_additional_evaluation").default(false),
+  notes: text("notes"), // Special notes about the mapping
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => {
+  return {
+    uniqueMilitaryCourseMappingPerTenant: unique("unique_military_course_mapping_per_tenant")
+      .on(table.tenantId, table.branch, table.militaryCourseCode),
+  };
+});
+
+// Student military service records (tenant-isolated)
+export const studentMilitaryRecords = pgTable("student_military_records", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => institutions.id),
+  studentId: varchar("student_id").notNull().references(() => students.id),
+  
+  // Military Service Information
+  branch: text("branch").notNull(),
+  entryDate: timestamp("entry_date").notNull(),
+  separationDate: timestamp("separation_date"),
+  finalRank: text("final_rank"),
+  primaryMos: text("primary_mos").notNull(),
+  primaryMosTitle: text("primary_mos_title").notNull(),
+  secondaryMos: text("secondary_mos").array().default([]),
+  serviceComponent: text("service_component").default("active_duty"), // active_duty, reserve, national_guard
+  
+  // Education Benefits
+  veteranStatus: boolean("veteran_status").default(false),
+  giBillEligible: boolean("gi_bill_eligible").default(false),
+  yellowRibbonEligible: boolean("yellow_ribbon_eligible").default(false),
+  
+  // JST Information
+  jstUploaded: boolean("jst_uploaded").default(false),
+  jstUploadDate: timestamp("jst_upload_date"),
+  jstAnalysisData: jsonb("jst_analysis_data"), // Stores JstAnalysis
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => {
+  return {
+    uniqueStudentMilitaryRecord: unique("unique_student_military_record")
+      .on(table.tenantId, table.studentId),
+  };
+});
+
+// Student military credits earned (tenant-isolated)
+export const studentMilitaryCredits = pgTable("student_military_credits", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => institutions.id),
+  studentId: varchar("student_id").notNull().references(() => students.id),
+  militaryRecordId: varchar("military_record_id").notNull().references(() => studentMilitaryRecords.id),
+  
+  // Military Course Information
+  militaryCourseCode: text("military_course_code").notNull(),
+  militaryCourseTitle: text("military_course_title").notNull(),
+  completionDate: timestamp("completion_date").notNull(),
+  contactHours: integer("contact_hours").default(0),
+  institutionName: text("institution_name"), // Military training institution
+  
+  // Credit Evaluation
+  creditMappingId: varchar("credit_mapping_id").references(() => militaryCreditMappings.id),
+  evaluatedCreditValue: decimal("evaluated_credit_value", { precision: 3, scale: 1 }).notNull(),
+  creditLevel: text("credit_level").notNull(), // lower_division, upper_division, graduate
+  subjectArea: text("subject_area").notNull(),
+  aceRecommended: boolean("ace_recommended").default(false),
+  
+  // Transfer Status
+  acceptedForTransfer: boolean("accepted_for_transfer").default(true),
+  appliedToDegree: boolean("applied_to_degree").default(false),
+  degreeRequirementCategory: text("degree_requirement_category"), // Which requirement this satisfies
+  
+  // Administrative
+  evaluatedBy: varchar("evaluated_by").references(() => users.id), // Registrar/advisor who evaluated
+  evaluationDate: timestamp("evaluation_date").defaultNow(),
+  notes: text("notes"),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Insert schemas for JST tables
+export const insertMilitaryCreditMappingSchema = createInsertSchema(militaryCreditMappings).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertStudentMilitaryRecordSchema = createInsertSchema(studentMilitaryRecords).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertStudentMilitaryCreditSchema = createInsertSchema(studentMilitaryCredits).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// Type exports for JST tables
+export type InsertMilitaryCreditMapping = z.infer<typeof insertMilitaryCreditMappingSchema>;
+export type MilitaryCreditMapping = typeof militaryCreditMappings.$inferSelect;
+
+export type InsertStudentMilitaryRecord = z.infer<typeof insertStudentMilitaryRecordSchema>;
+export type StudentMilitaryRecord = typeof studentMilitaryRecords.$inferSelect;
+
+export type InsertStudentMilitaryCredit = z.infer<typeof insertStudentMilitaryCreditSchema>;
+export type StudentMilitaryCredit = typeof studentMilitaryCredits.$inferSelect;
+
+// Enhanced transcript analysis that includes JST data
+export interface EnhancedTranscriptAnalysis extends TranscriptAnalysis {
+  jstAnalysis?: JstAnalysis;
+  militaryCreditsEvaluated?: boolean;
+  totalMilitaryCredits?: number;
+  militaryCreditsTransferred?: number;
+}
