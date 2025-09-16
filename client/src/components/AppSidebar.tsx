@@ -1,4 +1,4 @@
-import { GraduationCap, BookOpen, FileText, ClipboardList, Settings, Home, Calendar, Clock, Calculator, Upload, FileUp, Bot, Sparkles, TrendingUp, Target, Lightbulb, Shield, Edit, Lock, UserCheck, Library } from "lucide-react";
+import { GraduationCap, BookOpen, FileText, ClipboardList, Settings, Home, Calendar, Clock, Calculator, Upload, FileUp, Bot, Sparkles, TrendingUp, Target, Lightbulb, Shield, Edit, Lock, UserCheck, Library, ArrowLeftRight } from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
@@ -46,6 +46,12 @@ const coreMenuItems = [
     url: "/templates",
     icon: Library,
     badge: "Setup",
+  },
+  {
+    title: "Transfer Credit",
+    url: "/transfer-credit",
+    icon: ArrowLeftRight,
+    badge: "New",
   },
 ];
 

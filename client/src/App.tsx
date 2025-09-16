@@ -27,6 +27,7 @@ import RecordAmendments from "@/pages/RecordAmendments";
 import Form104R from "@/pages/Form104R";
 import InstitutionalSetup from "@/pages/InstitutionalSetup";
 import ProgramTemplates from "@/pages/ProgramTemplates";
+import TransferCredit from "@/pages/TransferCredit";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -49,6 +50,7 @@ function Router() {
       <Route path="/settings" component={Settings} />
       <Route path="/setup" component={InstitutionalSetup} />
       <Route path="/templates" component={ProgramTemplates} />
+      <Route path="/transfer-credit" component={TransferCredit} />
       <Route component={NotFound} />
     </Switch>
   );

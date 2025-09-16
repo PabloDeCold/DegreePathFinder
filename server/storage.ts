@@ -491,6 +491,70 @@ export interface IStorage {
   cloneTemplate(templateId: string, newCode: string, institutionId?: string): Promise<DegreeProgramTemplate>;
   exportTemplate(templateId: string): Promise<any>; // Returns JSON representation
   importTemplate(templateData: any): Promise<DegreeProgramTemplate>;
+  
+  // TRANSFER CREDIT EVALUATION SYSTEM
+  
+  // External Institution Management
+  getAllExternalInstitutions(tenantId: string): Promise<ExternalInstitution[]>;
+  getExternalInstitution(institutionId: string): Promise<ExternalInstitution | undefined>;
+  getExternalInstitutionByName(tenantId: string, name: string): Promise<ExternalInstitution | undefined>;
+  createExternalInstitution(institution: InsertExternalInstitution): Promise<ExternalInstitution>;
+  updateExternalInstitution(institutionId: string, updates: Partial<InsertExternalInstitution>): Promise<ExternalInstitution | undefined>;
+  deleteExternalInstitution(institutionId: string): Promise<boolean>;
+  searchExternalInstitutions(tenantId: string, query: string): Promise<ExternalInstitution[]>;
+  
+  // Articulation Agreement Management
+  getAllArticulationAgreements(tenantId: string): Promise<ArticulationAgreement[]>;
+  getArticulationAgreement(agreementId: string): Promise<ArticulationAgreement | undefined>;
+  getArticulationAgreementsByInstitution(externalInstitutionId: string): Promise<ArticulationAgreement[]>;
+  createArticulationAgreement(agreement: InsertArticulationAgreement): Promise<ArticulationAgreement>;
+  updateArticulationAgreement(agreementId: string, updates: Partial<InsertArticulationAgreement>): Promise<ArticulationAgreement | undefined>;
+  deleteArticulationAgreement(agreementId: string): Promise<boolean>;
+  
+  // Course Equivalency Management
+  getAllCourseEquivalencies(tenantId: string): Promise<CourseEquivalency[]>;
+  getCourseEquivalency(equivalencyId: string): Promise<CourseEquivalency | undefined>;
+  getCourseEquivalenciesByInstitution(externalInstitutionId: string): Promise<CourseEquivalency[]>;
+  findEquivalency(tenantId: string, externalInstitutionId: string, externalCourseCode: string): Promise<CourseEquivalency | undefined>;
+  createCourseEquivalency(equivalency: InsertCourseEquivalency): Promise<CourseEquivalency>;
+  updateCourseEquivalency(equivalencyId: string, updates: Partial<InsertCourseEquivalency>): Promise<CourseEquivalency | undefined>;
+  deleteCourseEquivalency(equivalencyId: string): Promise<boolean>;
+  searchEquivalencies(request: EquivalencySearchRequest): Promise<EquivalencySearchResult>;
+  
+  // Transfer Credit Application Management
+  getAllTransferCreditApplications(tenantId: string, filters?: TransferCreditSearchFilters): Promise<TransferCreditApplication[]>;
+  getTransferCreditApplication(applicationId: string): Promise<TransferCreditApplication | undefined>;
+  getTransferCreditApplicationWithDetails(applicationId: string): Promise<TransferCreditApplicationWithDetails | undefined>;
+  getStudentTransferApplications(studentId: string): Promise<TransferCreditApplication[]>;
+  createTransferCreditApplication(application: InsertTransferCreditApplication): Promise<TransferCreditApplication>;
+  updateTransferCreditApplication(applicationId: string, updates: Partial<InsertTransferCreditApplication>): Promise<TransferCreditApplication | undefined>;
+  deleteTransferCreditApplication(applicationId: string): Promise<boolean>;
+  generateApplicationNumber(tenantId: string): Promise<string>;
+  
+  // Transfer Credit Evaluation Management
+  getAllTransferCreditEvaluations(applicationId: string): Promise<TransferCreditEvaluation[]>;
+  getTransferCreditEvaluation(evaluationId: string): Promise<TransferCreditEvaluation | undefined>;
+  getTransferCreditEvaluationWithDetails(evaluationId: string): Promise<TransferCreditEvaluationWithDetails | undefined>;
+  createTransferCreditEvaluation(evaluation: InsertTransferCreditEvaluation): Promise<TransferCreditEvaluation>;
+  updateTransferCreditEvaluation(evaluationId: string, updates: Partial<InsertTransferCreditEvaluation>): Promise<TransferCreditEvaluation | undefined>;
+  deleteTransferCreditEvaluation(evaluationId: string): Promise<boolean>;
+  bulkCreateTransferCreditEvaluations(request: BulkTransferCreditRequest): Promise<BulkTransferCreditResult>;
+  
+  // Transfer Credit Appeal Management
+  getAllTransferCreditAppeals(applicationId: string): Promise<TransferCreditAppeal[]>;
+  getTransferCreditAppeal(appealId: string): Promise<TransferCreditAppeal | undefined>;
+  createTransferCreditAppeal(appeal: InsertTransferCreditAppeal): Promise<TransferCreditAppeal>;
+  updateTransferCreditAppeal(appealId: string, updates: Partial<InsertTransferCreditAppeal>): Promise<TransferCreditAppeal | undefined>;
+  resolveTransferCreditAppeal(appealId: string, resolution: string, reasoning: string, newEvaluationId?: string): Promise<TransferCreditAppeal | undefined>;
+  
+  // Transfer Credit Statistics and Analytics
+  getTransferCreditStatistics(tenantId: string, dateRange?: { start: string; end: string }): Promise<TransferCreditStatistics>;
+  getEvaluatorWorkload(evaluationuatorId: string): Promise<{ pending: number; inProgress: number; completed: number }>;
+  getInstitutionTransferHistory(externalInstitutionId: string): Promise<{ applications: number; approvalRate: number; avgProcessingTime: number }>;
+  
+  // Transfer Credit Audit and Compliance
+  logTransferCreditAction(action: string, entityType: string, entityId: string, performedBy: string, details?: any): Promise<void>;
+  getTransferCreditAuditTrail(entityId: string, entityType?: string): Promise<TransferCreditAuditTrail[]>;
 }
 
 export class MemStorage implements IStorage {
@@ -542,6 +606,15 @@ export class MemStorage implements IStorage {
   private templateUsageTracking: Map<string, TemplateUsageTracking>;
   private templateCustomizations: Map<string, TemplateCustomization>;
 
+  // Transfer Credit Evaluation System Storage Maps
+  private externalInstitutions: Map<string, ExternalInstitution>;
+  private articulationAgreements: Map<string, ArticulationAgreement>;
+  private courseEquivalencies: Map<string, CourseEquivalency>;
+  private transferCreditApplications: Map<string, TransferCreditApplication>;
+  private transferCreditEvaluations: Map<string, TransferCreditEvaluation>;
+  private transferCreditAppeals: Map<string, TransferCreditAppeal>;
+  private transferCreditAuditTrail: Map<string, TransferCreditAuditTrail>;
+
   constructor() {
     this.students = new Map();
     this.courses = new Map();
@@ -590,6 +663,15 @@ export class MemStorage implements IStorage {
     this.templateCourses = new Map();
     this.templateUsageTracking = new Map();
     this.templateCustomizations = new Map();
+    
+    // Initialize Transfer Credit Evaluation System Maps
+    this.externalInstitutions = new Map();
+    this.articulationAgreements = new Map();
+    this.courseEquivalencies = new Map();
+    this.transferCreditApplications = new Map();
+    this.transferCreditEvaluations = new Map();
+    this.transferCreditAppeals = new Map();
+    this.transferCreditAuditTrail = new Map();
     
     // Initialize with mock data for business degree requirements
     this.initializeMockData();
@@ -1098,7 +1180,7 @@ export class MemStorage implements IStorage {
       { courseCode: "ART120", title: "2D Design", creditHours: 3, department: "Art", level: "undergraduate", description: "Elements and principles of two-dimensional design", labHours: 4, courseType: "studio" },
       { courseCode: "ART121", title: "3D Design", creditHours: 3, department: "Art", level: "undergraduate", description: "Three-dimensional form, space, and materials", labHours: 4, courseType: "studio" },
       { courseCode: "ART130", title: "Color Theory", creditHours: 3, department: "Art", level: "undergraduate", description: "Color relationships, harmony, and psychological effects", prerequisites: ["ART120"], labHours: 4, courseType: "studio" },
-      { courseCode: "ART201", title: "Art History I", creditHours: 3, department: "Art", level: "undergraduate", description: "Ancient through Medieval art", prerequisites: ["ART101"] },
+      { courseCode: "ART201", title: "Art History I", creditHours: 3, department: "Art", level: "undergraduate", description: "Ancient through Medievaluation art", prerequisites: ["ART101"] },
       { courseCode: "ART202", title: "Art History II", creditHours: 3, department: "Art", level: "undergraduate", description: "Renaissance through Modern art", prerequisites: ["ART201"] },
       { courseCode: "ART203", title: "Contemporary Art", creditHours: 3, department: "Art", level: "undergraduate", description: "20th and 21st century art movements", prerequisites: ["ART202"] },
       
@@ -1137,7 +1219,7 @@ export class MemStorage implements IStorage {
       { courseCode: "ENGL211", title: "Creative Writing II", creditHours: 3, department: "English", level: "undergraduate", description: "Advanced creative writing workshop", prerequisites: ["ENGL210"] },
       { courseCode: "ENGL220", title: "World Literature I", creditHours: 3, department: "English", level: "undergraduate", description: "Global literary traditions through 1600", prerequisites: ["ENG102"] },
       { courseCode: "ENGL221", title: "World Literature II", creditHours: 3, department: "English", level: "undergraduate", description: "Global literature from 1600 to present", prerequisites: ["ENGL220"] },
-      { courseCode: "ENGL301", title: "British Literature I", creditHours: 3, department: "English", level: "undergraduate", description: "Medieval through 18th century British literature", prerequisites: ["ENGL201"] },
+      { courseCode: "ENGL301", title: "British Literature I", creditHours: 3, department: "English", level: "undergraduate", description: "Medievaluation through 18th century British literature", prerequisites: ["ENGL201"] },
       { courseCode: "ENGL302", title: "British Literature II", creditHours: 3, department: "English", level: "undergraduate", description: "Romantic through contemporary British literature", prerequisites: ["ENGL301"] },
       { courseCode: "ENGL310", title: "American Literature I", creditHours: 3, department: "English", level: "undergraduate", description: "Colonial through Civil War American literature", prerequisites: ["ENGL201"] },
       { courseCode: "ENGL311", title: "American Literature II", creditHours: 3, department: "English", level: "undergraduate", description: "Civil War through contemporary American literature", prerequisites: ["ENGL310"] },
@@ -1168,7 +1250,7 @@ export class MemStorage implements IStorage {
       { courseCode: "HIST230", title: "World History I", creditHours: 3, department: "History", level: "undergraduate", description: "Global civilizations to 1500" },
       { courseCode: "HIST231", title: "World History II", creditHours: 3, department: "History", level: "undergraduate", description: "Global civilizations from 1500 to present", prerequisites: ["HIST230"] },
       { courseCode: "HIST301", title: "Ancient History", creditHours: 3, department: "History", level: "undergraduate", description: "Greece, Rome, and Mediterranean civilizations", prerequisites: ["HIST201"] },
-      { courseCode: "HIST310", title: "Medieval History", creditHours: 3, department: "History", level: "undergraduate", description: "European Middle Ages, 400-1400 CE", prerequisites: ["HIST201"] },
+      { courseCode: "HIST310", title: "Medievaluation History", creditHours: 3, department: "History", level: "undergraduate", description: "European Middle Ages, 400-1400 CE", prerequisites: ["HIST201"] },
       { courseCode: "HIST320", title: "Renaissance and Reformation", creditHours: 3, department: "History", level: "undergraduate", description: "European history 1400-1650", prerequisites: ["HIST201"] },
       { courseCode: "HIST330", title: "African American History", creditHours: 3, department: "History", level: "undergraduate", description: "African American experience from slavery to present", prerequisites: ["HIST201"] },
       { courseCode: "HIST340", title: "Women in History", creditHours: 3, department: "History", level: "undergraduate", description: "Women's roles and experiences across cultures and time", prerequisites: ["HIST201"] },
@@ -1180,7 +1262,7 @@ export class MemStorage implements IStorage {
       { courseCode: "MUS102", title: "Music Theory II", creditHours: 3, department: "Music", level: "undergraduate", description: "Advanced harmony, voice leading, and analysis", prerequisites: ["MUS101"] },
       { courseCode: "MUS110", title: "Aural Skills I", creditHours: 1, department: "Music", level: "undergraduate", description: "Ear training and sight-singing fundamentals", corequisites: ["MUS101"] },
       { courseCode: "MUS111", title: "Aural Skills II", creditHours: 1, department: "Music", level: "undergraduate", description: "Advanced aural skills development", prerequisites: ["MUS110"], corequisites: ["MUS102"] },
-      { courseCode: "MUS120", title: "Music History I", creditHours: 3, department: "Music", level: "undergraduate", description: "Western music from medieval through baroque periods" },
+      { courseCode: "MUS120", title: "Music History I", creditHours: 3, department: "Music", level: "undergraduate", description: "Western music from medievaluation through baroque periods" },
       { courseCode: "MUS121", title: "Music History II", creditHours: 3, department: "Music", level: "undergraduate", description: "Classical through contemporary periods", prerequisites: ["MUS120"] },
       { courseCode: "MUS130", title: "World Music", creditHours: 3, department: "Music", level: "undergraduate", description: "Non-Western musical traditions and cultures" },
       
@@ -1308,7 +1390,7 @@ export class MemStorage implements IStorage {
     // Graduate Education Courses for M.Ed. and MAT Programs
     const graduateEducationCourses = [
       { courseCode: "EDUC500", title: "Educational Research Methods", creditHours: 3, department: "Education", level: "graduate", description: "Introduction to educational research design, data collection methods, statistical analysis, and evidence-based practice in education.", prerequisites: ["Graduate standing"], courseType: "standard", specialRequirements: ["Graduate Education program admission"] },
-      { courseCode: "EDUC510", title: "Curriculum Development and Design", creditHours: 3, department: "Education", level: "graduate", description: "Principles of curriculum development, standards alignment, scope and sequence design, and program evaluation in K-12 education.", prerequisites: ["EDUC500"], courseType: "standard", specialRequirements: ["Graduate Education program admission"] },
+      { courseCode: "EDUC510", title: "Curriculum Development and Design", creditHours: 3, department: "Education", level: "graduate", description: "Principles of curriculum development, standards alignment, scope and sequence design, and program evaluationuation in K-12 education.", prerequisites: ["EDUC500"], courseType: "standard", specialRequirements: ["Graduate Education program admission"] },
       { courseCode: "EDUC520", title: "Advanced Educational Psychology", creditHours: 3, department: "Education", level: "graduate", description: "Advanced study of learning theories, cognitive development, motivation, and psychological principles applied to educational settings.", prerequisites: ["Graduate standing"], courseType: "standard", specialRequirements: ["Graduate Education program admission"] },
       { courseCode: "EDUC530", title: "Leadership in Educational Settings", creditHours: 3, department: "Education", level: "graduate", description: "Educational leadership theories, school improvement, change management, and administrative practices in P-12 education.", prerequisites: ["EDUC500"], courseType: "standard", specialRequirements: ["Graduate Education program admission", "Teaching experience recommended"] },
       { courseCode: "EDUC540", title: "Action Research in Education", creditHours: 3, department: "Education", level: "graduate", description: "Practitioner research methodology, classroom-based inquiry, data collection and analysis for teacher action research projects.", prerequisites: ["EDUC500"], courseType: "standard", specialRequirements: ["Graduate Education program admission", "Current teaching position required"] },
@@ -1665,7 +1747,7 @@ export class MemStorage implements IStorage {
         clinicalHoursRequired: 0,
         sequenceOrder: 1,
         description: "Complete general education requirements not met in prior program", 
-        specialNotes: "Credit transfer evaluation determines specific requirements"
+        specialNotes: "Credit transfer evaluationuation determines specific requirements"
       }
     ];
 
@@ -6600,11 +6682,11 @@ export class MemStorage implements IStorage {
       });
     }
 
-    // Recommend credit evaluation for transfers
+    // Recommend credit evaluationuation for transfers
     if (parsedData.transferCredits.length > 0) {
       recommendations.push({
-        type: "credit_evaluation",
-        message: `${parsedData.transferCredits.length} transfer credits need evaluation`,
+        type: "credit_evaluationuation",
+        message: `${parsedData.transferCredits.length} transfer credits need evaluationuation`,
         actionRequired: true
       });
     }
@@ -6648,8 +6730,8 @@ export class MemStorage implements IStorage {
         transferable: credit.transferable ?? true,
         appliedToRequirement: null,
         conversionNotes: credit.conversionNotes || null,
-        evaluatedBy: request.uploadedBy || null,
-        evaluatedAt: new Date(),
+        evaluationuatedBy: request.uploadedBy || null,
+        evaluationuatedAt: new Date(),
         tenantId: "default-tenant"
       });
     }
@@ -8355,6 +8437,601 @@ export class MemStorage implements IStorage {
     }
 
     return newTemplate;
+  }
+  
+  // =============================================================================
+  // TRANSFER CREDIT EVALUATION SYSTEM IMPLEMENTATION
+  // =============================================================================
+  
+  // External Institution Management
+  async getAllExternalInstitutions(tenantId: string): Promise<ExternalInstitution[]> {
+    return Array.from(this.externalInstitutions.values())
+      .filter(institution => institution.tenantId === tenantId);
+  }
+
+  async getExternalInstitution(institutionId: string): Promise<ExternalInstitution | undefined> {
+    return this.externalInstitutions.get(institutionId);
+  }
+
+  async getExternalInstitutionByName(tenantId: string, name: string): Promise<ExternalInstitution | undefined> {
+    return Array.from(this.externalInstitutions.values())
+      .find(institution => institution.tenantId === tenantId && institution.name === name);
+  }
+
+  async createExternalInstitution(insertInstitution: InsertExternalInstitution): Promise<ExternalInstitution> {
+    const id = randomUUID();
+    const institution: ExternalInstitution = {
+      ...insertInstitution,
+      id,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    };
+    this.externalInstitutions.set(id, institution);
+    return institution;
+  }
+
+  async updateExternalInstitution(institutionId: string, updates: Partial<InsertExternalInstitution>): Promise<ExternalInstitution | undefined> {
+    const institution = this.externalInstitutions.get(institutionId);
+    if (!institution) return undefined;
+    
+    const updated = { ...institution, ...updates, updatedAt: new Date() };
+    this.externalInstitutions.set(institutionId, updated);
+    return updated;
+  }
+
+  async deleteExternalInstitution(institutionId: string): Promise<boolean> {
+    return this.externalInstitutions.delete(institutionId);
+  }
+
+  async searchExternalInstitutions(tenantId: string, query: string): Promise<ExternalInstitution[]> {
+    const lowerQuery = query.toLowerCase();
+    return Array.from(this.externalInstitutions.values())
+      .filter(institution => 
+        institution.tenantId === tenantId &&
+        (institution.name.toLowerCase().includes(lowerQuery) ||
+         institution.shortName?.toLowerCase().includes(lowerQuery) ||
+         institution.city?.toLowerCase().includes(lowerQuery))
+      );
+  }
+
+  // Course Equivalency Management
+  async getAllCourseEquivalencies(tenantId: string): Promise<CourseEquivalency[]> {
+    return Array.from(this.courseEquivalencies.values())
+      .filter(equivalency => equivalency.tenantId === tenantId);
+  }
+
+  async getCourseEquivalency(equivalencyId: string): Promise<CourseEquivalency | undefined> {
+    return this.courseEquivalencies.get(equivalencyId);
+  }
+
+  async getCourseEquivalenciesByInstitution(externalInstitutionId: string): Promise<CourseEquivalency[]> {
+    return Array.from(this.courseEquivalencies.values())
+      .filter(equivalency => equivalency.externalInstitutionId === externalInstitutionId);
+  }
+
+  async findEquivalency(tenantId: string, externalInstitutionId: string, externalCourseCode: string): Promise<CourseEquivalency | undefined> {
+    return Array.from(this.courseEquivalencies.values())
+      .find(equivalency => 
+        equivalency.tenantId === tenantId &&
+        equivalency.externalInstitutionId === externalInstitutionId &&
+        equivalency.externalCourseCode === externalCourseCode &&
+        equivalency.isActive
+      );
+  }
+
+  async createCourseEquivalency(insertEquivalency: InsertCourseEquivalency): Promise<CourseEquivalency> {
+    const id = randomUUID();
+    const equivalency: CourseEquivalency = {
+      ...insertEquivalency,
+      id,
+      isActive: insertEquivalency.isActive ?? true,
+      effectiveDate: insertEquivalency.effectiveDate || new Date(),
+      createdAt: new Date(),
+      updatedAt: new Date()
+    };
+    this.courseEquivalencies.set(id, equivalency);
+    return equivalency;
+  }
+
+  async updateCourseEquivalency(equivalencyId: string, updates: Partial<InsertCourseEquivalency>): Promise<CourseEquivalency | undefined> {
+    const equivalency = this.courseEquivalencies.get(equivalencyId);
+    if (!equivalency) return undefined;
+    
+    const updated = { ...equivalency, ...updates, updatedAt: new Date() };
+    this.courseEquivalencies.set(equivalencyId, updated);
+    return updated;
+  }
+
+  async deleteCourseEquivalency(equivalencyId: string): Promise<boolean> {
+    return this.courseEquivalencies.delete(equivalencyId);
+  }
+
+  async searchEquivalencies(request: EquivalencySearchRequest): Promise<EquivalencySearchResult> {
+    let filteredEquivalencies = Array.from(this.courseEquivalencies.values());
+
+    if (request.externalInstitutionId) {
+      filteredEquivalencies = filteredEquivalencies.filter(eq => 
+        eq.externalInstitutionId === request.externalInstitutionId);
+    }
+
+    if (request.externalCourseCode) {
+      const codeQuery = request.externalCourseCode.toLowerCase();
+      filteredEquivalencies = filteredEquivalencies.filter(eq => 
+        eq.externalCourseCode.toLowerCase().includes(codeQuery));
+    }
+
+    if (request.externalCourseTitle) {
+      const titleQuery = request.externalCourseTitle.toLowerCase();
+      filteredEquivalencies = filteredEquivalencies.filter(eq => 
+        eq.externalCourseTitle?.toLowerCase().includes(titleQuery));
+    }
+
+    if (request.subjectArea) {
+      filteredEquivalencies = filteredEquivalencies.filter(eq => 
+        eq.subjectArea === request.subjectArea);
+    }
+
+    if (request.creditRange) {
+      filteredEquivalencies = filteredEquivalencies.filter(eq => {
+        const credits = parseFloat(eq.externalCreditHours.toString());
+        return credits >= request.creditRange!.min && credits <= request.creditRange!.max;
+      });
+    }
+
+    // Get suggested matches from course catalog
+    const suggestedMatches: Array<{ course: Course; similarity: number; matchReason: string }> = [];
+    
+    const institutionStats = {
+      totalEquivalencies: filteredEquivalencies.length,
+      subjectAreas: [...new Set(filteredEquivalencies.map(eq => eq.subjectArea).filter(Boolean))]
+    };
+
+    return {
+      equivalencies: filteredEquivalencies,
+      suggestedMatches,
+      institutionStats
+    };
+  }
+
+  // Transfer Credit Application Management
+  async getAllTransferCreditApplications(tenantId: string, filters?: TransferCreditSearchFilters): Promise<TransferCreditApplication[]> {
+    let applications = Array.from(this.transferCreditApplications.values())
+      .filter(app => app.tenantId === tenantId);
+
+    if (filters?.status && filters.status.length > 0) {
+      applications = applications.filter(app => filters.status!.includes(app.status));
+    }
+
+    if (filters?.institutionId) {
+      applications = applications.filter(app => app.externalInstitutionId === filters.institutionId);
+    }
+
+    if (filters?.evaluationuatorId) {
+      applications = applications.filter(app => app.assignedEvaluatorId === filters.evaluationuatorId);
+    }
+
+    if (filters?.hasAppeals !== undefined) {
+      applications = applications.filter(app => app.hasAppeal === filters.hasAppeals);
+    }
+
+    return applications;
+  }
+
+  async getTransferCreditApplication(applicationId: string): Promise<TransferCreditApplication | undefined> {
+    return this.transferCreditApplications.get(applicationId);
+  }
+
+  async getTransferCreditApplicationWithDetails(applicationId: string): Promise<TransferCreditApplicationWithDetails | undefined> {
+    const application = this.transferCreditApplications.get(applicationId);
+    if (!application) return undefined;
+
+    const student = this.students.get(application.studentId);
+    const externalInstitution = application.externalInstitutionId ? 
+      this.externalInstitutions.get(application.externalInstitutionId) : undefined;
+    const evaluationuations = Array.from(this.transferCreditEvaluations.values())
+      .filter(evaluation => evaluation.applicationId === applicationId);
+    const appeals = Array.from(this.transferCreditAppeals.values())
+      .filter(appeal => appeal.applicationId === applicationId);
+    const evaluationuator = application.assignedEvaluatorId ?
+      Array.from(this.students.values()).find(u => u.id === application.assignedEvaluatorId) : undefined;
+
+    if (!student) return undefined;
+
+    return {
+      ...application,
+      student,
+      externalInstitution,
+      evaluationuations,
+      appeals,
+      evaluationuator: evaluationuator as any // Type conversion for compatibility
+    };
+  }
+
+  async getStudentTransferApplications(studentId: string): Promise<TransferCreditApplication[]> {
+    return Array.from(this.transferCreditApplications.values())
+      .filter(app => app.studentId === studentId);
+  }
+
+  async createTransferCreditApplication(insertApplication: InsertTransferCreditApplication): Promise<TransferCreditApplication> {
+    const id = randomUUID();
+    const applicationNumber = await this.generateApplicationNumber(insertApplication.tenantId);
+    
+    const application: TransferCreditApplication = {
+      ...insertApplication,
+      id,
+      applicationNumber,
+      status: insertApplication.status || "submitted",
+      priority: insertApplication.priority || "standard",
+      totalCourses: insertApplication.totalCourses || 0,
+      totalCreditsRequested: insertApplication.totalCreditsRequested || '0',
+      totalCreditsAwarded: insertApplication.totalCreditsAwarded || '0',
+      hasAppeal: insertApplication.hasAppeal || false,
+      supportingDocuments: insertApplication.supportingDocuments || [],
+      submittedAt: insertApplication.submittedAt || new Date(),
+      createdAt: new Date(),
+      updatedAt: new Date()
+    };
+    this.transferCreditApplications.set(id, application);
+    return application;
+  }
+
+  async updateTransferCreditApplication(applicationId: string, updates: Partial<InsertTransferCreditApplication>): Promise<TransferCreditApplication | undefined> {
+    const application = this.transferCreditApplications.get(applicationId);
+    if (!application) return undefined;
+    
+    const updated = { ...application, ...updates, updatedAt: new Date() };
+    this.transferCreditApplications.set(applicationId, updated);
+    return updated;
+  }
+
+  async deleteTransferCreditApplication(applicationId: string): Promise<boolean> {
+    // Also delete related evaluationuations and appeals
+    const evaluationuations = Array.from(this.transferCreditEvaluations.values())
+      .filter(evaluation => evaluation.applicationId === applicationId);
+    evaluationuations.forEach(evaluation => this.transferCreditEvaluations.delete(evaluation.id));
+    
+    const appeals = Array.from(this.transferCreditAppeals.values())
+      .filter(appeal => appeal.applicationId === applicationId);
+    appeals.forEach(appeal => this.transferCreditAppeals.delete(appeal.id));
+    
+    return this.transferCreditApplications.delete(applicationId);
+  }
+
+  async generateApplicationNumber(tenantId: string): Promise<string> {
+    const year = new Date().getFullYear();
+    const existingApps = Array.from(this.transferCreditApplications.values())
+      .filter(app => app.tenantId === tenantId);
+    const nextNumber = existingApps.length + 1;
+    return `TC${year}-${String(nextNumber).padStart(4, '0')}`;
+  }
+
+  // Transfer Credit Evaluation Management  
+  async getAllTransferCreditEvaluations(applicationId: string): Promise<TransferCreditEvaluation[]> {
+    return Array.from(this.transferCreditEvaluations.values())
+      .filter(evaluation => evaluation.applicationId === applicationId);
+  }
+
+  async getTransferCreditEvaluation(evaluationuationId: string): Promise<TransferCreditEvaluation | undefined> {
+    return this.transferCreditEvaluations.get(evaluationuationId);
+  }
+
+  async getTransferCreditEvaluationWithDetails(evaluationuationId: string): Promise<TransferCreditEvaluationWithDetails | undefined> {
+    const evaluationuation = this.transferCreditEvaluations.get(evaluationuationId);
+    if (!evaluationuation) return undefined;
+
+    const application = this.transferCreditApplications.get(evaluationuation.applicationId);
+    const equivalency = evaluationuation.equivalencyId ? 
+      this.courseEquivalencies.get(evaluationuation.equivalencyId) : undefined;
+    const internalCourse = evaluationuation.internalCourseId ?
+      this.courses.get(evaluationuation.internalCourseId) : undefined;
+    const evaluationuator = Array.from(this.students.values())
+      .find(u => u.id === evaluationuation.evaluationuatedBy);
+    const reviewer = evaluationuation.reviewedBy ?
+      Array.from(this.students.values()).find(u => u.id === evaluationuation.reviewedBy) : undefined;
+
+    if (!application || !evaluationuator) return undefined;
+
+    return {
+      ...evaluationuation,
+      application,
+      equivalency,
+      internalCourse,
+      evaluationuator: evaluationuator as any, // Type conversion for compatibility
+      reviewer: reviewer as any
+    };
+  }
+
+  async createTransferCreditEvaluation(insertEvaluation: InsertTransferCreditEvaluation): Promise<TransferCreditEvaluation> {
+    const id = randomUUID();
+    const evaluationuation: TransferCreditEvaluation = {
+      ...insertEvaluation,
+      id,
+      decision: insertEvaluation.decision || "pending",
+      evaluationuationMethod: insertEvaluation.evaluationuationMethod || "equivalency",
+      conditions: insertEvaluation.conditions || {},
+      evaluationuatedAt: insertEvaluation.evaluationuatedAt || new Date(),
+      createdAt: new Date(),
+      updatedAt: new Date()
+    };
+    this.transferCreditEvaluations.set(id, evaluationuation);
+    return evaluationuation;
+  }
+
+  async updateTransferCreditEvaluation(evaluationuationId: string, updates: Partial<InsertTransferCreditEvaluation>): Promise<TransferCreditEvaluation | undefined> {
+    const evaluationuation = this.transferCreditEvaluations.get(evaluationuationId);
+    if (!evaluationuation) return undefined;
+    
+    const updated = { ...evaluationuation, ...updates, updatedAt: new Date() };
+    this.transferCreditEvaluations.set(evaluationuationId, updated);
+    return updated;
+  }
+
+  async deleteTransferCreditEvaluation(evaluationuationId: string): Promise<boolean> {
+    return this.transferCreditEvaluations.delete(evaluationuationId);
+  }
+
+  async bulkCreateTransferCreditEvaluations(request: BulkTransferCreditRequest): Promise<BulkTransferCreditResult> {
+    const result: BulkTransferCreditResult = {
+      successCount: 0,
+      failureCount: 0,
+      warnings: [],
+      errors: [],
+      createdEvaluations: []
+    };
+
+    for (const evaluationuationData of request.evaluationuations) {
+      try {
+        const insertEvaluation: InsertTransferCreditEvaluation = {
+          tenantId: (await this.getTransferCreditApplication(request.applicationId))?.tenantId || "default-tenant",
+          applicationId: request.applicationId,
+          externalCourseCode: evaluationuationData.externalCourseCode,
+          externalCourseTitle: evaluationuationData.externalCourseTitle,
+          externalCreditHours: evaluationuationData.externalCreditHours,
+          externalGrade: evaluationuationData.externalGrade,
+          completionDate: evaluationuationData.completionDate ? new Date(evaluationuationData.completionDate) : undefined,
+          equivalencyId: evaluationuationData.suggestedEquivalencyId,
+          evaluationuatedBy: "system", // Would be actual user ID
+          evaluationuatorReasoning: evaluationuationData.evaluationuatorNotes
+        };
+
+        const evaluationuation = await this.createTransferCreditEvaluation(insertEvaluation);
+        result.createdEvaluations.push(evaluationuation);
+        result.successCount++;
+      } catch (error: any) {
+        result.failureCount++;
+        result.errors.push(`Failed to create evaluationuation for ${evaluationuationData.externalCourseCode}: ${error.message}`);
+      }
+    }
+
+    return result;
+  }
+
+  // Stub implementations for remaining required methods
+  async getAllArticulationAgreements(tenantId: string): Promise<ArticulationAgreement[]> {
+    return Array.from(this.articulationAgreements.values())
+      .filter(agreement => agreement.tenantId === tenantId);
+  }
+
+  async getArticulationAgreement(agreementId: string): Promise<ArticulationAgreement | undefined> {
+    return this.articulationAgreements.get(agreementId);
+  }
+
+  async getArticulationAgreementsByInstitution(externalInstitutionId: string): Promise<ArticulationAgreement[]> {
+    return Array.from(this.articulationAgreements.values())
+      .filter(agreement => agreement.externalInstitutionId === externalInstitutionId);
+  }
+
+  async createArticulationAgreement(insertAgreement: InsertArticulationAgreement): Promise<ArticulationAgreement> {
+    const id = randomUUID();
+    const agreement: ArticulationAgreement = {
+      ...insertAgreement,
+      id,
+      status: insertAgreement.status || "active",
+      conditions: insertAgreement.conditions || {},
+      exclusions: insertAgreement.exclusions || [],
+      createdAt: new Date(),
+      updatedAt: new Date()
+    };
+    this.articulationAgreements.set(id, agreement);
+    return agreement;
+  }
+
+  async updateArticulationAgreement(agreementId: string, updates: Partial<InsertArticulationAgreement>): Promise<ArticulationAgreement | undefined> {
+    const agreement = this.articulationAgreements.get(agreementId);
+    if (!agreement) return undefined;
+    
+    const updated = { ...agreement, ...updates, updatedAt: new Date() };
+    this.articulationAgreements.set(agreementId, updated);
+    return updated;
+  }
+
+  async deleteArticulationAgreement(agreementId: string): Promise<boolean> {
+    return this.articulationAgreements.delete(agreementId);
+  }
+
+  // Transfer Credit Appeals Management
+  async getAllTransferCreditAppeals(applicationId: string): Promise<TransferCreditAppeal[]> {
+    return Array.from(this.transferCreditAppeals.values())
+      .filter(appeal => appeal.applicationId === applicationId);
+  }
+
+  async getTransferCreditAppeal(appealId: string): Promise<TransferCreditAppeal | undefined> {
+    return this.transferCreditAppeals.get(appealId);
+  }
+
+  async createTransferCreditAppeal(insertAppeal: InsertTransferCreditAppeal): Promise<TransferCreditAppeal> {
+    const id = randomUUID();
+    const appeal: TransferCreditAppeal = {
+      ...insertAppeal,
+      id,
+      status: insertAppeal.status || "submitted",
+      additionalDocuments: insertAppeal.additionalDocuments || [],
+      submittedAt: insertAppeal.submittedAt || new Date(),
+      createdAt: new Date(),
+      updatedAt: new Date()
+    };
+    this.transferCreditAppeals.set(id, appeal);
+    return appeal;
+  }
+
+  async updateTransferCreditAppeal(appealId: string, updates: Partial<InsertTransferCreditAppeal>): Promise<TransferCreditAppeal | undefined> {
+    const appeal = this.transferCreditAppeals.get(appealId);
+    if (!appeal) return undefined;
+    
+    const updated = { ...appeal, ...updates, updatedAt: new Date() };
+    this.transferCreditAppeals.set(appealId, updated);
+    return updated;
+  }
+
+  async resolveTransferCreditAppeal(appealId: string, resolution: string, reasoning: string, newEvaluationId?: string): Promise<TransferCreditAppeal | undefined> {
+    const appeal = this.transferCreditAppeals.get(appealId);
+    if (!appeal) return undefined;
+    
+    const updated = { 
+      ...appeal, 
+      resolution: resolution as any,
+      resolutionReasoning: reasoning,
+      newEvaluationId,
+      status: "resolved",
+      resolvedAt: new Date(),
+      updatedAt: new Date() 
+    };
+    this.transferCreditAppeals.set(appealId, updated);
+    return updated;
+  }
+
+  // Statistics and Analytics
+  async getTransferCreditStatistics(tenantId: string, dateRange?: { start: string; end: string }): Promise<TransferCreditStatistics> {
+    const applications = Array.from(this.transferCreditApplications.values())
+      .filter(app => app.tenantId === tenantId);
+
+    let filteredApps = applications;
+    if (dateRange) {
+      const startDate = new Date(dateRange.start);
+      const endDate = new Date(dateRange.end);
+      filteredApps = applications.filter(app => 
+        app.submittedAt >= startDate && app.submittedAt <= endDate);
+    }
+
+    const totalApplications = filteredApps.length;
+    const pendingApplications = filteredApps.filter(app => 
+      app.status === "submitted" || app.status === "under_review").length;
+    const completedApplications = filteredApps.filter(app => 
+      app.status === "approved" || app.status === "rejected").length;
+
+    // Calculate average processing time for completed applications
+    const completedAppsWithTimes = filteredApps.filter(app => 
+      app.completedAt && (app.status === "approved" || app.status === "rejected"));
+    const averageProcessingTime = completedAppsWithTimes.length > 0 ? 
+      completedAppsWithTimes.reduce((sum, app) => {
+        const processingTime = (app.completedAt!.getTime() - app.submittedAt.getTime()) / (1000 * 60 * 60 * 24);
+        return sum + processingTime;
+      }, 0) / completedAppsWithTimes.length : 0;
+
+    const approvedApps = filteredApps.filter(app => app.status === "approved").length;
+    const approvalRate = totalApplications > 0 ? (approvedApps / totalApplications) * 100 : 0;
+
+    // Top external institutions
+    const institutionCounts = new Map<string, number>();
+    filteredApps.forEach(app => {
+      const name = app.institutionName;
+      institutionCounts.set(name, (institutionCounts.get(name) || 0) + 1);
+    });
+
+    const topExternalInstitutions = Array.from(institutionCounts.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 10)
+      .map(([institutionName, applicationCount]) => ({ institutionName, applicationCount }));
+
+    // Credits by subject area (simplified)
+    const creditsBySubjectArea: Record<string, number> = {};
+    const evaluationuations = Array.from(this.transferCreditEvaluations.values())
+      .filter(evaluation => {
+        const app = this.transferCreditApplications.get(evaluation.applicationId);
+        return app && app.tenantId === tenantId && evaluation.decision === "approved";
+      });
+    
+    evaluationuations.forEach(evaluation => {
+      const subjectArea = evaluation.subjectArea || "General Electives";
+      const credits = parseFloat(evaluation.transferCreditValue?.toString() || "0");
+      creditsBySubjectArea[subjectArea] = (creditsBySubjectArea[subjectArea] || 0) + credits;
+    });
+
+    return {
+      totalApplications,
+      pendingApplications,
+      completedApplications,
+      averageProcessingTime,
+      approvalRate,
+      topExternalInstitutions,
+      creditsBySubjectArea
+    };
+  }
+
+  async getEvaluatorWorkload(evaluationuatorId: string): Promise<{ pending: number; inProgress: number; completed: number }> {
+    const applications = Array.from(this.transferCreditApplications.values())
+      .filter(app => app.assignedEvaluatorId === evaluationuatorId);
+
+    const pending = applications.filter(app => app.status === "submitted").length;
+    const inProgress = applications.filter(app => app.status === "under_review").length;
+    const completed = applications.filter(app => 
+      app.status === "approved" || app.status === "rejected").length;
+
+    return { pending, inProgress, completed };
+  }
+
+  async getInstitutionTransferHistory(externalInstitutionId: string): Promise<{ applications: number; approvalRate: number; avgProcessingTime: number }> {
+    const applications = Array.from(this.transferCreditApplications.values())
+      .filter(app => app.externalInstitutionId === externalInstitutionId);
+
+    const totalApplications = applications.length;
+    const approvedApps = applications.filter(app => app.status === "approved").length;
+    const approvalRate = totalApplications > 0 ? (approvedApps / totalApplications) * 100 : 0;
+
+    const completedApps = applications.filter(app => app.completedAt);
+    const avgProcessingTime = completedApps.length > 0 ? 
+      completedApps.reduce((sum, app) => {
+        const processingTime = (app.completedAt!.getTime() - app.submittedAt.getTime()) / (1000 * 60 * 60 * 24);
+        return sum + processingTime;
+      }, 0) / completedApps.length : 0;
+
+    return {
+      applications: totalApplications,
+      approvalRate,
+      avgProcessingTime
+    };
+  }
+
+  // Audit and Compliance
+  async logTransferCreditAction(action: string, entityType: string, entityId: string, performedBy: string, details?: any): Promise<void> {
+    const id = randomUUID();
+    const auditEntry: TransferCreditAuditTrail = {
+      id,
+      tenantId: "default-tenant", // Would be derived from context
+      entityType,
+      entityId,
+      action,
+      performedBy,
+      performedAt: new Date(),
+      fieldChanged: details?.fieldChanged,
+      oldValue: details?.oldValue,
+      newValue: details?.newValue,
+      changeReason: details?.changeReason,
+      ipAddress: details?.ipAddress,
+      userAgent: details?.userAgent,
+      sessionId: details?.sessionId,
+      createdAt: new Date()
+    };
+    this.transferCreditAuditTrail.set(id, auditEntry);
+  }
+
+  async getTransferCreditAuditTrail(entityId: string, entityType?: string): Promise<TransferCreditAuditTrail[]> {
+    return Array.from(this.transferCreditAuditTrail.values())
+      .filter(entry => 
+        entry.entityId === entityId && 
+        (!entityType || entry.entityType === entityType)
+      )
+      .sort((a, b) => b.performedAt.getTime() - a.performedAt.getTime());
   }
 }
 

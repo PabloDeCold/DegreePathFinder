@@ -4137,6 +4137,289 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // =============================================================================
+  // TRANSFER CREDIT EVALUATION AND ARTICULATION AGREEMENTS API ROUTES
+  // =============================================================================
+
+  // External Institutions API Routes
+
+  // GET /api/transfer-credit/external-institutions - Get all external institutions
+  app.get("/api/transfer-credit/external-institutions", requireAuthentication, async (req, res) => {
+    try {
+      const authContext = req.user as any;
+      const institutions = await storage.getAllExternalInstitutions(authContext.tenantId);
+      res.json(institutions);
+    } catch (error) {
+      console.error("Error fetching external institutions:", error);
+      res.status(500).json({ error: "Failed to fetch external institutions" });
+    }
+  });
+
+  // GET /api/transfer-credit/external-institutions/search - Search external institutions
+  app.get("/api/transfer-credit/external-institutions/search", requireAuthentication, async (req, res) => {
+    try {
+      const authContext = req.user as any;
+      const { query } = req.query;
+      
+      if (!query || typeof query !== 'string') {
+        return res.status(400).json({ error: "Search query is required" });
+      }
+      
+      const institutions = await storage.searchExternalInstitutions(authContext.tenantId, query);
+      res.json(institutions);
+    } catch (error) {
+      console.error("Error searching external institutions:", error);
+      res.status(500).json({ error: "Failed to search external institutions" });
+    }
+  });
+
+  // POST /api/transfer-credit/external-institutions - Create new external institution
+  app.post("/api/transfer-credit/external-institutions", requireAuthentication, requireAdmin, async (req, res) => {
+    try {
+      const authContext = req.user as any;
+      const institutionData = { ...req.body, tenantId: authContext.tenantId };
+      
+      const institution = await storage.createExternalInstitution(institutionData);
+      res.status(201).json(institution);
+    } catch (error) {
+      console.error("Error creating external institution:", error);
+      res.status(500).json({ error: "Failed to create external institution" });
+    }
+  });
+
+  // Course Equivalencies API Routes
+
+  // GET /api/transfer-credit/equivalencies - Get all course equivalencies
+  app.get("/api/transfer-credit/equivalencies", requireAuthentication, async (req, res) => {
+    try {
+      const authContext = req.user as any;
+      const equivalencies = await storage.getAllCourseEquivalencies(authContext.tenantId);
+      res.json(equivalencies);
+    } catch (error) {
+      console.error("Error fetching course equivalencies:", error);
+      res.status(500).json({ error: "Failed to fetch course equivalencies" });
+    }
+  });
+
+  // GET /api/transfer-credit/equivalencies/search - Search for course equivalencies
+  app.get("/api/transfer-credit/equivalencies/search", requireAuthentication, async (req, res) => {
+    try {
+      const authContext = req.user as any;
+      const searchRequest = {
+        externalInstitutionId: req.query.institutionId as string,
+        externalCourseCode: req.query.courseCode as string,
+        externalCourseTitle: req.query.courseTitle as string,
+        subjectArea: req.query.subjectArea as string,
+        creditRange: req.query.minCredits && req.query.maxCredits ? {
+          min: parseFloat(req.query.minCredits as string),
+          max: parseFloat(req.query.maxCredits as string)
+        } : undefined
+      };
+      
+      const result = await storage.searchEquivalencies(searchRequest);
+      res.json(result);
+    } catch (error) {
+      console.error("Error searching course equivalencies:", error);
+      res.status(500).json({ error: "Failed to search course equivalencies" });
+    }
+  });
+
+  // POST /api/transfer-credit/equivalencies - Create new course equivalency
+  app.post("/api/transfer-credit/equivalencies", requireAuthentication, requireAdmin, async (req, res) => {
+    try {
+      const authContext = req.user as any;
+      const equivalencyData = { ...req.body, tenantId: authContext.tenantId };
+      
+      const equivalency = await storage.createCourseEquivalency(equivalencyData);
+      res.status(201).json(equivalency);
+    } catch (error) {
+      console.error("Error creating course equivalency:", error);
+      res.status(500).json({ error: "Failed to create course equivalency" });
+    }
+  });
+
+  // Transfer Credit Applications API Routes
+
+  // GET /api/transfer-credit/applications - Get transfer credit applications
+  app.get("/api/transfer-credit/applications", requireAuthentication, async (req, res) => {
+    try {
+      const authContext = req.user as any;
+      const filters = {
+        status: req.query.status ? (req.query.status as string).split(',') : undefined,
+        institutionId: req.query.institutionId as string,
+        evaluatorId: req.query.evaluatorId as string,
+        hasAppeals: req.query.hasAppeals === 'true' ? true : req.query.hasAppeals === 'false' ? false : undefined
+      };
+      
+      const applications = await storage.getAllTransferCreditApplications(authContext.tenantId, filters);
+      res.json(applications);
+    } catch (error) {
+      console.error("Error fetching transfer credit applications:", error);
+      res.status(500).json({ error: "Failed to fetch transfer credit applications" });
+    }
+  });
+
+  // GET /api/transfer-credit/applications/:applicationId - Get transfer credit application with details
+  app.get("/api/transfer-credit/applications/:applicationId", requireAuthentication, async (req, res) => {
+    try {
+      const { applicationId } = req.params;
+      const application = await storage.getTransferCreditApplicationWithDetails(applicationId);
+      
+      if (!application) {
+        return res.status(404).json({ error: "Transfer credit application not found" });
+      }
+      
+      res.json(application);
+    } catch (error) {
+      console.error("Error fetching transfer credit application details:", error);
+      res.status(500).json({ error: "Failed to fetch application details" });
+    }
+  });
+
+  // POST /api/transfer-credit/applications - Create new transfer credit application
+  app.post("/api/transfer-credit/applications", requireAuthentication, async (req, res) => {
+    try {
+      const authContext = req.user as any;
+      const applicationData = { 
+        ...req.body, 
+        tenantId: authContext.tenantId,
+        studentId: authContext.userId // Assuming current user is the student
+      };
+      
+      const application = await storage.createTransferCreditApplication(applicationData);
+      res.status(201).json(application);
+    } catch (error) {
+      console.error("Error creating transfer credit application:", error);
+      res.status(500).json({ error: "Failed to create transfer credit application" });
+    }
+  });
+
+  // PUT /api/transfer-credit/applications/:applicationId - Update transfer credit application
+  app.put("/api/transfer-credit/applications/:applicationId", requireAuthentication, requireAdmin, async (req, res) => {
+    try {
+      const { applicationId } = req.params;
+      const updates = req.body;
+      
+      const updatedApplication = await storage.updateTransferCreditApplication(applicationId, updates);
+      
+      if (!updatedApplication) {
+        return res.status(404).json({ error: "Transfer credit application not found" });
+      }
+      
+      res.json(updatedApplication);
+    } catch (error) {
+      console.error("Error updating transfer credit application:", error);
+      res.status(500).json({ error: "Failed to update transfer credit application" });
+    }
+  });
+
+  // Transfer Credit Evaluations API Routes
+
+  // GET /api/transfer-credit/applications/:applicationId/evaluations - Get evaluations for application
+  app.get("/api/transfer-credit/applications/:applicationId/evaluations", requireAuthentication, async (req, res) => {
+    try {
+      const { applicationId } = req.params;
+      const evaluations = await storage.getAllTransferCreditEvaluations(applicationId);
+      res.json(evaluations);
+    } catch (error) {
+      console.error("Error fetching transfer credit evaluations:", error);
+      res.status(500).json({ error: "Failed to fetch transfer credit evaluations" });
+    }
+  });
+
+  // POST /api/transfer-credit/applications/:applicationId/evaluations - Create new evaluation
+  app.post("/api/transfer-credit/applications/:applicationId/evaluations", requireAuthentication, requireAdmin, async (req, res) => {
+    try {
+      const authContext = req.user as any;
+      const { applicationId } = req.params;
+      const evaluationData = { 
+        ...req.body, 
+        tenantId: authContext.tenantId,
+        applicationId,
+        evaluatedBy: authContext.userId
+      };
+      
+      const evaluation = await storage.createTransferCreditEvaluation(evaluationData);
+      res.status(201).json(evaluation);
+    } catch (error) {
+      console.error("Error creating transfer credit evaluation:", error);
+      res.status(500).json({ error: "Failed to create transfer credit evaluation" });
+    }
+  });
+
+  // POST /api/transfer-credit/applications/:applicationId/evaluations/bulk - Bulk create evaluations
+  app.post("/api/transfer-credit/applications/:applicationId/evaluations/bulk", requireAuthentication, requireAdmin, async (req, res) => {
+    try {
+      const { applicationId } = req.params;
+      const bulkRequest = { ...req.body, applicationId };
+      
+      const result = await storage.bulkCreateTransferCreditEvaluations(bulkRequest);
+      res.json(result);
+    } catch (error) {
+      console.error("Error creating bulk transfer credit evaluations:", error);
+      res.status(500).json({ error: "Failed to create bulk transfer credit evaluations" });
+    }
+  });
+
+  // Statistics and Analytics API Routes
+
+  // GET /api/transfer-credit/statistics - Get transfer credit statistics
+  app.get("/api/transfer-credit/statistics", requireAuthentication, requireAdmin, async (req, res) => {
+    try {
+      const authContext = req.user as any;
+      const dateRange = req.query.startDate && req.query.endDate ? {
+        start: req.query.startDate as string,
+        end: req.query.endDate as string
+      } : undefined;
+      
+      const statistics = await storage.getTransferCreditStatistics(authContext.tenantId, dateRange);
+      res.json(statistics);
+    } catch (error) {
+      console.error("Error fetching transfer credit statistics:", error);
+      res.status(500).json({ error: "Failed to fetch transfer credit statistics" });
+    }
+  });
+
+  // GET /api/transfer-credit/evaluators/:evaluatorId/workload - Get evaluator workload
+  app.get("/api/transfer-credit/evaluators/:evaluatorId/workload", requireAuthentication, requireAdmin, async (req, res) => {
+    try {
+      const { evaluatorId } = req.params;
+      const workload = await storage.getEvaluatorWorkload(evaluatorId);
+      res.json(workload);
+    } catch (error) {
+      console.error("Error fetching evaluator workload:", error);
+      res.status(500).json({ error: "Failed to fetch evaluator workload" });
+    }
+  });
+
+  // Articulation Agreements API Routes
+
+  // GET /api/transfer-credit/articulation-agreements - Get all articulation agreements
+  app.get("/api/transfer-credit/articulation-agreements", requireAuthentication, requireAdmin, async (req, res) => {
+    try {
+      const authContext = req.user as any;
+      const agreements = await storage.getAllArticulationAgreements(authContext.tenantId);
+      res.json(agreements);
+    } catch (error) {
+      console.error("Error fetching articulation agreements:", error);
+      res.status(500).json({ error: "Failed to fetch articulation agreements" });
+    }
+  });
+
+  // POST /api/transfer-credit/articulation-agreements - Create new articulation agreement
+  app.post("/api/transfer-credit/articulation-agreements", requireAuthentication, requireAdmin, async (req, res) => {
+    try {
+      const authContext = req.user as any;
+      const agreementData = { ...req.body, tenantId: authContext.tenantId };
+      
+      const agreement = await storage.createArticulationAgreement(agreementData);
+      res.status(201).json(agreement);
+    } catch (error) {
+      console.error("Error creating articulation agreement:", error);
+      res.status(500).json({ error: "Failed to create articulation agreement" });
+    }
+  });
+
   const httpServer = createServer(app);
 
   return httpServer;

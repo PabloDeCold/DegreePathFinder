@@ -3295,3 +3295,476 @@ export interface PlannedCourse {
   prerequisites?: string[];
   notes?: string;
 }
+
+// =============================================================================
+// TRANSFER CREDIT EVALUATION AND ARTICULATION AGREEMENTS SYSTEM
+// =============================================================================
+
+// External Institutions - Partner schools and universities for transfer credit evaluation
+export const externalInstitutions = pgTable("external_institutions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => institutions.id),
+  
+  // Institution Identity
+  name: text("name").notNull(),
+  shortName: text("short_name"),
+  type: text("type").notNull().default("college"), // college, university, community_college, technical, military, international
+  accreditation: text("accreditation").array().notNull().default([]), // Accrediting bodies
+  
+  // Institution Details
+  city: text("city"),
+  state: text("state"),
+  country: text("country").notNull().default("USA"),
+  website: text("website"),
+  
+  // Academic System Information
+  academicSystem: text("academic_system").notNull().default("semester"), // semester, quarter, trimester
+  creditSystem: text("credit_system").notNull().default("credit_hours"), // credit_hours, units, ects
+  gradeScale: jsonb("grade_scale").notNull().default({"A": 4.0, "B": 3.0, "C": 2.0, "D": 1.0, "F": 0.0}),
+  
+  // Transfer Credit Policies
+  isActive: boolean("is_active").notNull().default(true),
+  hasArticulationAgreement: boolean("has_articulation_agreement").notNull().default(false),
+  trustLevel: text("trust_level").notNull().default("standard"), // high, standard, requires_review
+  
+  // Data Management
+  lastVerified: timestamp("last_verified"),
+  notes: text("notes"),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => {
+  return {
+    uniqueNamePerTenant: unique("unique_external_institution_per_tenant").on(table.tenantId, table.name),
+  };
+});
+
+// Articulation Agreements - Formal transfer agreements between institutions
+export const articulationAgreements = pgTable("articulation_agreements", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => institutions.id),
+  externalInstitutionId: varchar("external_institution_id").notNull().references(() => externalInstitutions.id),
+  
+  // Agreement Details
+  title: text("title").notNull(),
+  agreementType: text("agreement_type").notNull().default("general"), // general, program_specific, course_specific
+  targetProgram: text("target_program"), // Specific degree program if applicable
+  
+  // Agreement Terms
+  effectiveDate: timestamp("effective_date").notNull(),
+  expirationDate: timestamp("expiration_date"),
+  maxTransferCredits: integer("max_transfer_credits"),
+  minGradeRequired: text("min_grade_required").notNull().default("C"),
+  
+  // Agreement Status
+  status: text("status").notNull().default("active"), // active, pending, expired, suspended
+  approvedBy: text("approved_by"), // Administrator who approved
+  
+  // Terms and Conditions
+  conditions: jsonb("conditions").notNull().default({}), // Special conditions or requirements
+  exclusions: text("exclusions").array().default([]), // Course codes or subjects excluded
+  
+  // Documentation
+  documentUrl: text("document_url"), // Link to official agreement document
+  notes: text("notes"),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Course Equivalencies - Specific course-to-course transfer mappings
+export const courseEquivalencies = pgTable("course_equivalencies", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => institutions.id),
+  
+  // Source Course (from external institution)
+  externalInstitutionId: varchar("external_institution_id").notNull().references(() => externalInstitutions.id),
+  externalCourseCode: text("external_course_code").notNull(),
+  externalCourseTitle: text("external_course_title"),
+  externalCreditHours: decimal("external_credit_hours", { precision: 3, scale: 1 }).notNull(),
+  externalCreditSystem: text("external_credit_system").notNull().default("credit_hours"),
+  
+  // Target Course (receiving institution)
+  internalCourseId: varchar("internal_course_id").references(() => courses.id), // May be null for generic transfer
+  internalCourseCode: text("internal_course_code"), // May be generic like "ELECTIVE"
+  internalCourseTitle: text("internal_course_title"),
+  transferCreditValue: decimal("transfer_credit_value", { precision: 3, scale: 1 }).notNull(),
+  
+  // Equivalency Details
+  equivalencyType: text("equivalency_type").notNull().default("direct"), // direct, substitute, generic, no_credit
+  subjectArea: text("subject_area"), // For generic transfers
+  requirementCategory: text("requirement_category"), // Which degree requirement this satisfies
+  
+  // Quality Assurance
+  approvedBy: varchar("approved_by").references(() => users.id),
+  approvedAt: timestamp("approved_at"),
+  reviewRequired: boolean("review_required").notNull().default(false),
+  
+  // Additional Conditions
+  minGrade: text("min_grade").notNull().default("C"),
+  maxAge: integer("max_age"), // Maximum age of credit in years
+  conditions: jsonb("conditions").default({}), // Special conditions
+  
+  // Status and Versioning
+  isActive: boolean("is_active").notNull().default(true),
+  effectiveDate: timestamp("effective_date").notNull(),
+  expirationDate: timestamp("expiration_date"),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => {
+  return {
+    uniqueEquivalencyPerTenant: unique("unique_equivalency_per_tenant").on(
+      table.tenantId, 
+      table.externalInstitutionId, 
+      table.externalCourseCode
+    ),
+  };
+});
+
+// Transfer Credit Applications - Student requests for transfer credit evaluation
+export const transferCreditApplications = pgTable("transfer_credit_applications", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => institutions.id),
+  studentId: varchar("student_id").notNull().references(() => students.id),
+  
+  // Application Details
+  applicationNumber: text("application_number").notNull(), // Sequential number for tracking
+  submissionType: text("submission_type").notNull().default("transcript"), // transcript, syllabus, portfolio
+  
+  // External Institution Information
+  externalInstitutionId: varchar("external_institution_id").references(() => externalInstitutions.id),
+  institutionName: text("institution_name").notNull(), // May be manual entry if not in system
+  institutionType: text("institution_type"),
+  
+  // Application Status
+  status: text("status").notNull().default("submitted"), // submitted, under_review, pending_documents, approved, rejected
+  priority: text("priority").notNull().default("standard"), // urgent, standard, low
+  
+  // Processing Information
+  assignedEvaluatorId: varchar("assigned_evaluator_id").references(() => users.id),
+  submittedAt: timestamp("submitted_at").notNull().defaultNow(),
+  reviewStartedAt: timestamp("review_started_at"),
+  completedAt: timestamp("completed_at"),
+  expectedCompletionDate: timestamp("expected_completion_date"),
+  
+  // Evaluation Summary
+  totalCourses: integer("total_courses").default(0),
+  totalCreditsRequested: decimal("total_credits_requested", { precision: 5, scale: 1 }).default('0'),
+  totalCreditsAwarded: decimal("total_credits_awarded", { precision: 5, scale: 1 }).default('0'),
+  
+  // Documents and Communication
+  transcriptUrl: text("transcript_url"),
+  supportingDocuments: text("supporting_documents").array().default([]),
+  evaluatorNotes: text("evaluator_notes"),
+  studentNotes: text("student_notes"),
+  
+  // Appeals and Revisions
+  hasAppeal: boolean("has_appeal").notNull().default(false),
+  appealReason: text("appeal_reason"),
+  appealedAt: timestamp("appealed_at"),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => {
+  return {
+    uniqueApplicationNumberPerTenant: unique("unique_application_number_per_tenant").on(
+      table.tenantId, 
+      table.applicationNumber
+    ),
+  };
+});
+
+// Transfer Credit Evaluations - Individual course evaluations within applications
+export const transferCreditEvaluations = pgTable("transfer_credit_evaluations", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => institutions.id),
+  applicationId: varchar("application_id").notNull().references(() => transferCreditApplications.id),
+  
+  // Source Course Information
+  externalCourseCode: text("external_course_code").notNull(),
+  externalCourseTitle: text("external_course_title").notNull(),
+  externalCreditHours: decimal("external_credit_hours", { precision: 3, scale: 1 }).notNull(),
+  externalGrade: text("external_grade"),
+  completionDate: timestamp("completion_date"),
+  
+  // Evaluation Decision
+  decision: text("decision").notNull().default("pending"), // approved, denied, conditional, pending
+  equivalencyId: varchar("equivalency_id").references(() => courseEquivalencies.id), // Pre-established equivalency used
+  
+  // Transfer Details
+  internalCourseId: varchar("internal_course_id").references(() => courses.id),
+  internalCourseCode: text("internal_course_code"),
+  transferCreditValue: decimal("transfer_credit_value", { precision: 3, scale: 1 }),
+  subjectArea: text("subject_area"),
+  requirementCategory: text("requirement_category"),
+  
+  // Evaluation Reasoning
+  evaluationMethod: text("evaluation_method").notNull().default("equivalency"), // equivalency, syllabus_review, competency_exam, portfolio
+  evaluatorReasoning: text("evaluator_reasoning"),
+  conditions: jsonb("conditions").default({}), // Any special conditions on the transfer
+  
+  // Quality Control
+  evaluatedBy: varchar("evaluated_by").notNull().references(() => users.id),
+  evaluatedAt: timestamp("evaluated_at").notNull().defaultNow(),
+  reviewedBy: varchar("reviewed_by").references(() => users.id), // Second review if required
+  reviewedAt: timestamp("reviewed_at"),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Transfer Credit Appeals - Appeals for denied or disputed evaluations
+export const transferCreditAppeals = pgTable("transfer_credit_appeals", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => institutions.id),
+  applicationId: varchar("application_id").notNull().references(() => transferCreditApplications.id),
+  evaluationId: varchar("evaluation_id").references(() => transferCreditEvaluations.id), // Null for general appeals
+  
+  // Appeal Details
+  appealReason: text("appeal_reason").notNull(),
+  studentJustification: text("student_justification").notNull(),
+  additionalDocuments: text("additional_documents").array().default([]),
+  
+  // Processing
+  status: text("status").notNull().default("submitted"), // submitted, under_review, resolved, closed
+  assignedReviewerId: varchar("assigned_reviewer_id").references(() => users.id),
+  
+  // Resolution
+  resolution: text("resolution"), // approved, denied, modified
+  resolutionReasoning: text("resolution_reasoning"),
+  newEvaluationId: varchar("new_evaluation_id").references(() => transferCreditEvaluations.id), // If evaluation was modified
+  
+  // Timeline
+  submittedAt: timestamp("submitted_at").notNull().defaultNow(),
+  resolvedAt: timestamp("resolved_at"),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Transfer Credit Audit Trail - Track all changes and decisions for compliance
+export const transferCreditAuditTrail = pgTable("transfer_credit_audit_trail", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => institutions.id),
+  
+  // Entity References
+  entityType: text("entity_type").notNull(), // application, evaluation, appeal, equivalency
+  entityId: varchar("entity_id").notNull(),
+  
+  // Action Details
+  action: text("action").notNull(), // created, updated, approved, denied, appealed
+  performedBy: varchar("performed_by").notNull().references(() => users.id),
+  performedAt: timestamp("performed_at").notNull().defaultNow(),
+  
+  // Change Tracking
+  fieldChanged: text("field_changed"),
+  oldValue: text("old_value"),
+  newValue: text("new_value"),
+  changeReason: text("change_reason"),
+  
+  // Additional Context
+  ipAddress: text("ip_address"),
+  userAgent: text("user_agent"),
+  sessionId: text("session_id"),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// =============================================================================
+// TRANSFER CREDIT EVALUATION SCHEMAS AND TYPES
+// =============================================================================
+
+// External Institution schemas
+export const insertExternalInstitutionSchema = createInsertSchema(externalInstitutions).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+}).extend({
+  type: z.enum(["college", "university", "community_college", "technical", "military", "international"]),
+  academicSystem: z.enum(["semester", "quarter", "trimester"]),
+  creditSystem: z.enum(["credit_hours", "units", "ects"]),
+  trustLevel: z.enum(["high", "standard", "requires_review"]),
+  accreditation: z.array(z.string()).default([]),
+});
+
+// Articulation Agreement schemas
+export const insertArticulationAgreementSchema = createInsertSchema(articulationAgreements).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+}).extend({
+  agreementType: z.enum(["general", "program_specific", "course_specific"]),
+  status: z.enum(["active", "pending", "expired", "suspended"]),
+  conditions: z.record(z.any()).default({}),
+  exclusions: z.array(z.string()).default([]),
+});
+
+// Course Equivalency schemas
+export const insertCourseEquivalencySchema = createInsertSchema(courseEquivalencies).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+}).extend({
+  equivalencyType: z.enum(["direct", "substitute", "generic", "no_credit"]),
+  externalCreditHours: z.number().min(0.5).max(20),
+  transferCreditValue: z.number().min(0).max(20),
+  conditions: z.record(z.any()).default({}),
+});
+
+// Transfer Credit Application schemas
+export const insertTransferCreditApplicationSchema = createInsertSchema(transferCreditApplications).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+}).extend({
+  submissionType: z.enum(["transcript", "syllabus", "portfolio"]),
+  status: z.enum(["submitted", "under_review", "pending_documents", "approved", "rejected"]),
+  priority: z.enum(["urgent", "standard", "low"]),
+  supportingDocuments: z.array(z.string()).default([]),
+});
+
+// Transfer Credit Evaluation schemas
+export const insertTransferCreditEvaluationSchema = createInsertSchema(transferCreditEvaluations).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+}).extend({
+  decision: z.enum(["approved", "denied", "conditional", "pending"]),
+  evaluationMethod: z.enum(["equivalency", "syllabus_review", "competency_exam", "portfolio"]),
+  externalCreditHours: z.number().min(0.5).max(20),
+  transferCreditValue: z.number().min(0).max(20).optional(),
+  conditions: z.record(z.any()).default({}),
+});
+
+// Transfer Credit Appeal schemas
+export const insertTransferCreditAppealSchema = createInsertSchema(transferCreditAppeals).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+}).extend({
+  status: z.enum(["submitted", "under_review", "resolved", "closed"]),
+  resolution: z.enum(["approved", "denied", "modified"]).optional(),
+  additionalDocuments: z.array(z.string()).default([]),
+});
+
+// =============================================================================
+// TRANSFER CREDIT EVALUATION TYPES
+// =============================================================================
+
+// Table types
+export type ExternalInstitution = typeof externalInstitutions.$inferSelect;
+export type InsertExternalInstitution = z.infer<typeof insertExternalInstitutionSchema>;
+
+export type ArticulationAgreement = typeof articulationAgreements.$inferSelect;
+export type InsertArticulationAgreement = z.infer<typeof insertArticulationAgreementSchema>;
+
+export type CourseEquivalency = typeof courseEquivalencies.$inferSelect;
+export type InsertCourseEquivalency = z.infer<typeof insertCourseEquivalencySchema>;
+
+export type TransferCreditApplication = typeof transferCreditApplications.$inferSelect;
+export type InsertTransferCreditApplication = z.infer<typeof insertTransferCreditApplicationSchema>;
+
+export type TransferCreditEvaluation = typeof transferCreditEvaluations.$inferSelect;
+export type InsertTransferCreditEvaluation = z.infer<typeof insertTransferCreditEvaluationSchema>;
+
+export type TransferCreditAppeal = typeof transferCreditAppeals.$inferSelect;
+export type InsertTransferCreditAppeal = z.infer<typeof insertTransferCreditAppealSchema>;
+
+export type TransferCreditAuditTrail = typeof transferCreditAuditTrail.$inferSelect;
+
+// Complex types for transfer credit operations
+export interface TransferCreditApplicationWithDetails extends TransferCreditApplication {
+  student: Student;
+  externalInstitution?: ExternalInstitution;
+  evaluations: TransferCreditEvaluation[];
+  appeals: TransferCreditAppeal[];
+  evaluator?: User;
+}
+
+export interface TransferCreditEvaluationWithDetails extends TransferCreditEvaluation {
+  application: TransferCreditApplication;
+  equivalency?: CourseEquivalency;
+  internalCourse?: Course;
+  evaluator: User;
+  reviewer?: User;
+}
+
+export interface ArticulationAgreementWithDetails extends ArticulationAgreement {
+  externalInstitution: ExternalInstitution;
+  relatedEquivalencies: CourseEquivalency[];
+}
+
+// Transfer credit search and filtering
+export interface TransferCreditSearchFilters {
+  status?: string[];
+  institutionId?: string;
+  evaluatorId?: string;
+  dateRange?: {
+    start: string;
+    end: string;
+  };
+  subjectArea?: string[];
+  priority?: string[];
+  hasAppeals?: boolean;
+}
+
+export interface TransferCreditStatistics {
+  totalApplications: number;
+  pendingApplications: number;
+  completedApplications: number;
+  averageProcessingTime: number; // in days
+  approvalRate: number; // percentage
+  topExternalInstitutions: Array<{
+    institutionName: string;
+    applicationCount: number;
+  }>;
+  creditsBySubjectArea: Record<string, number>;
+}
+
+// Course equivalency search and matching
+export interface EquivalencySearchRequest {
+  externalInstitutionId?: string;
+  externalCourseCode?: string;
+  externalCourseTitle?: string;
+  subjectArea?: string;
+  creditRange?: {
+    min: number;
+    max: number;
+  };
+}
+
+export interface EquivalencySearchResult {
+  equivalencies: CourseEquivalency[];
+  suggestedMatches: Array<{
+    course: Course;
+    similarity: number;
+    matchReason: string;
+  }>;
+  institutionStats: {
+    totalEquivalencies: number;
+    subjectAreas: string[];
+  };
+}
+
+// Bulk transfer credit operations
+export interface BulkTransferCreditRequest {
+  applicationId: string;
+  evaluations: Array<{
+    externalCourseCode: string;
+    externalCourseTitle: string;
+    externalCreditHours: number;
+    externalGrade?: string;
+    completionDate?: string;
+    suggestedEquivalencyId?: string;
+    evaluatorNotes?: string;
+  }>;
+}
+
+export interface BulkTransferCreditResult {
+  successCount: number;
+  failureCount: number;
+  warnings: string[];
+  errors: string[];
+  createdEvaluations: TransferCreditEvaluation[];
+}
