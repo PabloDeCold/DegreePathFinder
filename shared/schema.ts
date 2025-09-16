@@ -2004,6 +2004,177 @@ export type InsertTokenBlacklist = z.infer<typeof insertTokenBlacklistSchema>;
 export type TokenBlacklist = typeof tokenBlacklist.$inferSelect;
 
 // ===============================
+// ADVISOR DASHBOARD SYSTEM
+// ===============================
+
+// Advisor Dashboard Alerts - for monitoring student progress and issues
+export const advisorAlerts = pgTable("advisor_alerts", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => institutions.id),
+  
+  // Alert targeting
+  advisorId: varchar("advisor_id").notNull().references(() => users.id),
+  studentId: varchar("student_id").notNull().references(() => students.id),
+  
+  // Alert classification
+  alertType: text("alert_type").notNull(), // gpa_drop, credit_deficiency, missed_milestone, overdue_plan, at_risk
+  severity: text("severity").notNull(), // low, medium, high, critical
+  status: text("status").notNull().default("active"), // active, acknowledged, resolved, dismissed
+  
+  // Alert details
+  title: text("title").notNull(),
+  description: text("description").notNull(),
+  recommendation: text("recommendation"), // Suggested action for advisor
+  triggerValue: text("trigger_value"), // The value that triggered the alert (e.g., GPA "2.1")
+  threshold: text("threshold"), // The threshold that was crossed (e.g., "2.5")
+  
+  // Metadata
+  metadata: jsonb("metadata"), // Additional alert-specific data
+  
+  // Response tracking
+  acknowledgedAt: timestamp("acknowledged_at"),
+  acknowledgedBy: varchar("acknowledged_by").references(() => users.id),
+  resolvedAt: timestamp("resolved_at"),
+  resolutionNotes: text("resolution_notes"),
+  
+  // Auto-dismiss settings
+  autoResolveAt: timestamp("auto_resolve_at"), // When to auto-resolve if unaddressed
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Student Progress Snapshots - historical tracking for trend analysis
+export const studentProgressSnapshots = pgTable("student_progress_snapshots", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => institutions.id),
+  
+  // Student tracking
+  studentId: varchar("student_id").notNull().references(() => students.id),
+  snapshotDate: timestamp("snapshot_date").notNull().defaultNow(),
+  academicTerm: text("academic_term").notNull(), // Fall 2024, Spring 2025, etc.
+  
+  // Progress metrics
+  totalCreditsEarned: decimal("total_credits_earned", { precision: 4, scale: 1 }).notNull(),
+  totalCreditsInProgress: decimal("total_credits_in_progress", { precision: 4, scale: 1 }).notNull(),
+  gpa: decimal("gpa", { precision: 3, scale: 2 }).notNull(),
+  
+  // Status indicators
+  onTrackForGraduation: boolean("on_track_for_graduation").notNull(),
+  estimatedGraduation: text("estimated_graduation"),
+  riskLevel: text("risk_level").notNull().default("low"), // low, medium, high, critical
+  
+  // Progress details
+  requirementProgress: jsonb("requirement_progress").notNull(), // Detailed progress breakdown
+  changesFromPrevious: jsonb("changes_from_previous"), // What changed since last snapshot
+  
+  // Advisor tracking
+  lastAdvisorMeeting: timestamp("last_advisor_meeting"),
+  advisorNotes: text("advisor_notes"),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Advisor-Student Interaction Log - track advisor meetings and communications
+export const advisorStudentInteractions = pgTable("advisor_student_interactions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => institutions.id),
+  
+  // Participants
+  advisorId: varchar("advisor_id").notNull().references(() => users.id),
+  studentId: varchar("student_id").notNull().references(() => students.id),
+  
+  // Interaction details
+  interactionType: text("interaction_type").notNull(), // meeting, email, phone, emergency_contact
+  method: text("method"), // in_person, video_call, phone, email, text
+  duration: integer("duration_minutes"), // Duration in minutes
+  
+  // Content
+  purpose: text("purpose").notNull(), // academic_planning, progress_review, crisis_intervention, general_advising
+  summary: text("summary").notNull(),
+  actionItems: text("action_items").array(), // Follow-up actions
+  
+  // Scheduling
+  scheduledAt: timestamp("scheduled_at"),
+  completedAt: timestamp("completed_at").notNull().defaultNow(),
+  followUpBy: timestamp("follow_up_by"), // When follow-up is needed
+  
+  // Student engagement
+  studentAttended: boolean("student_attended").notNull().default(true),
+  studentEngagement: text("student_engagement"), // engaged, neutral, resistant, distressed
+  
+  // Outcomes
+  outcomes: text("outcomes").array(), // plan_updated, referral_made, alert_resolved, etc.
+  nextMeetingScheduled: timestamp("next_meeting_scheduled"),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Insert schemas for advisor dashboard tables
+export const insertAdvisorAlertSchema = createInsertSchema(advisorAlerts).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertStudentProgressSnapshotSchema = createInsertSchema(studentProgressSnapshots).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertAdvisorStudentInteractionSchema = createInsertSchema(advisorStudentInteractions).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// Type exports for advisor dashboard
+export type AdvisorAlert = typeof advisorAlerts.$inferSelect;
+export type InsertAdvisorAlert = z.infer<typeof insertAdvisorAlertSchema>;
+
+export type StudentProgressSnapshot = typeof studentProgressSnapshots.$inferSelect;
+export type InsertStudentProgressSnapshot = z.infer<typeof insertStudentProgressSnapshotSchema>;
+
+export type AdvisorStudentInteraction = typeof advisorStudentInteractions.$inferSelect;
+export type InsertAdvisorStudentInteraction = z.infer<typeof insertAdvisorStudentInteractionSchema>;
+
+// Advisor Dashboard Summary Data Types
+export interface AdvisorDashboardSummary {
+  advisorId: string;
+  tenantId: string;
+  totalStudents: number;
+  activeAlerts: number;
+  highPriorityAlerts: number;
+  studentsAtRisk: number;
+  upcomingMeetings: number;
+  overdueMeetings: number;
+  lastUpdated: string;
+}
+
+export interface StudentSummaryForAdvisor {
+  student: Student;
+  progress: StudentProgress;
+  recentActivity: AdvisorStudentInteraction[];
+  activeAlerts: AdvisorAlert[];
+  riskLevel: 'low' | 'medium' | 'high' | 'critical';
+  lastContact: string;
+  nextScheduledMeeting?: string;
+  progressTrend: 'improving' | 'stable' | 'declining';
+}
+
+export interface AdvisorStudentList {
+  students: StudentSummaryForAdvisor[];
+  totalCount: number;
+  summary: {
+    onTrack: number;
+    atRisk: number;
+    critical: number;
+    needsAttention: number;
+  };
+}
+
+// ===============================
 // FERPA COMPLIANCE AUDIT LOGGING
 // ===============================
 
