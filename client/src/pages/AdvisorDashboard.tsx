@@ -132,7 +132,7 @@ export default function AdvisorDashboard() {
   // Mutation to acknowledge alerts
   const acknowledgeAlert = useMutation({
     mutationFn: (alertId: string) => 
-      apiRequest(`/api/advisor/alerts/${alertId}/acknowledge`, { method: "PUT" }),
+      apiRequest("PUT", `/api/advisor/alerts/${alertId}/acknowledge`),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/advisor/alerts"] });
       queryClient.invalidateQueries({ queryKey: ["/api/advisor/dashboard/summary"] });
@@ -142,11 +142,7 @@ export default function AdvisorDashboard() {
   // Mutation to resolve alerts
   const resolveAlert = useMutation({
     mutationFn: ({ alertId, resolutionNotes }: { alertId: string; resolutionNotes?: string }) =>
-      apiRequest(`/api/advisor/alerts/${alertId}/resolve`, { 
-        method: "PUT",
-        body: JSON.stringify({ resolutionNotes }),
-        headers: { "Content-Type": "application/json" }
-      }),
+      apiRequest("PUT", `/api/advisor/alerts/${alertId}/resolve`, { resolutionNotes }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/advisor/alerts"] });
       queryClient.invalidateQueries({ queryKey: ["/api/advisor/dashboard/summary"] });
