@@ -530,3 +530,59 @@
     opacity: 1;
   }
 }
+
+/* ==================== USACC Form 104-R Print Styles ==================== */
+@media print {
+  @page {
+    size: 8.5in 11in;
+    margin: 0.5in 0.75in;
+  }
+  
+  /* Hide UI elements when printing */
+  .no-print, .sidebar, nav, button:not(.print-button), .progress, 
+  .toast, .tabs-list, [data-testid*="button-sidebar"] {
+    display: none !important;
+  }
+  
+  /* Form 104-R specific print styles */
+  .form-104r-container {
+    font-family: 'Arial', sans-serif !important;
+    font-size: 10pt !important;
+    color: black !important;
+    background: white !important;
+  }
+  
+  .form-104r-header {
+    text-align: center !important;
+    margin-bottom: 20pt !important;
+    border-bottom: 2pt solid black !important;
+    padding-bottom: 10pt !important;
+  }
+  
+  .form-104r-course-table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    page-break-before: always !important;
+  }
+  
+  .form-104r-course-table th,
+  .form-104r-course-table td {
+    border: 1pt solid black !important;
+    padding: 4pt !important;
+    background: white !important;
+    color: black !important;
+  }
+  
+  .form-104r-signatures {
+    page-break-before: always !important;
+    margin-top: 20pt !important;
+  }
+  
+  /* Force black text and white backgrounds */
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    background: white !important;
+    color: black !important;
+  }
+}

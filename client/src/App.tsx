@@ -24,6 +24,7 @@ import AiGuidance from "@/pages/AiGuidance";
 import Settings from "@/pages/Settings";
 import StudentRecords from "@/pages/StudentRecords";
 import RecordAmendments from "@/pages/RecordAmendments";
+import Form104R from "@/pages/Form104R";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -40,6 +41,7 @@ function Router() {
       <Route path="/audit" component={Audit} />
       <Route path="/what-if" component={WhatIf} />
       <Route path="/ai-guidance" component={AiGuidance} />
+      <Route path="/form-104r" component={Form104R} />
       <Route path="/student-records" component={StudentRecords} />
       <Route path="/record-amendments" component={RecordAmendments} />
       <Route path="/settings" component={Settings} />

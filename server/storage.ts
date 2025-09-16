@@ -102,7 +102,17 @@ import {
   type InsertTokenBlacklist,
   // Additional types
   type UserRole,
-  type DegreeRequirementsSpec
+  type DegreeRequirementsSpec,
+  // USACC Form 104-R types
+  type Usacc104RForm,
+  type InsertUsacc104RForm,
+  type Usacc104RTerm,
+  type InsertUsacc104RTerm,
+  type Usacc104RCourse,
+  type InsertUsacc104RCourse,
+  type Usacc104RSignature,
+  type InsertUsacc104RSignature,
+  type Complete104RForm
 } from "@shared/schema";
 import type { ParsedWorksheetData } from "./worksheetParsers";
 import { 
@@ -233,6 +243,31 @@ export interface IStorage {
   updateRequirementOverride(id: string, updates: Partial<InsertRequirementOverride>): Promise<RequirementOverride | undefined>;
   approveRequirementOverrides(overrideIds: string[], approvedBy: string): Promise<RequirementOverride[]>;
   
+  // USACC FORM 104-R (PLANNED ACADEMIC PROGRAM WORKSHEET) - ROTC SYSTEM
+  
+  // Form 104-R Management
+  getUsacc104RForm(id: string): Promise<Complete104RForm | undefined>;
+  getUsacc104RFormByStudent(studentId: string): Promise<Complete104RForm[]>;
+  getUsacc104RFormLatest(studentId: string): Promise<Complete104RForm | undefined>;
+  createUsacc104RForm(formData: InsertUsacc104RForm): Promise<Usacc104RForm>;
+  updateUsacc104RForm(id: string, updates: Partial<InsertUsacc104RForm>): Promise<Usacc104RForm | undefined>;
+  deleteUsacc104RForm(id: string): Promise<boolean>;
+  
+  // Form 104-R Terms Management
+  createUsacc104RTerm(termData: InsertUsacc104RTerm): Promise<Usacc104RTerm>;
+  updateUsacc104RTerm(id: string, updates: Partial<InsertUsacc104RTerm>): Promise<Usacc104RTerm | undefined>;
+  deleteUsacc104RTerm(id: string): Promise<boolean>;
+  
+  // Form 104-R Courses Management
+  createUsacc104RCourse(courseData: InsertUsacc104RCourse): Promise<Usacc104RCourse>;
+  updateUsacc104RCourse(id: string, updates: Partial<InsertUsacc104RCourse>): Promise<Usacc104RCourse | undefined>;
+  deleteUsacc104RCourse(id: string): Promise<boolean>;
+  
+  // Form 104-R Signatures Management
+  createUsacc104RSignature(signatureData: InsertUsacc104RSignature): Promise<Usacc104RSignature>;
+  updateUsacc104RSignature(id: string, updates: Partial<InsertUsacc104RSignature>): Promise<Usacc104RSignature | undefined>;
+  getUsacc104RSignature(formId: string): Promise<Usacc104RSignature | undefined>;
+
   // JST (Joint Service Transcript) System
   // JST Analysis Processing
   processJstUpload(request: JstUploadRequest, result: JstUploadResult): Promise<void>;
@@ -350,6 +385,12 @@ export class MemStorage implements IStorage {
   private studentMilitaryRecords: Map<string, StudentMilitaryRecord>;
   private studentMilitaryCredits: Map<string, StudentMilitaryCredit>;
   
+  // USACC Form 104-R Storage Maps
+  private usacc104RForms: Map<string, Usacc104RForm>;
+  private usacc104RTerms: Map<string, Usacc104RTerm>;
+  private usacc104RCourses: Map<string, Usacc104RCourse>;
+  private usacc104RSignatures: Map<string, Usacc104RSignature>;
+  
   // FERPA Compliance Storage Maps
   private studentRecordAmendments: Map<string, StudentRecordAmendment>;
   private studentRecordAccessHistory: Map<string, StudentRecordAccessHistory>;
@@ -380,6 +421,12 @@ export class MemStorage implements IStorage {
     this.militaryCreditMappings = new Map();
     this.studentMilitaryRecords = new Map();
     this.studentMilitaryCredits = new Map();
+    
+    // Initialize USACC Form 104-R Maps
+    this.usacc104RForms = new Map();
+    this.usacc104RTerms = new Map();
+    this.usacc104RCourses = new Map();
+    this.usacc104RSignatures = new Map();
     
     // Initialize FERPA Compliance Maps
     this.studentRecordAmendments = new Map();
@@ -6633,6 +6680,180 @@ export class MemStorage implements IStorage {
       appliedToRequirements,
       remainingToApply: transferableCredits - appliedToRequirements
     };
+  }
+
+  // ==================== USACC Form 104-R Implementation ====================
+
+  // Form 104-R Management
+  async getUsacc104RForm(id: string): Promise<Complete104RForm | undefined> {
+    const form = this.usacc104RForms.get(id);
+    if (!form) return undefined;
+
+    // Get terms with courses
+    const terms = Array.from(this.usacc104RTerms.values())
+      .filter(term => term.formId === id)
+      .map(term => ({
+        ...term,
+        courses: Array.from(this.usacc104RCourses.values())
+          .filter(course => course.termId === term.id)
+      }));
+
+    // Get signatures
+    const signatures = this.usacc104RSignatures.get(id);
+
+    return {
+      ...form,
+      terms,
+      signatures
+    };
+  }
+
+  async getUsacc104RFormByStudent(studentId: string): Promise<Complete104RForm[]> {
+    const forms = Array.from(this.usacc104RForms.values())
+      .filter(form => form.studentId === studentId);
+
+    const completeForms: Complete104RForm[] = [];
+    for (const form of forms) {
+      const completeForm = await this.getUsacc104RForm(form.id);
+      if (completeForm) {
+        completeForms.push(completeForm);
+      }
+    }
+
+    return completeForms.sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
+  }
+
+  async getUsacc104RFormLatest(studentId: string): Promise<Complete104RForm | undefined> {
+    const forms = await this.getUsacc104RFormByStudent(studentId);
+    return forms.length > 0 ? forms[0] : undefined;
+  }
+
+  async createUsacc104RForm(formData: InsertUsacc104RForm): Promise<Usacc104RForm> {
+    const id = randomUUID();
+    const form: Usacc104RForm = {
+      ...formData,
+      id,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      tenantId: formData.tenantId || "default-tenant"
+    };
+    this.usacc104RForms.set(id, form);
+    return form;
+  }
+
+  async updateUsacc104RForm(id: string, updates: Partial<InsertUsacc104RForm>): Promise<Usacc104RForm | undefined> {
+    const form = this.usacc104RForms.get(id);
+    if (!form) return undefined;
+
+    const updated = { ...form, ...updates, updatedAt: new Date() };
+    this.usacc104RForms.set(id, updated);
+    return updated;
+  }
+
+  async deleteUsacc104RForm(id: string): Promise<boolean> {
+    // Delete related terms and courses first
+    const terms = Array.from(this.usacc104RTerms.values())
+      .filter(term => term.formId === id);
+    
+    for (const term of terms) {
+      await this.deleteUsacc104RTerm(term.id);
+    }
+
+    // Delete signatures
+    this.usacc104RSignatures.delete(id);
+
+    // Delete the form
+    return this.usacc104RForms.delete(id);
+  }
+
+  // Form 104-R Terms Management
+  async createUsacc104RTerm(termData: InsertUsacc104RTerm): Promise<Usacc104RTerm> {
+    const id = randomUUID();
+    const term: Usacc104RTerm = {
+      ...termData,
+      id,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      tenantId: termData.tenantId || "default-tenant"
+    };
+    this.usacc104RTerms.set(id, term);
+    return term;
+  }
+
+  async updateUsacc104RTerm(id: string, updates: Partial<InsertUsacc104RTerm>): Promise<Usacc104RTerm | undefined> {
+    const term = this.usacc104RTerms.get(id);
+    if (!term) return undefined;
+
+    const updated = { ...term, ...updates, updatedAt: new Date() };
+    this.usacc104RTerms.set(id, updated);
+    return updated;
+  }
+
+  async deleteUsacc104RTerm(id: string): Promise<boolean> {
+    // Delete related courses first
+    const courses = Array.from(this.usacc104RCourses.values())
+      .filter(course => course.termId === id);
+    
+    for (const course of courses) {
+      this.usacc104RCourses.delete(course.id);
+    }
+
+    return this.usacc104RTerms.delete(id);
+  }
+
+  // Form 104-R Courses Management
+  async createUsacc104RCourse(courseData: InsertUsacc104RCourse): Promise<Usacc104RCourse> {
+    const id = randomUUID();
+    const course: Usacc104RCourse = {
+      ...courseData,
+      id,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      tenantId: courseData.tenantId || "default-tenant"
+    };
+    this.usacc104RCourses.set(id, course);
+    return course;
+  }
+
+  async updateUsacc104RCourse(id: string, updates: Partial<InsertUsacc104RCourse>): Promise<Usacc104RCourse | undefined> {
+    const course = this.usacc104RCourses.get(id);
+    if (!course) return undefined;
+
+    const updated = { ...course, ...updates, updatedAt: new Date() };
+    this.usacc104RCourses.set(id, updated);
+    return updated;
+  }
+
+  async deleteUsacc104RCourse(id: string): Promise<boolean> {
+    return this.usacc104RCourses.delete(id);
+  }
+
+  // Form 104-R Signatures Management
+  async createUsacc104RSignature(signatureData: InsertUsacc104RSignature): Promise<Usacc104RSignature> {
+    const id = randomUUID();
+    const signature: Usacc104RSignature = {
+      ...signatureData,
+      id,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      tenantId: signatureData.tenantId || "default-tenant"
+    };
+    this.usacc104RSignatures.set(id, signature);
+    return signature;
+  }
+
+  async updateUsacc104RSignature(id: string, updates: Partial<InsertUsacc104RSignature>): Promise<Usacc104RSignature | undefined> {
+    const signature = this.usacc104RSignatures.get(id);
+    if (!signature) return undefined;
+
+    const updated = { ...signature, ...updates, updatedAt: new Date() };
+    this.usacc104RSignatures.set(id, updated);
+    return updated;
+  }
+
+  async getUsacc104RSignature(formId: string): Promise<Usacc104RSignature | undefined> {
+    return Array.from(this.usacc104RSignatures.values())
+      .find(signature => signature.formId === formId);
   }
 }
 

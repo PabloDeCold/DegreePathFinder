@@ -2375,6 +2375,211 @@ export type DataAction =
   | "restore"
   | "migrate";
 
+// USACC Form 104-R (Planned Academic Program Worksheet) - ROTC Academic Planning
+export const usacc104RForms = pgTable("usacc_104r_forms", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => institutions.id),
+  studentId: varchar("student_id").notNull().references(() => students.id),
+  
+  // Form Identification
+  formVersion: text("form_version").notNull().default("AUGUST 2024"), // Form version from PDF
+  asOfDate: timestamp("as_of_date").notNull(), // Date of form preparation
+  cadetId: text("cadet_id").notNull(), // ROTC Cadet ID
+  
+  // Student Information (denormalized for form completeness)
+  studentName: text("student_name").notNull(),
+  
+  // Academic Information
+  academicMajor: text("academic_major").notNull(),
+  cipCode: text("cip_code"), // CIP code for STEM scholarships
+  degreeType: text("degree_type").notNull(), // Bachelors, Masters, Associates
+  degreeCompletion: text("degree_completion"), // Expected completion details
+  expectedGraduationDate: text("expected_graduation_date"), // Month, Year format
+  
+  // Brigade and School Information
+  brigade: text("brigade"),
+  hostSchool: text("host_school").notNull(),
+  academicSchool: text("academic_school").notNull(),
+  academicSchoolType: text("academic_school_type").notNull().default("host"), // host, extension_unit, cross_town
+  
+  // Credit Hours Configuration
+  termType: text("term_type").notNull().default("semester"), // semester, quarter
+  totalRequiredCredits: integer("total_required_credits").notNull(),
+  rotcHoursNotCounted: integer("rotc_hours_not_counted").default(0),
+  totalHoursForDegree: integer("total_hours_for_degree").notNull(), // Calculated: total + rotc
+  requiredHoursPerTerm: decimal("required_hours_per_term", { precision: 4, scale: 1 }).notNull(),
+  creditsCompletedToDate: integer("credits_completed_to_date").default(0),
+  transferCreditsAccepted: integer("transfer_credits_accepted").default(0),
+  remainingForDegree: integer("remaining_for_degree").notNull(), // Calculated field
+  authorizedTerms: integer("authorized_terms").notNull(), // Number of scholarship terms
+  
+  // Form Status and Review
+  isAllCoursesRequired: boolean("is_all_courses_required").default(true),
+  exceptionsNote: text("exceptions_note"), // If not all courses required
+  formStatus: text("form_status").notNull().default("draft"), // draft, submitted, approved
+  
+  // Audit Fields
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+  createdBy: varchar("created_by").references(() => users.id),
+  lastModifiedBy: varchar("last_modified_by").references(() => users.id),
+}, (table) => {
+  return {
+    uniqueFormPerStudent: unique("unique_104r_per_student").on(table.tenantId, table.studentId, table.asOfDate),
+  };
+});
+
+// Course Planning Terms for 104-R Form
+export const usacc104RTerms = pgTable("usacc_104r_terms", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  formId: varchar("form_id").notNull().references(() => usacc104RForms.id, { onDelete: "cascade" }),
+  
+  // Term Identification
+  termSequence: integer("term_sequence").notNull(), // 1-15+ for ordering
+  termName: text("term_name").notNull(), // Fall, Spring, Summer, Winter
+  termYear: integer("term_year").notNull(),
+  
+  // GPA Tracking for this term
+  currentGpa: decimal("current_gpa", { precision: 3, scale: 2 }),
+  cumulativeGpa: decimal("cumulative_gpa", { precision: 3, scale: 2 }),
+  
+  // Counseling Tracking
+  studentInitials: text("student_initials"),
+  counselingDate: timestamp("counseling_date"),
+  
+  // Total credits for term (calculated from courses)
+  totalTermHours: decimal("total_term_hours", { precision: 4, scale: 1 }).default(0),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => {
+  return {
+    uniqueTermPerForm: unique("unique_term_per_form").on(table.formId, table.termSequence),
+  };
+});
+
+// Individual Courses within Terms for 104-R Form
+export const usacc104RCourses = pgTable("usacc_104r_courses", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  termId: varchar("term_id").notNull().references(() => usacc104RTerms.id, { onDelete: "cascade" }),
+  
+  // Course Information
+  courseNumber: text("course_number").notNull(), // Course code/number
+  courseTitle: text("course_title").notNull(),
+  creditHours: decimal("credit_hours", { precision: 3, scale: 1 }).notNull(),
+  isDistanceLearning: boolean("is_distance_learning").notNull().default(false),
+  achievedGrade: text("achieved_grade"), // Final grade (filled after completion)
+  
+  // Course sequence within term
+  courseSequence: integer("course_sequence").notNull(), // Order within term
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Signatures and Review Data for 104-R Form
+export const usacc104RSignatures = pgTable("usacc_104r_signatures", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  formId: varchar("form_id").notNull().references(() => usacc104RForms.id, { onDelete: "cascade" }),
+  
+  // Student Signature (Page 2)
+  studentSignatureDate: timestamp("student_signature_date"),
+  studentSignatureName: text("student_signature_name"),
+  
+  // Registrar/Advisor Signature (Page 2)
+  registrarSignatureDate: timestamp("registrar_signature_date"),
+  registrarSignatureName: text("registrar_signature_name"),
+  registrarTitle: text("registrar_title"), // Registrar, ROTC Advisor, etc.
+  
+  // Statement of Understanding Signatures (Page 3)
+  cadetStatementSignatureDate: timestamp("cadet_statement_signature_date"),
+  cadetStatementSignatureName: text("cadet_statement_signature_name"),
+  
+  pmsSignatureDate: timestamp("pms_signature_date"), // Professor of Military Science
+  pmsSignatureName: text("pms_signature_name"),
+  
+  // University/College Name for Statement
+  universityName: text("university_name"),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Create insert schemas for 104-R tables
+export const insertUsacc104RFormSchema = createInsertSchema(usacc104RForms).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertUsacc104RTermSchema = createInsertSchema(usacc104RTerms).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertUsacc104RCourseSchema = createInsertSchema(usacc104RCourses).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertUsacc104RSignatureSchema = createInsertSchema(usacc104RSignatures).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// Types for 104-R forms
+export type Usacc104RForm = typeof usacc104RForms.$inferSelect;
+export type InsertUsacc104RForm = z.infer<typeof insertUsacc104RFormSchema>;
+
+export type Usacc104RTerm = typeof usacc104RTerms.$inferSelect;
+export type InsertUsacc104RTerm = z.infer<typeof insertUsacc104RTermSchema>;
+
+export type Usacc104RCourse = typeof usacc104RCourses.$inferSelect;
+export type InsertUsacc104RCourse = z.infer<typeof insertUsacc104RCourseSchema>;
+
+export type Usacc104RSignature = typeof usacc104RSignatures.$inferSelect;
+export type InsertUsacc104RSignature = z.infer<typeof insertUsacc104RSignatureSchema>;
+
+// Complete 104-R Form with all related data
+export type Complete104RForm = Usacc104RForm & {
+  terms: (Usacc104RTerm & {
+    courses: Usacc104RCourse[];
+  })[];
+  signatures?: Usacc104RSignature;
+};
+
+// Form validation schemas
+export const usacc104RFormValidationSchema = z.object({
+  cadetId: z.string().min(1, "Cadet ID is required"),
+  studentName: z.string().min(1, "Student name is required"),
+  academicMajor: z.string().min(1, "Academic major is required"),
+  degreeType: z.enum(["Bachelors", "Masters", "Associates"]),
+  hostSchool: z.string().min(1, "Host school is required"),
+  academicSchool: z.string().min(1, "Academic school is required"),
+  academicSchoolType: z.enum(["host", "extension_unit", "cross_town"]),
+  termType: z.enum(["semester", "quarter"]),
+  totalRequiredCredits: z.number().positive("Must be a positive number"),
+  rotcHoursNotCounted: z.number().min(0).default(0),
+});
+
+export const usacc104RTermValidationSchema = z.object({
+  termName: z.enum(["Fall", "Spring", "Summer", "Winter"]),
+  termYear: z.number().min(2024).max(2040),
+  currentGpa: z.number().min(0).max(4.0).optional(),
+  cumulativeGpa: z.number().min(0).max(4.0).optional(),
+});
+
+export const usacc104RCourseValidationSchema = z.object({
+  courseNumber: z.string().min(1, "Course number is required"),
+  courseTitle: z.string().min(1, "Course title is required"),
+  creditHours: z.number().positive("Credit hours must be positive"),
+  isDistanceLearning: z.boolean().default(false),
+  achievedGrade: z.string().optional(),
+});
+
 // FERPA Audit Event Interface
 export interface FerpaAuditEvent {
   tenantId: string;

@@ -1,4 +1,4 @@
-import { GraduationCap, BookOpen, FileText, ClipboardList, Settings, Home, Calendar, Clock, Calculator, Upload, FileUp, Bot, Sparkles, TrendingUp, Target, Lightbulb, Shield, Edit, Lock } from "lucide-react";
+import { GraduationCap, BookOpen, FileText, ClipboardList, Settings, Home, Calendar, Clock, Calculator, Upload, FileUp, Bot, Sparkles, TrendingUp, Target, Lightbulb, Shield, Edit, Lock, UserCheck } from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
@@ -71,6 +71,12 @@ const toolsMenuItems = [
     title: "Upload Worksheet",
     url: "/worksheet-upload",
     icon: FileUp,
+  },
+  {
+    title: "Form 104-R",
+    url: "/form-104r",
+    icon: UserCheck,
+    badge: "ROTC",
   },
   {
     title: "Transcript",

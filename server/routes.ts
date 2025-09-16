@@ -18,15 +18,22 @@ import {
   academicResearchRequestSchema,
   aiChatMessageSchema,
   jstUploadRequestSchema,
+  insertUsacc104RFormSchema,
+  usacc104RFormValidationSchema,
+  usacc104RTermValidationSchema,
+  usacc104RCourseValidationSchema,
   type GamificationEvent,
   type PlanRequest,
   type CourseOfferingFilters,
   type JstUploadRequest,
-  type MilitaryBranch 
+  type MilitaryBranch,
+  type Complete104RForm,
+  type InsertUsacc104RForm 
 } from "@shared/schema";
 import { PDFProcessor } from "./pdfProcessor";
 import { WorksheetDetector } from "./worksheetDetector";
 import { WorksheetParserRegistry } from "./worksheetParsers";
+import { Form104RPDFGenerator } from "./pdfGenerator";
 import { z } from "zod";
 
 // Gamification validation schemas
@@ -48,7 +55,6 @@ const gamificationEventSchema = z.object({
 });
 import { ZodError } from "zod";
 import { JWTService, AuthorizationService, AuthError, SecurityUtils } from "./auth";
-import { storage } from "./storage";
 
 // Rate limiting store (in production, use Redis or similar)
 const rateLimitStore = new Map<string, { count: number; resetTime: number }>();
@@ -2288,6 +2294,621 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error exporting educational records:", error);
       res.status(500).json({ error: "Failed to export educational records" });
+    }
+  });
+
+  // ==================== USACC Form 104-R API Endpoints ====================
+
+  // Get student's 104-R forms
+  app.get("/api/104r-forms/:studentId", requireAuthentication, requireStudentAccess, async (req, res) => {
+    try {
+      const { studentId } = req.params;
+      const authContext = req.authContext;
+
+      // Log access for FERPA compliance
+      await storage.logRecordAccess({
+        tenantId: authContext.tenantId,
+        studentId,
+        accessedBy: authContext.userId,
+        recordType: '104r_form',
+        accessReason: 'view_forms',
+        accessMethod: 'api_request',
+        ipAddress: req.ip || 'unknown',
+        sessionId: req.sessionID || '',
+        dataFields: ['all_form_fields']
+      });
+
+      const forms = await storage.getUsacc104RFormByStudent(studentId);
+      res.json(forms);
+    } catch (error) {
+      console.error("Error fetching 104-R forms:", error);
+      res.status(500).json({ error: "Failed to fetch 104-R forms" });
+    }
+  });
+
+  // Get latest 104-R form for student
+  app.get("/api/104r-forms/:studentId/latest", requireAuthentication, requireStudentAccess, async (req, res) => {
+    try {
+      const { studentId } = req.params;
+      const authContext = req.authContext;
+
+      // Log access for FERPA compliance
+      await storage.logRecordAccess({
+        tenantId: authContext.tenantId,
+        studentId,
+        accessedBy: authContext.userId,
+        recordType: '104r_form',
+        accessReason: 'view_latest_form',
+        accessMethod: 'api_request',
+        ipAddress: req.ip || 'unknown',
+        sessionId: req.sessionID || '',
+        dataFields: ['all_form_fields']
+      });
+
+      const form = await storage.getUsacc104RFormLatest(studentId);
+      if (!form) {
+        return res.status(404).json({ error: "No 104-R form found for student" });
+      }
+
+      res.json(form);
+    } catch (error) {
+      console.error("Error fetching latest 104-R form:", error);
+      res.status(500).json({ error: "Failed to fetch latest 104-R form" });
+    }
+  });
+
+  // Comprehensive validation schema for 104-R form creation
+  const create104RFormSchema = z.object({
+    studentId: z.string().optional(),
+    cadetId: z.string().min(1, "Cadet ID is required"),
+    studentName: z.string().min(1, "Student name is required"),
+    academicMajor: z.string().min(1, "Academic major is required"),
+    cipCode: z.string().optional(),
+    degreeType: z.enum(["Bachelors", "Masters", "Associates"]),
+    expectedGraduationDate: z.string().optional(),
+    brigade: z.string().optional(),
+    hostSchool: z.string().min(1, "Host school is required"),
+    academicSchool: z.string().min(1, "Academic school is required"),
+    academicSchoolType: z.enum(["host", "extension_unit", "cross_town"]),
+    termType: z.enum(["semester", "quarter"]),
+    totalRequiredCredits: z.coerce.number().positive("Total required credits must be positive"),
+    rotcHoursNotCounted: z.coerce.number().min(0).default(0),
+    creditsCompletedToDate: z.coerce.number().min(0).default(0),
+    transferCreditsAccepted: z.coerce.number().min(0).default(0),
+    isAllCoursesRequired: z.boolean().default(true),
+    exceptionsNote: z.string().optional(),
+    status: z.enum(["draft", "submitted", "approved", "final"]).default("draft"),
+    terms: z.array(z.object({
+      termName: z.enum(["Fall", "Spring", "Summer", "Winter"]),
+      termYear: z.coerce.number().min(2024).max(2040),
+      currentGpa: z.coerce.number().min(0).max(4.0).optional().or(z.literal("")),
+      cumulativeGpa: z.coerce.number().min(0).max(4.0).optional().or(z.literal("")),
+      studentInitials: z.string().optional(),
+      counselingDate: z.string().optional(),
+      courses: z.array(z.object({
+        courseNumber: z.string().min(1, "Course number required"),
+        courseTitle: z.string().min(1, "Course title required"),
+        creditHours: z.coerce.number().positive("Credit hours must be positive"),
+        isDistanceLearning: z.boolean().default(false),
+        achievedGrade: z.string().optional(),
+      })).optional()
+    })).optional(),
+    // Signature data
+    studentSignatureDate: z.string().optional(),
+    studentSignatureName: z.string().optional(),
+    registrarSignatureDate: z.string().optional(),
+    registrarSignatureName: z.string().optional(),
+    registrarTitle: z.string().optional(),
+    cadetStatementSignatureDate: z.string().optional(),
+    cadetStatementSignatureName: z.string().optional(),
+    pmsSignatureDate: z.string().optional(),
+    pmsSignatureName: z.string().optional(),
+    universityName: z.string().optional(),
+  });
+
+  // Create new 104-R form
+  app.post("/api/form-104r", requireAuthentication, async (req, res) => {
+    try {
+      const authContext = req.authContext;
+      
+      if (!checkRateLimit(`form-104r-${authContext.userId}`, 20, 900000)) {
+        return res.status(429).json({ error: "Rate limit exceeded" });
+      }
+
+      // Validate request body
+      let validatedData;
+      try {
+        validatedData = create104RFormSchema.parse(req.body);
+      } catch (error) {
+        if (error instanceof ZodError) {
+          // Log validation failure for FERPA compliance
+          await storage.logRecordAccess({
+            tenantId: authContext.tenantId,
+            studentId: req.body.studentId || authContext.userId,
+            accessedBy: authContext.userId,
+            recordType: '104r_form',
+            accessReason: 'validation_failure',
+            accessMethod: 'api_request',
+            ipAddress: req.ip || 'unknown',
+            sessionId: req.sessionID || '',
+            dataFields: ['validation_errors'],
+            auditDetails: { validationErrors: error.errors }
+          });
+          
+          return res.status(400).json({ 
+            error: "Validation failed", 
+            details: error.errors.map(e => ({ 
+              field: e.path.join('.'), 
+              message: e.message 
+            }))
+          });
+        }
+        throw error;
+      }
+
+      // Extract student ID from validated data or use authenticated user's ID
+      const studentId = validatedData.studentId || authContext.userId;
+
+      // Verify access to student data
+      const canAccess = AuthorizationService.canAccessStudentData(authContext, studentId);
+      if (!canAccess) {
+        return res.status(403).json({ 
+          error: "ACCESS_DENIED", 
+          message: "You do not have permission to create forms for this student" 
+        });
+      }
+
+      // Prepare form data using validated input
+      const formData = {
+        tenantId: authContext.tenantId,
+        studentId,
+        cadetId: validatedData.cadetId,
+        studentName: validatedData.studentName,
+        academicMajor: validatedData.academicMajor,
+        cipCode: validatedData.cipCode,
+        degreeType: validatedData.degreeType,
+        expectedGraduationDate: validatedData.expectedGraduationDate,
+        brigade: validatedData.brigade,
+        hostSchool: validatedData.hostSchool,
+        academicSchool: validatedData.academicSchool,
+        academicSchoolType: validatedData.academicSchoolType,
+        termType: validatedData.termType,
+        totalRequiredCredits: validatedData.totalRequiredCredits,
+        rotcHoursNotCounted: validatedData.rotcHoursNotCounted,
+        creditsCompletedToDate: validatedData.creditsCompletedToDate,
+        transferCreditsAccepted: validatedData.transferCreditsAccepted,
+        isAllCoursesRequired: validatedData.isAllCoursesRequired,
+        exceptionsNote: validatedData.exceptionsNote,
+        asOfDate: new Date(),
+        status: validatedData.status
+      };
+
+      const form = await storage.createUsacc104RForm(formData);
+
+      // Create terms and courses if provided
+      if (validatedData.terms && Array.isArray(validatedData.terms)) {
+        for (const termData of validatedData.terms) {
+          const term = await storage.createUsacc104RTerm({
+            tenantId: authContext.tenantId,
+            formId: form.id,
+            termName: termData.termName,
+            termYear: termData.termYear,
+            currentGpa: termData.currentGpa || null,
+            cumulativeGpa: termData.cumulativeGpa || null,
+            studentInitials: termData.studentInitials,
+            counselingDate: termData.counselingDate
+          });
+
+          // Create courses for this term
+          if (termData.courses && Array.isArray(termData.courses)) {
+            for (const courseData of termData.courses) {
+              if (courseData.courseNumber && courseData.courseTitle) {
+                await storage.createUsacc104RCourse({
+                  tenantId: authContext.tenantId,
+                  formId: form.id,
+                  termId: term.id,
+                  courseNumber: courseData.courseNumber,
+                  courseTitle: courseData.courseTitle,
+                  creditHours: courseData.creditHours,
+                  isDistanceLearning: courseData.isDistanceLearning,
+                  achievedGrade: courseData.achievedGrade
+                });
+              }
+            }
+          }
+        }
+      }
+
+      // Create signatures if provided
+      if (validatedData.studentSignatureDate || validatedData.registrarSignatureDate || validatedData.pmsSignatureDate) {
+        await storage.createUsacc104RSignature({
+          tenantId: authContext.tenantId,
+          formId: form.id,
+          studentSignatureDate: validatedData.studentSignatureDate,
+          studentSignatureName: validatedData.studentSignatureName,
+          registrarSignatureDate: validatedData.registrarSignatureDate,
+          registrarSignatureName: validatedData.registrarSignatureName,
+          registrarTitle: validatedData.registrarTitle,
+          cadetStatementSignatureDate: validatedData.cadetStatementSignatureDate,
+          cadetStatementSignatureName: validatedData.cadetStatementSignatureName,
+          pmsSignatureDate: validatedData.pmsSignatureDate,
+          pmsSignatureName: validatedData.pmsSignatureName,
+          universityName: validatedData.universityName
+        });
+      }
+
+      // Log creation for FERPA compliance
+      await storage.logRecordAccess({
+        tenantId: authContext.tenantId,
+        studentId,
+        accessedBy: authContext.userId,
+        recordType: '104r_form',
+        accessReason: 'create_form',
+        accessMethod: 'api_request',
+        ipAddress: req.ip || 'unknown',
+        sessionId: req.sessionID || '',
+        dataFields: ['all_form_fields']
+      });
+
+      // Return complete form with all related data
+      const completeForm = await storage.getUsacc104RForm(form.id);
+      res.status(201).json(completeForm);
+    } catch (error) {
+      console.error("Error creating 104-R form:", error);
+      res.status(500).json({ error: "Failed to create 104-R form" });
+    }
+  });
+
+  // Validation schema for 104-R form updates (partial updates allowed)
+  const update104RFormSchema = z.object({
+    cadetId: z.string().min(1, "Cadet ID is required").optional(),
+    studentName: z.string().min(1, "Student name is required").optional(),
+    academicMajor: z.string().min(1, "Academic major is required").optional(),
+    cipCode: z.string().optional(),
+    degreeType: z.enum(["Bachelors", "Masters", "Associates"]).optional(),
+    expectedGraduationDate: z.string().optional(),
+    brigade: z.string().optional(),
+    hostSchool: z.string().min(1, "Host school is required").optional(),
+    academicSchool: z.string().min(1, "Academic school is required").optional(),
+    academicSchoolType: z.enum(["host", "extension_unit", "cross_town"]).optional(),
+    termType: z.enum(["semester", "quarter"]).optional(),
+    totalRequiredCredits: z.coerce.number().positive("Total required credits must be positive").optional(),
+    rotcHoursNotCounted: z.coerce.number().min(0).optional(),
+    creditsCompletedToDate: z.coerce.number().min(0).optional(),
+    transferCreditsAccepted: z.coerce.number().min(0).optional(),
+    isAllCoursesRequired: z.boolean().optional(),
+    exceptionsNote: z.string().optional(),
+    status: z.enum(["draft", "submitted", "approved", "final"]).optional(),
+  });
+
+  // Update existing 104-R form
+  app.put("/api/104r-forms/:formId", requireAuthentication, async (req, res) => {
+    try {
+      const { formId } = req.params;
+      const authContext = req.authContext;
+
+      // Validate form ID parameter
+      if (!formId || typeof formId !== 'string') {
+        return res.status(400).json({ error: "Invalid form ID provided" });
+      }
+
+      // Validate request body
+      let validatedUpdates;
+      try {
+        validatedUpdates = update104RFormSchema.parse(req.body);
+      } catch (error) {
+        if (error instanceof ZodError) {
+          // Log validation failure for FERPA compliance
+          await storage.logRecordAccess({
+            tenantId: authContext.tenantId,
+            studentId: 'unknown', // Will be updated after form lookup
+            accessedBy: authContext.userId,
+            recordType: '104r_form',
+            accessReason: 'update_validation_failure',
+            accessMethod: 'api_request',
+            ipAddress: req.ip || 'unknown',
+            sessionId: req.sessionID || '',
+            dataFields: ['validation_errors'],
+            auditDetails: { validationErrors: error.errors, formId }
+          });
+          
+          return res.status(400).json({ 
+            error: "Validation failed", 
+            details: error.errors.map(e => ({ 
+              field: e.path.join('.'), 
+              message: e.message 
+            }))
+          });
+        }
+        throw error;
+      }
+
+      // Get existing form to verify access
+      const existingForm = await storage.getUsacc104RForm(formId);
+      if (!existingForm) {
+        return res.status(404).json({ error: "Form not found" });
+      }
+
+      // Verify access to student data
+      const canAccess = AuthorizationService.canAccessStudentData(authContext, existingForm.studentId);
+      if (!canAccess) {
+        return res.status(403).json({ 
+          error: "ACCESS_DENIED", 
+          message: "You do not have permission to update this form" 
+        });
+      }
+
+      // Filter out undefined values and use existing values as fallback
+      const updates = Object.fromEntries(
+        Object.entries(validatedUpdates).filter(([_, value]) => value !== undefined)
+      );
+
+      const updatedForm = await storage.updateUsacc104RForm(formId, updates);
+
+      // Log update for FERPA compliance
+      await storage.logRecordAccess({
+        tenantId: authContext.tenantId,
+        studentId: existingForm.studentId,
+        accessedBy: authContext.userId,
+        recordType: '104r_form',
+        accessReason: 'update_form',
+        accessMethod: 'api_request',
+        ipAddress: req.ip || 'unknown',
+        sessionId: req.sessionID || '',
+        dataFields: ['all_form_fields']
+      });
+
+      // Return complete updated form
+      const completeForm = await storage.getUsacc104RForm(formId);
+      res.json(completeForm);
+    } catch (error) {
+      console.error("Error updating 104-R form:", error);
+      res.status(500).json({ error: "Failed to update 104-R form" });
+    }
+  });
+
+  // Delete 104-R form
+  app.delete("/api/104r-forms/:formId", requireAuthentication, async (req, res) => {
+    try {
+      const { formId } = req.params;
+      const authContext = req.authContext;
+
+      // Get existing form to verify access
+      const existingForm = await storage.getUsacc104RForm(formId);
+      if (!existingForm) {
+        return res.status(404).json({ error: "Form not found" });
+      }
+
+      // Verify access to student data (only students and authorized advisors can delete)
+      const canAccess = AuthorizationService.canAccessStudentData(authContext, existingForm.studentId);
+      if (!canAccess || (authContext.role === 'advisor' && authContext.userId !== existingForm.studentId)) {
+        return res.status(403).json({ 
+          error: "ACCESS_DENIED", 
+          message: "You do not have permission to delete this form" 
+        });
+      }
+
+      const deleted = await storage.deleteUsacc104RForm(formId);
+      if (!deleted) {
+        return res.status(404).json({ error: "Form not found" });
+      }
+
+      // Log deletion for FERPA compliance
+      await storage.logRecordAccess({
+        tenantId: authContext.tenantId,
+        studentId: existingForm.studentId,
+        accessedBy: authContext.userId,
+        recordType: '104r_form',
+        accessReason: 'delete_form',
+        accessMethod: 'api_request',
+        ipAddress: req.ip || 'unknown',
+        sessionId: req.sessionID || '',
+        dataFields: ['form_deleted']
+      });
+
+      res.json({ success: true, message: "Form deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting 104-R form:", error);
+      res.status(500).json({ error: "Failed to delete 104-R form" });
+    }
+  });
+
+  // Generate PDF for 104-R form
+  app.get("/api/104r-forms/:formId/pdf", requireAuthentication, async (req, res) => {
+    try {
+      const { formId } = req.params;
+      const authContext = req.authContext;
+
+      // Get form data
+      const form = await storage.getUsacc104RForm(formId);
+      if (!form) {
+        return res.status(404).json({ error: "Form not found" });
+      }
+
+      // Verify access to student data
+      const canAccess = AuthorizationService.canAccessStudentData(authContext, form.studentId);
+      if (!canAccess) {
+        return res.status(403).json({ 
+          error: "ACCESS_DENIED", 
+          message: "You do not have permission to download this form" 
+        });
+      }
+
+      // Generate PDF
+      const pdfBuffer = await Form104RPDFGenerator.generatePDF(form);
+      const filename = Form104RPDFGenerator.generateFilename(form);
+
+      // Log PDF generation for FERPA compliance
+      await storage.logRecordAccess({
+        tenantId: authContext.tenantId,
+        studentId: form.studentId,
+        accessedBy: authContext.userId,
+        recordType: '104r_form',
+        accessReason: 'generate_pdf',
+        accessMethod: 'api_request',
+        ipAddress: req.ip || 'unknown',
+        sessionId: req.sessionID || '',
+        dataFields: ['all_form_fields']
+      });
+
+      // Set response headers for PDF download
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+      res.setHeader('Content-Length', pdfBuffer.length);
+      
+      // Send PDF buffer
+      res.send(pdfBuffer);
+    } catch (error) {
+      console.error("Error generating 104-R PDF:", error);
+      res.status(500).json({ error: "Failed to generate PDF" });
+    }
+  });
+
+  // Comprehensive validation schema for 104-R form upload
+  const upload104RFormSchema = z.object({
+    studentId: z.string().optional(),
+    cadetId: z.string().min(1, "Cadet ID is required"),
+    studentName: z.string().min(1, "Student name is required"),
+    academicMajor: z.string().min(1, "Academic major is required"),
+    degreeType: z.enum(["Bachelors", "Masters", "Associates"]).default("Bachelors"),
+    hostSchool: z.string().min(1, "Host school is required"),
+    academicSchool: z.string().min(1, "Academic school is required"),
+    academicSchoolType: z.enum(["host", "extension_unit", "cross_town"]).default("host"),
+    termType: z.enum(["semester", "quarter"]).default("semester"),
+    totalRequiredCredits: z.coerce.number().positive("Total required credits must be positive").default(120),
+    rotcHoursNotCounted: z.coerce.number().min(0).default(0),
+    creditsCompletedToDate: z.coerce.number().min(0).default(0),
+    transferCreditsAccepted: z.coerce.number().min(0).default(0),
+  });
+
+  // Upload existing 104-R form
+  app.post("/api/104r-forms/upload", requireAuthentication, upload.single('form'), async (req, res) => {
+    try {
+      const authContext = req.authContext;
+      const file = req.file;
+
+      if (!file) {
+        return res.status(400).json({ error: "No file uploaded" });
+      }
+
+      // Comprehensive file validation
+      const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
+      const allowedTypes = ['application/pdf', 'image/png', 'image/jpeg', 'image/jpg'];
+      const allowedExtensions = ['.pdf', '.png', '.jpg', '.jpeg'];
+
+      // Validate file size
+      if (file.size > MAX_FILE_SIZE) {
+        return res.status(400).json({ 
+          error: "File too large", 
+          message: `File size must be less than ${MAX_FILE_SIZE / (1024 * 1024)}MB` 
+        });
+      }
+
+      // Validate MIME type
+      if (!allowedTypes.includes(file.mimetype)) {
+        return res.status(400).json({ 
+          error: "Invalid file type", 
+          message: "Only PDF and image files (PNG, JPG, JPEG) are allowed." 
+        });
+      }
+
+      // Validate file extension
+      const fileExtension = file.originalname.toLowerCase().slice(file.originalname.lastIndexOf('.'));
+      if (!allowedExtensions.includes(fileExtension)) {
+        return res.status(400).json({ 
+          error: "Invalid file extension", 
+          message: "File extension must match the content type (PDF, PNG, JPG, JPEG)." 
+        });
+      }
+
+      // Validate request body
+      let validatedData;
+      try {
+        validatedData = upload104RFormSchema.parse(req.body);
+      } catch (error) {
+        if (error instanceof ZodError) {
+          return res.status(400).json({ 
+            error: "Validation failed", 
+            details: error.errors.map(e => ({ 
+              field: e.path.join('.'), 
+              message: e.message 
+            }))
+          });
+        }
+        throw error;
+      }
+
+      // Extract student ID from validated data or use authenticated user's ID
+      const studentId = validatedData.studentId || authContext.userId;
+
+      // Verify access to student data
+      const canAccess = AuthorizationService.canAccessStudentData(authContext, studentId);
+      if (!canAccess) {
+        return res.status(403).json({ 
+          error: "ACCESS_DENIED", 
+          message: "You do not have permission to upload forms for this student" 
+        });
+      }
+
+      // Log file upload for FERPA compliance
+      await storage.logFileUpload({
+        tenantId: authContext.tenantId,
+        studentId,
+        uploadedBy: authContext.userId,
+        fileName: file.originalname,
+        fileSize: file.size,
+        fileType: file.mimetype,
+        uploadReason: '104r_form_upload',
+        ipAddress: req.ip || 'unknown',
+        sessionId: req.sessionID || ''
+      });
+
+      // Create form using validated data  
+      const formData = {
+        tenantId: authContext.tenantId,
+        studentId,
+        cadetId: validatedData.cadetId,
+        studentName: validatedData.studentName,
+        academicMajor: validatedData.academicMajor,
+        degreeType: validatedData.degreeType,
+        hostSchool: validatedData.hostSchool,
+        academicSchool: validatedData.academicSchool,
+        academicSchoolType: validatedData.academicSchoolType,
+        termType: validatedData.termType,
+        totalRequiredCredits: validatedData.totalRequiredCredits,
+        rotcHoursNotCounted: validatedData.rotcHoursNotCounted,
+        creditsCompletedToDate: validatedData.creditsCompletedToDate,
+        transferCreditsAccepted: validatedData.transferCreditsAccepted,
+        isAllCoursesRequired: req.body.isAllCoursesRequired === 'true' || true,
+        exceptionsNote: req.body.exceptionsNote || 'Uploaded form - manual review required',
+        asOfDate: new Date(),
+        status: 'uploaded'
+      };
+
+      const form = await storage.createUsacc104RForm(formData);
+
+      // Log successful upload for FERPA compliance
+      await storage.logRecordAccess({
+        tenantId: authContext.tenantId,
+        studentId,
+        accessedBy: authContext.userId,
+        recordType: '104r_form',
+        accessReason: 'upload_form_success',
+        accessMethod: 'api_request',
+        ipAddress: req.ip || 'unknown',
+        sessionId: req.sessionID || '',
+        dataFields: ['uploaded_file', 'form_created']
+      });
+
+      res.status(201).json({ 
+        success: true, 
+        formId: form.id,
+        message: "Form uploaded successfully. Please review and update the extracted information.",
+        form: await storage.getUsacc104RForm(form.id)
+      });
+    } catch (error) {
+      console.error("Error uploading 104-R form:", error);
+      res.status(500).json({ error: "Failed to upload form" });
     }
   });
 
