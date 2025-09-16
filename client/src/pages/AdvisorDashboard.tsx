@@ -119,7 +119,7 @@ export default function AdvisorDashboard() {
 
   // Fetch student list with filters
   const { data: studentList, isLoading: studentsLoading } = useQuery<AdvisorStudentList>({
-    queryKey: ["/api/advisor/students", { riskLevel: riskLevelFilter, searchQuery, sortBy, sortOrder }],
+    queryKey: ["/api/advisor/students", { riskLevel: riskLevelFilter === "all" ? "" : riskLevelFilter, searchQuery, sortBy, sortOrder }],
     refetchInterval: 60000, // Refresh every minute
   });
 
@@ -308,7 +308,7 @@ export default function AdvisorDashboard() {
                   <SelectValue placeholder="Risk Level" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="">All Risk Levels</SelectItem>
+                  <SelectItem value="all">All Risk Levels</SelectItem>
                   <SelectItem value="critical">Critical</SelectItem>
                   <SelectItem value="high">High</SelectItem>
                   <SelectItem value="medium">Medium</SelectItem>
