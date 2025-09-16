@@ -4512,6 +4512,299 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ADVISOR DASHBOARD API ROUTES
+
+  // GET /api/advisor/dashboard/summary - Get advisor dashboard summary
+  app.get("/api/advisor/dashboard/summary", requireAuthentication, requireTenantAccess, async (req, res) => {
+    try {
+      const authContext = (req as any).authContext;
+      const summary = await storage.getAdvisorDashboardSummary(authContext.userId);
+      res.json(summary);
+    } catch (error) {
+      console.error("Error fetching advisor dashboard summary:", error);
+      res.status(500).json({ error: "Failed to fetch advisor dashboard summary" });
+    }
+  });
+
+  // GET /api/advisor/students - Get advisor's student list with filters
+  app.get("/api/advisor/students", requireAuthentication, requireTenantAccess, async (req, res) => {
+    try {
+      const authContext = (req as any).authContext;
+      const filters = {
+        riskLevel: req.query.riskLevel as string,
+        searchQuery: req.query.searchQuery as string,
+        sortBy: req.query.sortBy as string,
+        sortOrder: req.query.sortOrder as string,
+      };
+      
+      const studentList = await storage.getAdvisorStudentList(authContext.userId, filters);
+      res.json(studentList);
+    } catch (error) {
+      console.error("Error fetching advisor student list:", error);
+      res.status(500).json({ error: "Failed to fetch advisor student list" });
+    }
+  });
+
+  // GET /api/advisor/alerts - Get advisor alerts with filters
+  app.get("/api/advisor/alerts", requireAuthentication, requireTenantAccess, async (req, res) => {
+    try {
+      const authContext = (req as any).authContext;
+      const filters = {
+        severity: req.query.severity as string,
+        status: req.query.status as string,
+        alertType: req.query.alertType as string,
+      };
+      
+      const alerts = await storage.getAdvisorAlerts(authContext.userId, filters);
+      res.json(alerts);
+    } catch (error) {
+      console.error("Error fetching advisor alerts:", error);
+      res.status(500).json({ error: "Failed to fetch advisor alerts" });
+    }
+  });
+
+  // POST /api/advisor/alerts - Create new advisor alert
+  app.post("/api/advisor/alerts", requireAuthentication, requireTenantAccess, async (req, res) => {
+    try {
+      const authContext = (req as any).authContext;
+      const alertData = { ...req.body, tenantId: authContext.tenantId, advisorId: authContext.userId };
+      
+      const alert = await storage.createAdvisorAlert(alertData);
+      res.status(201).json(alert);
+    } catch (error) {
+      console.error("Error creating advisor alert:", error);
+      res.status(500).json({ error: "Failed to create advisor alert" });
+    }
+  });
+
+  // PUT /api/advisor/alerts/:alertId/acknowledge - Acknowledge alert
+  app.put("/api/advisor/alerts/:alertId/acknowledge", requireAuthentication, requireTenantAccess, async (req, res) => {
+    try {
+      const { alertId } = req.params;
+      const authContext = (req as any).authContext;
+      
+      const alert = await storage.acknowledgeAlert(alertId, authContext.userId);
+      if (!alert) {
+        return res.status(404).json({ error: "Alert not found" });
+      }
+      
+      res.json(alert);
+    } catch (error) {
+      console.error("Error acknowledging alert:", error);
+      res.status(500).json({ error: "Failed to acknowledge alert" });
+    }
+  });
+
+  // PUT /api/advisor/alerts/:alertId/resolve - Resolve alert
+  app.put("/api/advisor/alerts/:alertId/resolve", requireAuthentication, requireTenantAccess, async (req, res) => {
+    try {
+      const { alertId } = req.params;
+      const { resolutionNotes } = req.body;
+      const authContext = (req as any).authContext;
+      
+      const alert = await storage.resolveAlert(alertId, authContext.userId, resolutionNotes);
+      if (!alert) {
+        return res.status(404).json({ error: "Alert not found" });
+      }
+      
+      res.json(alert);
+    } catch (error) {
+      console.error("Error resolving alert:", error);
+      res.status(500).json({ error: "Failed to resolve alert" });
+    }
+  });
+
+  // PUT /api/advisor/alerts/:alertId/dismiss - Dismiss alert
+  app.put("/api/advisor/alerts/:alertId/dismiss", requireAuthentication, requireTenantAccess, async (req, res) => {
+    try {
+      const { alertId } = req.params;
+      const authContext = (req as any).authContext;
+      
+      const alert = await storage.dismissAlert(alertId, authContext.userId);
+      if (!alert) {
+        return res.status(404).json({ error: "Alert not found" });
+      }
+      
+      res.json(alert);
+    } catch (error) {
+      console.error("Error dismissing alert:", error);
+      res.status(500).json({ error: "Failed to dismiss alert" });
+    }
+  });
+
+  // GET /api/advisor/students/:studentId/progress - Get student progress history
+  app.get("/api/advisor/students/:studentId/progress", requireAuthentication, requireTenantAccess, async (req, res) => {
+    try {
+      const { studentId } = req.params;
+      const limit = req.query.limit ? parseInt(req.query.limit as string) : 10;
+      
+      const progressHistory = await storage.getStudentProgressHistory(studentId, limit);
+      res.json(progressHistory);
+    } catch (error) {
+      console.error("Error fetching student progress history:", error);
+      res.status(500).json({ error: "Failed to fetch student progress history" });
+    }
+  });
+
+  // POST /api/advisor/students/:studentId/progress - Create progress snapshot
+  app.post("/api/advisor/students/:studentId/progress", requireAuthentication, requireTenantAccess, async (req, res) => {
+    try {
+      const { studentId } = req.params;
+      const { academicTerm } = req.body;
+      
+      if (!academicTerm) {
+        return res.status(400).json({ error: "Academic term is required" });
+      }
+      
+      const snapshot = await storage.generateProgressSnapshot(studentId, academicTerm);
+      res.status(201).json(snapshot);
+    } catch (error) {
+      console.error("Error creating progress snapshot:", error);
+      res.status(500).json({ error: "Failed to create progress snapshot" });
+    }
+  });
+
+  // GET /api/advisor/students/:studentId/risk-assessment - Get student risk assessment
+  app.get("/api/advisor/students/:studentId/risk-assessment", requireAuthentication, requireTenantAccess, async (req, res) => {
+    try {
+      const { studentId } = req.params;
+      
+      const riskAssessment = await storage.getStudentRiskAssessment(studentId);
+      res.json(riskAssessment);
+    } catch (error) {
+      console.error("Error fetching student risk assessment:", error);
+      res.status(500).json({ error: "Failed to fetch student risk assessment" });
+    }
+  });
+
+  // GET /api/advisor/interactions - Get advisor-student interactions
+  app.get("/api/advisor/interactions", requireAuthentication, requireTenantAccess, async (req, res) => {
+    try {
+      const authContext = (req as any).authContext;
+      const studentId = req.query.studentId as string;
+      const limit = req.query.limit ? parseInt(req.query.limit as string) : 20;
+      
+      const interactions = await storage.getAdvisorStudentInteractions(authContext.userId, studentId, limit);
+      res.json(interactions);
+    } catch (error) {
+      console.error("Error fetching advisor interactions:", error);
+      res.status(500).json({ error: "Failed to fetch advisor interactions" });
+    }
+  });
+
+  // POST /api/advisor/interactions - Create new advisor-student interaction
+  app.post("/api/advisor/interactions", requireAuthentication, requireTenantAccess, async (req, res) => {
+    try {
+      const authContext = (req as any).authContext;
+      const interactionData = { ...req.body, tenantId: authContext.tenantId, advisorId: authContext.userId };
+      
+      const interaction = await storage.createAdvisorStudentInteraction(interactionData);
+      res.status(201).json(interaction);
+    } catch (error) {
+      console.error("Error creating advisor interaction:", error);
+      res.status(500).json({ error: "Failed to create advisor interaction" });
+    }
+  });
+
+  // PUT /api/advisor/interactions/:interactionId - Update advisor-student interaction
+  app.put("/api/advisor/interactions/:interactionId", requireAuthentication, requireTenantAccess, async (req, res) => {
+    try {
+      const { interactionId } = req.params;
+      
+      const interaction = await storage.updateAdvisorStudentInteraction(interactionId, req.body);
+      if (!interaction) {
+        return res.status(404).json({ error: "Interaction not found" });
+      }
+      
+      res.json(interaction);
+    } catch (error) {
+      console.error("Error updating advisor interaction:", error);
+      res.status(500).json({ error: "Failed to update advisor interaction" });
+    }
+  });
+
+  // GET /api/advisor/meetings/upcoming - Get upcoming meetings
+  app.get("/api/advisor/meetings/upcoming", requireAuthentication, requireTenantAccess, async (req, res) => {
+    try {
+      const authContext = (req as any).authContext;
+      
+      const upcomingMeetings = await storage.getUpcomingMeetings(authContext.userId);
+      res.json(upcomingMeetings);
+    } catch (error) {
+      console.error("Error fetching upcoming meetings:", error);
+      res.status(500).json({ error: "Failed to fetch upcoming meetings" });
+    }
+  });
+
+  // GET /api/advisor/meetings/overdue - Get overdue meetings
+  app.get("/api/advisor/meetings/overdue", requireAuthentication, requireTenantAccess, async (req, res) => {
+    try {
+      const authContext = (req as any).authContext;
+      
+      const overdueMeetings = await storage.getOverdueMeetings(authContext.userId);
+      res.json(overdueMeetings);
+    } catch (error) {
+      console.error("Error fetching overdue meetings:", error);
+      res.status(500).json({ error: "Failed to fetch overdue meetings" });
+    }
+  });
+
+  // GET /api/advisor/students/at-risk - Get students at risk
+  app.get("/api/advisor/students/at-risk", requireAuthentication, requireTenantAccess, async (req, res) => {
+    try {
+      const authContext = (req as any).authContext;
+      
+      const studentsAtRisk = await storage.getStudentsAtRisk(authContext.userId);
+      res.json(studentsAtRisk);
+    } catch (error) {
+      console.error("Error fetching students at risk:", error);
+      res.status(500).json({ error: "Failed to fetch students at risk" });
+    }
+  });
+
+  // GET /api/advisor/analytics/engagement - Get student engagement metrics
+  app.get("/api/advisor/analytics/engagement", requireAuthentication, requireTenantAccess, async (req, res) => {
+    try {
+      const authContext = (req as any).authContext;
+      const dateRange = req.query.startDate && req.query.endDate ? {
+        start: new Date(req.query.startDate as string),
+        end: new Date(req.query.endDate as string)
+      } : undefined;
+      
+      const engagementMetrics = await storage.getStudentEngagementMetrics(authContext.userId, dateRange);
+      res.json(engagementMetrics);
+    } catch (error) {
+      console.error("Error fetching engagement metrics:", error);
+      res.status(500).json({ error: "Failed to fetch engagement metrics" });
+    }
+  });
+
+  // GET /api/advisor/caseload - Get advisor caseload
+  app.get("/api/advisor/caseload", requireAuthentication, requireTenantAccess, async (req, res) => {
+    try {
+      const authContext = (req as any).authContext;
+      
+      const caseload = await storage.getAdvisorCaseload(authContext.userId);
+      res.json(caseload);
+    } catch (error) {
+      console.error("Error fetching advisor caseload:", error);
+      res.status(500).json({ error: "Failed to fetch advisor caseload" });
+    }
+  });
+
+  // GET /api/advisor/students/:studentId/progress-trend - Get student progress trend
+  app.get("/api/advisor/students/:studentId/progress-trend", requireAuthentication, requireTenantAccess, async (req, res) => {
+    try {
+      const { studentId } = req.params;
+      
+      const progressTrend = await storage.generateStudentProgressTrend(studentId);
+      res.json(progressTrend);
+    } catch (error) {
+      console.error("Error generating progress trend:", error);
+      res.status(500).json({ error: "Failed to generate progress trend" });
+    }
+  });
+
   const httpServer = createServer(app);
 
   return httpServer;
