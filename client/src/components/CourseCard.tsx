@@ -116,7 +116,7 @@ export default function CourseCard({
             </h4>
             
             {/* Course Details with Credit System Support */}
-            <div className="flex items-center justify-between text-xs text-muted-foreground mb-3">
+            <div className="flex items-center justify-between text-sm text-muted-foreground mb-3">
               <div className="flex items-center gap-2">
                 <div className="flex items-center gap-1">
                   <Clock className="h-3 w-3" />
@@ -159,7 +159,7 @@ export default function CourseCard({
                 
                 {/* Credit System Badge */}
                 {course.creditSystem && course.creditSystem !== "credit_hours" && (
-                  <Badge variant="outline" className="text-xs px-1.5 py-0.5">
+                  <Badge variant="outline" className="text-sm px-2 py-1">
                     {course.creditSystem === "units" ? "Units" : "Credits"}
                   </Badge>
                 )}
@@ -171,14 +171,14 @@ export default function CourseCard({
               <div className="flex items-center gap-2">
                 <Badge 
                   variant="outline" 
-                  className={`text-xs font-medium ${getDepartmentColor(course.department)}`}
+                  className={`text-sm font-medium ${getDepartmentColor(course.department)}`}
                   data-testid={`badge-department-${course.courseCode}`}
                 >
                   {course.department}
                 </Badge>
                 
                 {course.level === 'graduate' && (
-                  <Badge variant="secondary" className="text-xs">
+                  <Badge variant="secondary" className="text-sm">
                     Graduate
                   </Badge>
                 )}
@@ -191,7 +191,7 @@ export default function CourseCard({
                     <TooltipTrigger asChild>
                       <div className="flex items-center gap-1 text-blue-600 dark:text-blue-400">
                         <Info className="h-3 w-3" />
-                        <span className="text-xs font-medium">Converted</span>
+                        <span className="text-sm font-medium">Converted</span>
                       </div>
                     </TooltipTrigger>
                     <TooltipContent side="bottom" className="max-w-xs">
@@ -206,9 +206,9 @@ export default function CourseCard({
             
             {/* Prerequisites */}
             {course.prerequisites && course.prerequisites.length > 0 && (
-              <div className="mt-2 pt-2 border-t border-border/50">
-                <p className="text-xs text-muted-foreground">
-                  <span className="font-medium">Prerequisites:</span> {course.prerequisites.join(', ')}
+              <div className="mt-3 pt-3 border-t border-border/50">
+                <p className="text-sm text-muted-foreground leading-relaxed">
+                  <span className="font-medium text-foreground">Prerequisites:</span> {course.prerequisites.join(', ')}
                 </p>
               </div>
             )}

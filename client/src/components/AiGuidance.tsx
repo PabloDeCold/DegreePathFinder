@@ -167,7 +167,7 @@ export function AiGuidance({
       .map((line, index) => {
         if (line.trim().startsWith('•') || line.trim().startsWith('-')) {
           return (
-            <li key={index} className="ml-4 text-sm">
+            <li key={index} className="ml-4 text-base leading-relaxed">
               {line.trim().substring(1).trim()}
             </li>
           );
@@ -176,7 +176,7 @@ export function AiGuidance({
           return <br key={index} />;
         }
         return (
-          <p key={index} className="text-sm mb-2">
+          <p key={index} className="text-base mb-2 leading-relaxed">
             {line}
           </p>
         );
@@ -202,7 +202,7 @@ export function AiGuidance({
                 }`}
               >
                 <div
-                  className={`max-w-[85%] rounded-lg p-2 text-xs ${
+                  className={`max-w-[85%] rounded-lg p-3 text-sm ${
                     message.role === "user"
                       ? "bg-primary text-primary-foreground"
                       : "bg-muted"
@@ -210,7 +210,7 @@ export function AiGuidance({
                 >
                   {formatContent(message.content)}
                   {message.citations && message.citations.length > 0 && (
-                    <div className="mt-1 text-xs opacity-75">
+                    <div className="mt-2 text-sm opacity-75">
                       {message.citations.length} source{message.citations.length > 1 ? 's' : ''}
                     </div>
                   )}
@@ -228,7 +228,7 @@ export function AiGuidance({
             onChange={(e) => setInputMessage(e.target.value)}
             onKeyPress={handleKeyPress}
             placeholder="Ask me anything..."
-            className="text-sm"
+            className="text-base"
             disabled={isLoading}
             data-testid="input-ai-chat"
           />
@@ -265,8 +265,8 @@ export function AiGuidance({
           >
             <suggestion.icon className="w-3 h-3 mr-2 shrink-0" />
             <div>
-              <div className="text-xs font-medium">{suggestion.category}</div>
-              <div className="text-xs text-muted-foreground">{suggestion.text}</div>
+              <div className="text-sm font-medium">{suggestion.category}</div>
+              <div className="text-sm text-muted-foreground leading-relaxed">{suggestion.text}</div>
             </div>
           </Button>
         ))}
@@ -303,8 +303,8 @@ export function AiGuidance({
                 >
                   <suggestion.icon className="w-4 h-4 mr-3 shrink-0 text-primary" />
                   <div>
-                    <div className="text-sm font-medium">{suggestion.category}</div>
-                    <div className="text-xs text-muted-foreground">{suggestion.text}</div>
+                    <div className="text-base font-medium">{suggestion.category}</div>
+                    <div className="text-sm text-muted-foreground leading-relaxed">{suggestion.text}</div>
                   </div>
                 </Button>
               ))}
@@ -496,11 +496,11 @@ export function CourseRecommendationCard({
         {recommendationsMutation.data?.success && (
           <div className="mt-4 space-y-3">
             {recommendationsMutation.data.recommendations.map((rec: CourseRecommendation, index: number) => (
-              <div key={index} className="border rounded-lg p-3">
+              <div key={index} className="border rounded-lg p-4">
                 <div className="flex items-start justify-between">
-                  <div>
-                    <h4 className="font-semibold text-sm">{rec.courseCode}: {rec.courseName}</h4>
-                    <p className="text-xs text-muted-foreground mt-1">{rec.reason}</p>
+                  <div className="flex-1 min-w-0 pr-3">
+                    <h4 className="font-semibold text-base">{rec.courseCode}: {rec.courseName}</h4>
+                    <p className="text-sm text-muted-foreground mt-2 leading-relaxed">{rec.reason}</p>
                   </div>
                   <Badge variant={rec.priority === "high" ? "default" : rec.priority === "medium" ? "secondary" : "outline"}>
                     {rec.priority} priority
@@ -508,9 +508,9 @@ export function CourseRecommendationCard({
                 </div>
                 
                 {rec.prerequisites.length > 0 && (
-                  <div className="mt-2">
-                    <span className="text-xs font-medium">Prerequisites: </span>
-                    <span className="text-xs text-muted-foreground">{rec.prerequisites.join(", ")}</span>
+                  <div className="mt-3 pt-2 border-t border-border/50">
+                    <span className="text-sm font-medium text-foreground">Prerequisites: </span>
+                    <span className="text-sm text-muted-foreground">{rec.prerequisites.join(", ")}</span>
                   </div>
                 )}
               </div>
@@ -572,10 +572,10 @@ export function CareerInsightsCard({
         {insightsMutation.data?.success && (
           <div className="mt-4 space-y-4">
             <div>
-              <h4 className="font-semibold text-sm mb-2">Job Titles</h4>
-              <div className="flex flex-wrap gap-1">
+              <h4 className="font-semibold text-base mb-3">Job Titles</h4>
+              <div className="flex flex-wrap gap-2">
                 {insightsMutation.data.insights.jobTitles.slice(0, 6).map((title: string, index: number) => (
-                  <Badge key={index} variant="outline" className="text-xs">
+                  <Badge key={index} variant="outline" className="text-sm px-3 py-1">
                     {title}
                   </Badge>
                 ))}
@@ -583,21 +583,21 @@ export function CareerInsightsCard({
             </div>
             
             <div>
-              <h4 className="font-semibold text-sm mb-2">Average Salary</h4>
-              <p className="text-sm text-muted-foreground">{insightsMutation.data.insights.averageSalary}</p>
+              <h4 className="font-semibold text-base mb-3">Average Salary</h4>
+              <p className="text-base text-muted-foreground font-mono">{insightsMutation.data.insights.averageSalary}</p>
             </div>
             
             <div>
-              <h4 className="font-semibold text-sm mb-2">Market Growth</h4>
-              <p className="text-sm text-muted-foreground">{insightsMutation.data.insights.jobGrowth}</p>
+              <h4 className="font-semibold text-base mb-3">Market Growth</h4>
+              <p className="text-base text-muted-foreground">{insightsMutation.data.insights.jobGrowth}</p>
             </div>
             
             {insightsMutation.data.insights.keySkills.length > 0 && (
               <div>
-                <h4 className="font-semibold text-sm mb-2">Key Skills</h4>
-                <div className="flex flex-wrap gap-1">
+                <h4 className="font-semibold text-base mb-3">Key Skills</h4>
+                <div className="flex flex-wrap gap-2">
                   {insightsMutation.data.insights.keySkills.slice(0, 8).map((skill: string, index: number) => (
-                    <Badge key={index} variant="secondary" className="text-xs">
+                    <Badge key={index} variant="secondary" className="text-sm px-3 py-1">
                       {skill}
                     </Badge>
                   ))}
