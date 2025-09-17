@@ -26,16 +26,20 @@ export default function AiGuidancePage() {
     queryKey: ["/api/students", studentId, "remaining-requirements"],
   });
 
-  const studentContext = student ? {
-    major: student.major,
-    degreeLevel: student.degreeLevel,
+  const studentContext = (student && typeof student === 'object' && 'major' in student && 'degreeLevel' in student) ? {
+    major: student.major as string,
+    degreeLevel: student.degreeLevel as string,
     currentCourses: [], // Would be derived from current enrollments
   } : undefined;
 
-  const completedCourses = progress?.completedCourses?.map((c: any) => c.courseCode) || [];
-  const remainingRequirements = requirements?.categories?.flatMap((cat: any) => 
-    cat.remainingCourses?.map((c: any) => c.courseCode) || []
-  ) || [];
+  const completedCourses = (progress && typeof progress === 'object' && 'completedCourses' in progress) 
+    ? (progress.completedCourses as any[])?.map((c: any) => c.courseCode) || []
+    : [];
+  const remainingRequirements = (requirements && typeof requirements === 'object' && 'categories' in requirements)
+    ? (requirements.categories as any[])?.flatMap((cat: any) => 
+        cat.remainingCourses?.map((c: any) => c.courseCode) || []
+      ) || []
+    : [];
 
   return (
     <div className="container mx-auto p-6 space-y-6" data-testid="page-ai-guidance">
@@ -66,20 +70,20 @@ export default function AiGuidancePage() {
       </div>
 
       {/* Quick Stats */}
-      {student && progress && (
+      {student && progress && typeof student === 'object' && typeof progress === 'object' && (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <Card>
             <CardContent className="p-4 text-center">
               <GraduationCap className="w-8 h-8 mx-auto mb-2 text-primary" />
-              <div className="text-lg font-semibold">{student.major}</div>
-              <div className="text-sm text-muted-foreground">{student.degreeLevel} Program</div>
+              <div className="text-lg font-semibold">{(student && typeof student === 'object' && 'major' in student) ? student.major as string : 'Not Available'}</div>
+              <div className="text-sm text-muted-foreground">{(student && typeof student === 'object' && 'degreeLevel' in student) ? student.degreeLevel as string : 'N/A'} Program</div>
             </CardContent>
           </Card>
           
           <Card>
             <CardContent className="p-4 text-center">
               <BookOpen className="w-8 h-8 mx-auto mb-2 text-primary" />
-              <div className="text-lg font-semibold">{progress.totalCreditsEarned || 0}</div>
+              <div className="text-lg font-semibold">{(progress && typeof progress === 'object' && 'totalCreditsEarned' in progress) ? (progress.totalCreditsEarned as number) || 0 : 0}</div>
               <div className="text-sm text-muted-foreground">Credits Completed</div>
             </CardContent>
           </Card>
@@ -87,7 +91,7 @@ export default function AiGuidancePage() {
           <Card>
             <CardContent className="p-4 text-center">
               <Target className="w-8 h-8 mx-auto mb-2 text-primary" />
-              <div className="text-lg font-semibold">{Math.round(progress.overallCompletionPercentage || 0)}%</div>
+              <div className="text-lg font-semibold">{(progress && typeof progress === 'object' && 'overallCompletionPercentage' in progress) ? Math.round((progress.overallCompletionPercentage as number) || 0) : 0}%</div>
               <div className="text-sm text-muted-foreground">Degree Progress</div>
             </CardContent>
           </Card>

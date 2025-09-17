@@ -62,92 +62,92 @@ import { AiGuidance } from "@/components/AiGuidance";
 const mockCourses: Course[] = [
   {
     id: "1",
+    tenantId: "default-tenant",
     courseCode: "BUS101",
     title: "Introduction to Business",
     description: "Fundamental concepts of business operations",
     creditHours: 3,
+    creditValue: "3",
+    creditSystem: "credit_hours",
     prerequisites: null,
+    corequisites: null,
     department: "Business",
     level: "undergraduate",
-    isActive: 1
+    catalogYear: "2024-2025",
+    maxEnrollment: 30,
+    currentEnrollment: 0,
+    waitlistCapacity: 10,
+    currentWaitlist: 0,
+    instructorId: null,
+    scheduleId: null,
+    syllabusUrl: null,
+    isActive: true,
+    effectiveDate: new Date(),
+    expirationDate: null,
+    createdAt: new Date(),
+    updatedAt: new Date()
   },
   {
-    id: "2", 
+    id: "2",
+    tenantId: "default-tenant", 
     courseCode: "ACCT201",
     title: "Financial Accounting",
     description: "Basic principles of financial accounting",
     creditHours: 3,
+    creditValue: "3",
+    creditSystem: "credit_hours",
     prerequisites: null,
+    corequisites: null,
     department: "Accounting",
     level: "undergraduate",
-    isActive: 1
+    catalogYear: "2024-2025",
+    maxEnrollment: 30,
+    currentEnrollment: 0,
+    waitlistCapacity: 10,
+    currentWaitlist: 0,
+    instructorId: null,
+    scheduleId: null,
+    syllabusUrl: null,
+    isActive: true,
+    effectiveDate: new Date(),
+    expirationDate: null,
+    createdAt: new Date(),
+    updatedAt: new Date()
   },
-  {
-    id: "3",
-    courseCode: "FIN301",
-    title: "Corporate Finance", 
-    description: "Financial management and investment decisions",
-    creditHours: 3,
-    prerequisites: ["ACCT201"],
-    department: "Finance",
-    level: "undergraduate",
-    isActive: 1
-  },
-  {
-    id: "4",
-    courseCode: "MKT301",
-    title: "Marketing Principles",
-    description: "Fundamentals of marketing strategy",
-    creditHours: 3,
-    prerequisites: null,
-    department: "Marketing", 
-    level: "undergraduate",
-    isActive: 1
-  },
-  {
-    id: "5",
-    courseCode: "MGT401",
-    title: "Strategic Management",
-    description: "Business strategy and competitive analysis",
-    creditHours: 3,
-    prerequisites: ["BUS101", "FIN301"],
-    department: "Management",
-    level: "undergraduate",
-    isActive: 1
-  },
-  {
-    id: "6",
-    courseCode: "ENG101",
-    title: "College Writing",
-    description: "Academic writing and communication skills",
-    creditHours: 3,
-    prerequisites: null,
-    department: "English",
-    level: "undergraduate", 
-    isActive: 1
-  },
-  {
-    id: "7",
-    courseCode: "MATH201",
-    title: "Business Statistics",
-    description: "Statistical analysis for business decisions",
-    creditHours: 3,
-    prerequisites: null,
-    department: "Mathematics",
-    level: "undergraduate",
-    isActive: 1
-  },
-  {
-    id: "8",
-    courseCode: "ECON201", 
-    title: "Microeconomics",
-    description: "Individual and firm economic behavior",
-    creditHours: 3,
-    prerequisites: null,
-    department: "Economics",
-    level: "undergraduate",
-    isActive: 1
-  }
+  // Create a helper function to generate complete course objects
+  ...[
+    { id: "3", courseCode: "FIN301", title: "Corporate Finance", description: "Financial management and investment decisions", creditHours: 3, prerequisites: ["ACCT201"], department: "Finance" },
+    { id: "4", courseCode: "MKT301", title: "Marketing Principles", description: "Fundamentals of marketing strategy", creditHours: 3, prerequisites: null, department: "Marketing" },
+    { id: "5", courseCode: "MGT401", title: "Strategic Management", description: "Business strategy and competitive analysis", creditHours: 3, prerequisites: ["BUS101", "FIN301"], department: "Management" },
+    { id: "6", courseCode: "ENG101", title: "College Writing", description: "Academic writing and communication skills", creditHours: 3, prerequisites: null, department: "English" },
+    { id: "7", courseCode: "MATH201", title: "Business Statistics", description: "Statistical analysis for business decisions", creditHours: 3, prerequisites: null, department: "Mathematics" },
+    { id: "8", courseCode: "ECON201", title: "Microeconomics", description: "Individual and firm economic behavior", creditHours: 3, prerequisites: null, department: "Economics" }
+  ].map(course => ({
+    ...course,
+    tenantId: "default-tenant",
+    creditValue: course.creditHours.toString(),
+    creditSystem: "credit_hours" as const,
+    corequisites: null,
+    level: "undergraduate" as const,
+    catalogYear: "2024-2025",
+    maxEnrollment: 30,
+    currentEnrollment: 0,
+    waitlistCapacity: 10,
+    currentWaitlist: 0,
+    instructorId: null,
+    scheduleId: null,
+    syllabusUrl: null,
+    clinicalHours: null,
+    labHours: null,
+    practicum: null,
+    courseType: "lecture",
+    specialRequirements: null,
+    isActive: true,
+    effectiveDate: new Date(),
+    expirationDate: null,
+    createdAt: new Date(),
+    updatedAt: new Date()
+  }))
 ];
 
 interface PlannedCourse {
@@ -178,6 +178,8 @@ export default function Planning() {
     maxCreditsPerTerm: 18,
     minCreditsPerTerm: 12,
     includeSummerTerms: false,
+    avoidCourseCodes: [],
+    prioritizeCourses: [],
     targetGraduation: "Spring 2028"
   });
   const [optimizedPlan, setOptimizedPlan] = useState<PlanResult | null>(null);

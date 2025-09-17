@@ -41,10 +41,14 @@ export default function Courses() {
   };
 
   // Prepare data for AI recommendations
-  const completedCourses = progress?.completedCourses?.map((c: any) => c.courseCode) || [];
-  const remainingRequirements = requirements?.categories?.flatMap((cat: any) => 
-    cat.remainingCourses?.map((c: any) => c.courseCode) || []
-  ) || [];
+  const completedCourses = (progress && typeof progress === 'object' && 'completedCourses' in progress) 
+    ? (progress.completedCourses as any[])?.map((c: any) => c.courseCode) || []
+    : [];
+  const remainingRequirements = (requirements && typeof requirements === 'object' && 'categories' in requirements)
+    ? (requirements.categories as any[])?.flatMap((cat: any) => 
+        cat.remainingCourses?.map((c: any) => c.courseCode) || []
+      ) || []
+    : [];
 
   if (isLoading) {
     return (
@@ -127,9 +131,9 @@ export default function Courses() {
                     studentId={studentId}
                     variant="embedded"
                     initialQuestion="How should I plan my course schedule for optimal progress?"
-                    context={student ? {
-                      major: student.major,
-                      degreeLevel: student.degreeLevel,
+                    context={(student && typeof student === 'object' && 'major' in student && 'degreeLevel' in student) ? {
+                      major: student.major as string,
+                      degreeLevel: student.degreeLevel as string,
                       currentCourses: []
                     } : undefined}
                   />
@@ -193,9 +197,9 @@ export default function Courses() {
                   studentId={studentId}
                   variant="full"
                   initialQuestion="I need help choosing courses. Can you recommend courses based on my degree requirements and career goals?"
-                  context={student ? {
-                    major: student.major,
-                    degreeLevel: student.degreeLevel,
+                  context={(student && typeof student === 'object' && 'major' in student && 'degreeLevel' in student) ? {
+                    major: student.major as string,
+                    degreeLevel: student.degreeLevel as string,
                     currentCourses: []
                   } : undefined}
                 />
