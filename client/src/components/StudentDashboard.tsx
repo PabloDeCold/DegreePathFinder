@@ -9,7 +9,7 @@ import type { Student, StudentProgress } from "@shared/schema";
 
 interface StudentDashboardProps {
   student: Student;
-  progress: StudentProgress;
+  progress?: StudentProgress;
   onViewRequirements: () => void;
   onViewTranscript: () => void;
   onGenerateAudit: () => void;

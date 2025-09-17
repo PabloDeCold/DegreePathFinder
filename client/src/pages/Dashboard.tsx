@@ -40,181 +40,6 @@ export default function Dashboard() {
     queryKey: ['/api/achievements', mockStudentId],
   });
 
-  // Mock gamification data for development - showing achievements in action!
-  const mockGamificationData: StudentGamificationSummary = {
-    studentId: mockStudentId,
-    xp: 500, // Increased XP from all the new achievements!
-    level: 5, // Leveled up from achievement bonuses!
-    xpToNextLevel: 125,
-    totalXpForNextLevel: 275,
-    streakDays: 12,
-    totalAchievements: 6, // Now showing 6 total achievements
-    recentAchievements: [],
-  };
-
-  const mockAchievements: AchievementWithStatus[] = [
-    {
-      id: "1",
-      code: "first_steps",
-      title: "First Steps",
-      description: "Complete your first course",
-      icon: "Star",
-      color: "#4CAF50",
-      points: 10,
-      rarity: "common",
-      criteriaType: "course_completion",
-      threshold: 1,
-      metadata: {},
-      isActive: true,
-      tenantId: "default-tenant",
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      unlocked: true,
-      progress: 100,
-      unlockedAt: new Date(Date.now() - 86400000), // 1 day ago
-    },
-    {
-      id: "2", 
-      code: "core_conqueror",
-      title: "Core Conqueror",
-      description: "Complete all core business requirements",
-      icon: "Trophy",
-      color: "#FF9800",
-      points: 50,
-      rarity: "rare",
-      criteriaType: "category_completion",
-      threshold: 1,
-      metadata: { category: "core" },
-      isActive: true,
-      tenantId: "default-tenant",
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      unlocked: true,
-      progress: 100,
-      unlockedAt: new Date(Date.now() - 3600000), // 1 hour ago
-    },
-    // NEW GPA ACHIEVEMENTS IN ACTION!
-    {
-      id: "7",
-      code: "deans_list", 
-      title: "Dean's List",
-      description: "Maintain a GPA of 3.5 or higher",
-      icon: "Award",
-      color: "from-yellow-300 to-yellow-500",
-      points: 40,
-      rarity: "epic",
-      criteriaType: "gpa_milestone",
-      threshold: 3.5,
-      metadata: {},
-      isActive: true,
-      tenantId: "default-tenant",
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      unlocked: true,
-      progress: 100,
-      unlockedAt: new Date(Date.now() - 7200000), // 2 hours ago
-    },
-    {
-      id: "8",
-      code: "academic_excellence",
-      title: "Academic Excellence", 
-      description: "Consistently maintain high academic standards above 3.6 GPA",
-      icon: "BookOpenCheck",
-      color: "from-blue-400 to-indigo-500",
-      points: 50,
-      rarity: "epic",
-      criteriaType: "gpa_milestone",
-      threshold: 3.6,
-      metadata: {},
-      isActive: true,
-      tenantId: "default-tenant",
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      unlocked: true,
-      progress: 100,
-      unlockedAt: new Date(Date.now() - 3600000), // 1 hour ago  
-    },
-    {
-      id: "9",
-      code: "magna_cum_laude",
-      title: "Magna Cum Laude",
-      description: "Achieve academic excellence with a GPA of 3.7 or higher", 
-      icon: "Medal",
-      color: "from-amber-400 to-yellow-500",
-      points: 60,
-      rarity: "epic", 
-      criteriaType: "gpa_milestone",
-      threshold: 3.7,
-      metadata: {},
-      isActive: true,
-      tenantId: "default-tenant",
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      unlocked: true,
-      progress: 100,
-      unlockedAt: new Date(Date.now() - 1800000), // 30 minutes ago
-    },
-    {
-      id: "10",
-      code: "presidents_list",
-      title: "President's List",
-      description: "Reach the highest academic honors with a GPA of 3.8 or higher",
-      icon: "Crown", 
-      color: "from-purple-400 to-pink-500",
-      points: 75,
-      rarity: "legendary",
-      criteriaType: "gpa_milestone", 
-      threshold: 3.8,
-      metadata: {},
-      isActive: true,
-      tenantId: "default-tenant",
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      unlocked: true,
-      progress: 100,
-      unlockedAt: new Date(Date.now() - 600000), // 10 minutes ago - JUST UNLOCKED!
-    },
-    {
-      id: "3",
-      code: "halfway_there",
-      title: "Halfway There",
-      description: "Earn 60+ credit hours",
-      icon: "Target",
-      color: "#9C27B0",
-      points: 50,
-      rarity: "epic",
-      criteriaType: "credits_milestone",
-      threshold: 60,
-      metadata: {},
-      isActive: true,
-      tenantId: "default-tenant",
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      unlocked: false,
-      progress: 78,
-      unlockedAt: undefined,
-    },
-    {
-      id: "4",
-      code: "deans_list",
-      title: "Dean's List",
-      description: "Maintain a GPA of 3.5 or higher",
-      icon: "Award",
-      color: "#FFC107",
-      points: 40,
-      rarity: "legendary",
-      criteriaType: "gpa_threshold",
-      threshold: 3.5,
-      metadata: {},
-      isActive: true,
-      tenantId: "default-tenant",
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      unlocked: false,
-      progress: 98,
-      unlockedAt: undefined,
-    },
-  ];
 
   const handleCelebration = () => {
     setCelebrationActive(true);
@@ -224,74 +49,6 @@ export default function Dashboard() {
     setCelebrationActive(false);
   };
 
-  // todo: remove mock functionality
-  const mockStudent: Student = {
-    id: "1",
-    tenantId: "default-tenant",
-    userId: "user-1", 
-    firstName: "Alex",
-    lastName: "Johnson",
-    email: "alex.johnson@university.edu",
-    studentId: "STU001",
-    currentProgramId: "program-1",
-    degreeLevel: "BA",
-    major: "Business Administration",
-    concentration: null,
-    catalogYear: "2024-2025",
-    enrollmentYear: 2022,
-    expectedGraduation: "Spring 2026",
-    academicStatus: "active",
-    academicSystem: "semester",
-    preferredCreditSystem: "credit_hours",
-    gpa: "3.45",
-    assignedAdvisorId: null,
-    createdAt: new Date(),
-    updatedAt: new Date()
-  };
-
-  const mockProgress: StudentProgress = {
-    studentId: mockStudentId,
-    tenantId: "default-tenant",
-    programId: "program-1",
-    totalCreditsRequired: 120,
-    totalCreditsEarned: 78,
-    totalCreditsInProgress: 12,
-    academicSystem: "semester",
-    preferredCreditSystem: "credit_hours",
-    gpa: 3.45,
-    requirementProgress: {
-      "core-Core Business": {
-        required: 18,
-        completed: 15,
-        inProgress: 3,
-        courses: ["BUS101", "ACCT201", "FIN301"],
-        creditSystem: "credit_hours"
-      },
-      "general_ed-General Education": {
-        required: 39,
-        completed: 36,
-        inProgress: 3,
-        courses: ["ENG101", "MATH201", "ECON201", "ECON202"],
-        creditSystem: "credit_hours"
-      },
-      "major-Major Electives": {
-        required: 15,
-        completed: 12,
-        inProgress: 3,
-        courses: ["MKT301", "MGT401"],
-        creditSystem: "credit_hours"
-      },
-      "elective-Free Electives": {
-        required: 48,
-        completed: 15,
-        inProgress: 3,
-        courses: [],
-        creditSystem: "credit_hours"
-      }
-    },
-    estimatedGraduation: "Spring 2026",
-    lastUpdated: new Date().toISOString()
-  };
 
   const handleViewRequirements = () => {
     console.log('Navigating to requirements page');
@@ -311,15 +68,36 @@ export default function Dashboard() {
   return (
     <div className="p-6 space-y-6">
       {/* Student Section - First */}
-      <StudentDashboard 
-        student={mockStudent}
-        progress={studentProgress || mockProgress}
-        onViewRequirements={handleViewRequirements}
-        onViewTranscript={handleViewTranscript}
-        onGenerateAudit={handleGenerateAudit}
-        isLoading={isLoadingProgress}
-        error={progressError as Error | null}
-      />
+      {student ? (
+        <StudentDashboard 
+          student={student as Student}
+          progress={studentProgress}
+          onViewRequirements={handleViewRequirements}
+          onViewTranscript={handleViewTranscript}
+          onGenerateAudit={handleGenerateAudit}
+          isLoading={isLoadingProgress}
+          error={progressError as Error | null}
+        />
+      ) : (
+        <div className="space-y-6">
+          <div className="flex items-center justify-between">
+            <div className="space-y-2">
+              <div className="h-8 w-64 bg-muted animate-pulse rounded" />
+              <div className="h-4 w-48 bg-muted animate-pulse rounded" />
+            </div>
+            <div className="h-6 w-16 bg-muted animate-pulse rounded" />
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} className="p-6 border rounded-lg">
+                <div className="h-4 w-24 bg-muted animate-pulse rounded mb-2" />
+                <div className="h-8 w-16 bg-muted animate-pulse rounded mb-3" />
+                <div className="h-2 w-full bg-muted animate-pulse rounded" />
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Academic Progress Section - Second */}
       <Card className="card-hover glass-effect slide-up" data-testid="card-gamification">
@@ -335,12 +113,16 @@ export default function Dashboard() {
               <div className="h-4 bg-muted animate-pulse rounded" />
               <div className="h-6 bg-muted animate-pulse rounded" />
             </div>
-          ) : (
+          ) : gamificationData ? (
             <XpProgressBar 
-              gamificationData={gamificationData || mockGamificationData}
+              gamificationData={gamificationData}
               size="lg"
               className="mb-4"
             />
+          ) : (
+            <div className="text-center text-muted-foreground py-4">
+              <p className="text-sm">Gamification data not available</p>
+            </div>
           )}
         </CardContent>
       </Card>
@@ -362,7 +144,7 @@ export default function Dashboard() {
             </div>
           ) : (
             <BadgeGrid 
-              achievements={achievements || mockAchievements}
+              achievements={achievements || []}
               maxDisplay={8}
               size="md"
               onBadgeClick={(achievement) => {
