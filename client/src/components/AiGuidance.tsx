@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
-import { AlertTriangle, Bot, Brain, Send, User, ExternalLink, Lightbulb, Target, TrendingUp, MessageCircle, Sparkles } from "lucide-react";
+import { AlertTriangle, Bot, Brain, Send, User, ExternalLink, Lightbulb, MessageCircle, Sparkles } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import type { AiChatMessage, CourseRecommendation, CareerInsight, AcademicResearchResponse } from "@shared/schema";
 
@@ -211,98 +211,11 @@ export function AiGuidance({
         </CardContent>
       </Card>
 
-      {/* AI Tools Grid */}
-      <div className="grid grid-cols-1 gap-6">
-        <CareerInsightsCard 
-          major={context?.major || ""} 
-          degreeLevel={context?.degreeLevel || ""} 
-        />
-      </div>
     </div>
   );
 }
 
 
-// Simplified Career Insights Component  
-export function CareerInsightsCard({ 
-  major, 
-  degreeLevel 
-}: {
-  major: string;
-  degreeLevel: string;
-}) {
-  const insightsMutation = useMutation({
-    mutationFn: async () => {
-      const response = await apiRequest("POST", "/api/ai/career-insights", {
-        major,
-        degreeLevel,
-      });
-      return response.json();
-    },
-    onError: (error) => {
-      console.error("Career insights error:", error);
-      toast({
-        title: "Error",
-        description: "Failed to get career insights",
-        variant: "destructive",
-      });
-    },
-  });
-
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <TrendingUp className="w-5 h-5 text-primary" />
-          Career Insights
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <Button
-          onClick={() => insightsMutation.mutate()}
-          disabled={insightsMutation.isPending || !major}
-          className="w-full"
-          data-testid="button-get-career-insights"
-        >
-          {insightsMutation.isPending ? "Getting Insights..." : "Explore Career Paths"}
-        </Button>
-        
-        {insightsMutation.data?.success && (
-          <div className="space-y-4">
-            {insightsMutation.data.insights.map((insight: CareerInsight, index: number) => (
-              <div key={index} className="border rounded-lg p-4 space-y-2 overflow-hidden">
-                <div className="space-y-2">
-                  <h4 className="font-semibold text-sm break-words [overflow-wrap:anywhere] min-w-0 max-w-full">{insight.jobTitles.join(", ")}</h4>
-                  <div className="flex flex-wrap gap-1">
-                    <Badge variant="outline" className="text-xs whitespace-nowrap">
-                      {insight.averageSalary}
-                    </Badge>
-                    <Badge variant="secondary" className="text-xs whitespace-nowrap">
-                      {insight.jobGrowth}
-                    </Badge>
-                  </div>
-                </div>
-                <p className="text-sm text-muted-foreground break-words [overflow-wrap:anywhere] min-w-0 max-w-full">{insight.industryTrends}</p>
-                {insight.keySkills.length > 0 && (
-                  <div className="pt-2 border-t">
-                    <p className="text-xs font-medium mb-2">Key Skills:</p>
-                    <div className="flex flex-wrap gap-1">
-                      {insight.keySkills.slice(0, 6).map((skill: string, idx: number) => (
-                        <Badge key={idx} variant="secondary" className="text-xs break-words [overflow-wrap:anywhere] max-w-full">
-                          {skill}
-                        </Badge>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
-      </CardContent>
-    </Card>
-  );
-}
 
 // Academic Research Component
 export function AcademicResearchCard({ 
