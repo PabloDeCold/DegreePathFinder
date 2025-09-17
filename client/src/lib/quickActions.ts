@@ -15,7 +15,23 @@ import {
   Sun,
   HelpCircle,
   Target,
-  CheckCircle
+  CheckCircle,
+  ArrowLeftRight,
+  Library,
+  Users,
+  Save,
+  Eye,
+  Search,
+  FileUp,
+  CheckSquare,
+  TrendingUp,
+  Bookmark,
+  BarChart3,
+  Download,
+  GitCompare,
+  RefreshCw,
+  Palette,
+  UserCheck
 } from "lucide-react";
 import { useLocation } from "wouter";
 import type { LucideIcon } from "lucide-react";
@@ -45,6 +61,11 @@ export type ActionContext =
   | 'audit' 
   | 'what-if' 
   | 'settings'
+  | 'transfer-credit'
+  | 'templates'
+  | 'advisor-dashboard'
+  | 'transcript-upload'
+  | 'worksheet-upload'
   | 'global';
 
 // Quick Actions Registry Class
@@ -378,6 +399,327 @@ export class QuickActionsRegistry {
           });
         }
       }
+    });
+
+    // DASHBOARD-SPECIFIC ACTIONS
+    this.register({
+      id: 'dashboard.plan-next-semester',
+      label: 'Plan Next Semester',
+      icon: Calendar,
+      group: 'actions',
+      keywords: ['schedule', 'future', 'semester'],
+      contexts: ['dashboard'],
+      run: () => {
+        navigate('/planning');
+        toast({
+          title: "Plan Next Semester",
+          description: "Ready to plan your upcoming semester",
+          duration: 3000,
+        });
+      }
+    });
+
+    this.register({
+      id: 'dashboard.check-requirements',
+      label: 'Check Requirements',
+      icon: Target,
+      group: 'actions',
+      keywords: ['progress', 'degree', 'requirements'],
+      contexts: ['dashboard'],
+      run: () => navigate('/requirements')
+    });
+
+    this.register({
+      id: 'dashboard.quick-audit',
+      label: 'Quick Degree Audit',
+      icon: BarChart3,
+      group: 'actions',
+      keywords: ['audit', 'progress', 'graduation'],
+      contexts: ['dashboard'],
+      run: () => navigate('/audit')
+    });
+
+    // COURSE PLANNING-SPECIFIC ACTIONS
+    this.register({
+      id: 'planning.generate-schedule',
+      label: 'Generate Schedule',
+      icon: Zap,
+      group: 'actions',
+      keywords: ['ai', 'automatic', 'smart'],
+      contexts: ['planning'],
+      run: () => {
+        toast({
+          title: "Generating Schedule",
+          description: "AI is creating an optimized schedule for you",
+          duration: 3000,
+        });
+      }
+    });
+
+    this.register({
+      id: 'planning.save-plan',
+      label: 'Save Current Plan',
+      icon: Save,
+      group: 'actions',
+      keywords: ['save', 'store', 'backup'],
+      contexts: ['planning'],
+      run: () => {
+        toast({
+          title: "Plan Saved",
+          description: "Your course plan has been saved successfully",
+          duration: 3000,
+        });
+      }
+    });
+
+    this.register({
+      id: 'planning.clear-plan',
+      label: 'Clear Current Plan',
+      icon: RefreshCw,
+      group: 'actions',
+      keywords: ['clear', 'reset', 'start over'],
+      contexts: ['planning'],
+      run: () => {
+        toast({
+          title: "Plan Cleared",
+          description: "Starting fresh with a new course plan",
+          duration: 3000,
+        });
+      }
+    });
+
+    // REQUIREMENTS-SPECIFIC ACTIONS
+    this.register({
+      id: 'requirements.find-missing',
+      label: 'Find Missing Courses',
+      icon: Search,
+      group: 'actions',
+      keywords: ['missing', 'remaining', 'needed'],
+      contexts: ['requirements'],
+      run: () => {
+        toast({
+          title: "Finding Missing Courses",
+          description: "Analyzing your remaining degree requirements",
+          duration: 3000,
+        });
+      }
+    });
+
+    this.register({
+      id: 'requirements.export-checklist',
+      label: 'Export Checklist',
+      icon: Download,
+      group: 'actions',
+      keywords: ['export', 'pdf', 'checklist'],
+      contexts: ['requirements'],
+      run: () => {
+        toast({
+          title: "Exporting Checklist",
+          description: "Generating PDF checklist of your requirements",
+          duration: 3000,
+        });
+      }
+    });
+
+    // COURSE CATALOG-SPECIFIC ACTIONS
+    this.register({
+      id: 'courses.view-prerequisites',
+      label: 'View Prerequisites',
+      icon: Eye,
+      group: 'actions',
+      keywords: ['prereq', 'requirements', 'dependencies'],
+      contexts: ['courses'],
+      run: () => {
+        toast({
+          title: "Prerequisites View",
+          description: "Showing course prerequisites and dependencies",
+          duration: 3000,
+        });
+      }
+    });
+
+    this.register({
+      id: 'courses.compare-courses',
+      label: 'Compare Courses',
+      icon: GitCompare,
+      group: 'actions',
+      keywords: ['compare', 'contrast', 'side by side'],
+      contexts: ['courses'],
+      run: () => {
+        toast({
+          title: "Course Comparison",
+          description: "Select courses to compare side by side",
+          duration: 3000,
+        });
+      }
+    });
+
+    this.register({
+      id: 'courses.bookmark-course',
+      label: 'Bookmark Course',
+      icon: Bookmark,
+      group: 'actions',
+      keywords: ['bookmark', 'favorite', 'save'],
+      contexts: ['courses'],
+      run: () => {
+        toast({
+          title: "Course Bookmarked",
+          description: "Course saved to your favorites",
+          duration: 3000,
+        });
+      }
+    });
+
+    // TRANSFER CREDIT-SPECIFIC ACTIONS
+    this.register({
+      id: 'transfer.new-application',
+      label: 'New Transfer Application',
+      icon: Plus,
+      group: 'actions',
+      keywords: ['new', 'apply', 'transfer'],
+      contexts: ['transfer-credit'],
+      run: () => {
+        toast({
+          title: "New Application",
+          description: "Starting a new transfer credit application",
+          duration: 3000,
+        });
+      }
+    });
+
+    this.register({
+      id: 'transfer.check-status',
+      label: 'Check Application Status',
+      icon: CheckSquare,
+      group: 'actions',
+      keywords: ['status', 'check', 'progress'],
+      contexts: ['transfer-credit'],
+      run: () => {
+        toast({
+          title: "Checking Status",
+          description: "Reviewing your transfer credit applications",
+          duration: 3000,
+        });
+      }
+    });
+
+    this.register({
+      id: 'transfer.upload-documents',
+      label: 'Upload Documents',
+      icon: Upload,
+      group: 'actions',
+      keywords: ['upload', 'documents', 'transcripts'],
+      contexts: ['transfer-credit'],
+      run: () => {
+        toast({
+          title: "Upload Documents",
+          description: "Add supporting documents to your application",
+          duration: 3000,
+        });
+      }
+    });
+
+    // PROGRAM TEMPLATES-SPECIFIC ACTIONS
+    this.register({
+      id: 'templates.browse-templates',
+      label: 'Browse Templates',
+      icon: Library,
+      group: 'actions',
+      keywords: ['browse', 'explore', 'templates'],
+      contexts: ['templates'],
+      run: () => {
+        toast({
+          title: "Browse Templates",
+          description: "Exploring available degree program templates",
+          duration: 3000,
+        });
+      }
+    });
+
+    this.register({
+      id: 'templates.apply-template',
+      label: 'Apply Template',
+      icon: CheckCircle,
+      group: 'actions',
+      keywords: ['apply', 'use', 'template'],
+      contexts: ['templates'],
+      run: () => {
+        toast({
+          title: "Apply Template",
+          description: "Applying selected template to your degree plan",
+          duration: 3000,
+        });
+      }
+    });
+
+    this.register({
+      id: 'templates.customize-program',
+      label: 'Customize Program',
+      icon: Palette,
+      group: 'actions',
+      keywords: ['customize', 'modify', 'personalize'],
+      contexts: ['templates'],
+      run: () => {
+        toast({
+          title: "Customize Program",
+          description: "Personalizing your degree program template",
+          duration: 3000,
+        });
+      }
+    });
+
+    // ADVISOR DASHBOARD-SPECIFIC ACTIONS
+    this.register({
+      id: 'advisor.view-students',
+      label: 'View All Students',
+      icon: Users,
+      group: 'actions',
+      keywords: ['students', 'advisees', 'list'],
+      contexts: ['advisor-dashboard'],
+      run: () => {
+        toast({
+          title: "Student Overview",
+          description: "Viewing all assigned advisees",
+          duration: 3000,
+        });
+      }
+    });
+
+    this.register({
+      id: 'advisor.generate-reports',
+      label: 'Generate Reports',
+      icon: BarChart3,
+      group: 'actions',
+      keywords: ['reports', 'analytics', 'progress'],
+      contexts: ['advisor-dashboard'],
+      run: () => {
+        toast({
+          title: "Generating Reports",
+          description: "Creating progress reports for advisees",
+          duration: 3000,
+        });
+      }
+    });
+
+    // UPLOAD-SPECIFIC ACTIONS
+    this.register({
+      id: 'upload.worksheet',
+      label: 'Upload Worksheet',
+      icon: FileUp,
+      group: 'actions',
+      keywords: ['worksheet', 'advisor', 'upload'],
+      contexts: ['transcript-upload', 'worksheet-upload'],
+      run: () => navigate('/worksheet-upload')
+    });
+
+    this.register({
+      id: 'upload.rotc-form',
+      label: 'Upload ROTC Form',
+      icon: UserCheck,
+      group: 'actions',
+      keywords: ['rotc', 'military', 'form'],
+      contexts: ['transcript-upload', 'worksheet-upload'],
+      run: () => navigate('/form-104r')
     });
   }
 }

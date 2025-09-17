@@ -8,7 +8,6 @@ import { AppSidebar } from "@/components/AppSidebar";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { CommandMenu, useCommandMenu } from "@/components/CommandMenu";
-import { QuickFab } from "@/components/QuickFab";
 import { useHotkeys } from "@/hooks/use-hotkeys";
 import Dashboard from "@/pages/Dashboard";
 import AdvisorDashboard from "@/pages/AdvisorDashboard";
@@ -101,8 +100,6 @@ function AppWithProviders() {
             {/* Command Palette with hooks inside providers */}
             <GlobalHotkeysAndCommandPalette />
             
-            {/* Mobile Quick Actions FAB */}
-            <QuickFab />
           </SidebarProvider>
           <Toaster />
           
