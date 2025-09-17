@@ -41,7 +41,7 @@ function decodeJWTPayload(token: string): any {
 function createMockAuthContext(): { userId: string; tenantId: string; role: string; studentId?: string } {
   return {
     userId: 'dev-user-001',
-    tenantId: 'dev-mock-tenant', // Match server mock tenant
+    tenantId: 'mock-university-tenant', // Match server mock tenant
     role: 'student',
     studentId: 'fc376996-defd-419b-8260-1e7bc3db4749' // Match server mock studentId
   };
