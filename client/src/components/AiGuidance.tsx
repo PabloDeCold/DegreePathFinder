@@ -252,29 +252,6 @@ export function AiGuidance({
             </div>
           )}
 
-          {/* Quick Suggestions */}
-          {messages.length === 0 && (
-            <div className="space-y-3">
-              <h4 className="text-sm font-medium flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-primary" />
-                Try asking about:
-              </h4>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {quickSuggestions.map((suggestion, index) => (
-                  <Button
-                    key={index}
-                    variant="outline"
-                    className="h-auto py-3 px-4 text-left justify-start"
-                    onClick={() => handleSendMessage(suggestion)}
-                    disabled={isLoading}
-                    data-testid={`button-suggestion-${index}`}
-                  >
-                    {suggestion}
-                  </Button>
-                ))}
-              </div>
-            </div>
-          )}
 
           {/* Input Section */}
           <div className="flex gap-2">
@@ -358,20 +335,22 @@ export function CourseRecommendationCard({
         {recommendationsMutation.data?.success && (
           <div className="space-y-3">
             {recommendationsMutation.data.recommendations.map((rec: CourseRecommendation, index: number) => (
-              <div key={index} className="border rounded-lg p-4 space-y-3">
-                <div className="flex items-center justify-between">
-                  <h4 className="font-semibold text-sm">{rec.courseCode}: {rec.courseName}</h4>
-                  <Badge variant={rec.priority === "high" ? "default" : "secondary"} className="text-xs">
-                    {rec.priority}
-                  </Badge>
+              <div key={index} className="border rounded-lg p-4 space-y-3 overflow-hidden">
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h4 className="font-semibold text-sm break-words [overflow-wrap:anywhere] min-w-0 flex-1">{rec.courseCode}: {rec.courseName}</h4>
+                    <Badge variant={rec.priority === "high" ? "default" : "secondary"} className="text-xs whitespace-nowrap shrink-0">
+                      {rec.priority}
+                    </Badge>
+                  </div>
+                  <p className="text-sm text-muted-foreground break-words [overflow-wrap:anywhere] min-w-0 max-w-full">{rec.reason}</p>
                 </div>
-                <p className="text-sm text-muted-foreground">{rec.reason}</p>
                 {rec.prerequisites.length > 0 && (
                   <div className="pt-2 border-t">
                     <p className="text-xs font-medium mb-2">Prerequisites:</p>
                     <div className="flex flex-wrap gap-1">
-                      {rec.prerequisites.map((prereq, idx) => (
-                        <Badge key={idx} variant="outline" className="text-xs">
+                      {rec.prerequisites.map((prereq: string, idx: number) => (
+                        <Badge key={idx} variant="outline" className="text-xs break-words [overflow-wrap:anywhere] max-w-full">
                           {prereq}
                         </Badge>
                       ))}
@@ -434,20 +413,25 @@ export function CareerInsightsCard({
         {insightsMutation.data?.success && (
           <div className="space-y-4">
             {insightsMutation.data.insights.map((insight: CareerInsight, index: number) => (
-              <div key={index} className="border rounded-lg p-4 space-y-2">
-                <div className="flex items-center justify-between">
-                  <h4 className="font-semibold text-sm">{insight.jobTitle}</h4>
-                  <Badge variant="outline" className="text-xs">
-                    {insight.salaryRange}
-                  </Badge>
+              <div key={index} className="border rounded-lg p-4 space-y-2 overflow-hidden">
+                <div className="space-y-2">
+                  <h4 className="font-semibold text-sm break-words [overflow-wrap:anywhere] min-w-0 max-w-full">{insight.jobTitles.join(", ")}</h4>
+                  <div className="flex flex-wrap gap-1">
+                    <Badge variant="outline" className="text-xs whitespace-nowrap">
+                      {insight.averageSalary}
+                    </Badge>
+                    <Badge variant="secondary" className="text-xs whitespace-nowrap">
+                      {insight.jobGrowth}
+                    </Badge>
+                  </div>
                 </div>
-                <p className="text-sm text-muted-foreground">{insight.description}</p>
-                {insight.requiredSkills.length > 0 && (
-                  <div className="pt-2">
+                <p className="text-sm text-muted-foreground break-words [overflow-wrap:anywhere] min-w-0 max-w-full">{insight.industryTrends}</p>
+                {insight.keySkills.length > 0 && (
+                  <div className="pt-2 border-t">
                     <p className="text-xs font-medium mb-2">Key Skills:</p>
                     <div className="flex flex-wrap gap-1">
-                      {insight.requiredSkills.slice(0, 6).map((skill, idx) => (
-                        <Badge key={idx} variant="secondary" className="text-xs">
+                      {insight.keySkills.slice(0, 6).map((skill: string, idx: number) => (
+                        <Badge key={idx} variant="secondary" className="text-xs break-words [overflow-wrap:anywhere] max-w-full">
                           {skill}
                         </Badge>
                       ))}

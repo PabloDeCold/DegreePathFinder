@@ -531,6 +531,50 @@
   }
 }
 
+/* ==================== Text Overflow Prevention ==================== */
+.text-contain {
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+  word-break: break-word;
+  hyphens: auto;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.text-contain-aggressive {
+  word-wrap: break-word;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+  hyphens: auto;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Force all AI guidance content to stay contained */
+[data-ai-content] * {
+  word-wrap: break-word;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+  min-width: 0;
+}
+
+/* Prevent any card content from overflowing */
+.card-content-safe {
+  overflow: hidden;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+}
+
+.card-content-safe * {
+  max-width: 100%;
+  min-width: 0;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+}
+
 /* ==================== USACC Form 104-R Print Styles ==================== */
 @media print {
   @page {
