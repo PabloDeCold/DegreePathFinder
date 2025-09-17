@@ -17,6 +17,9 @@ import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import AchievementToast from "@/components/AchievementToast";
 import Celebration from "@/components/Celebration";
+import ScheduleOptimizer from "@/components/ScheduleOptimizer";
+import GpaCalculator from "@/components/GpaCalculator";
+import WorkloadPredictor from "@/components/WorkloadPredictor";
 import {
   DndContext,
   DragEndEvent,
@@ -51,7 +54,10 @@ import {
   Settings,
   Bot,
   Lightbulb,
-  Sparkles
+  Sparkles,
+  Calculator,
+  Brain,
+  BarChart3
 } from "lucide-react";
 import type { Course, StudentEnrollment, PlanRequest, PlanResult, PlanningScenario, PlannedTerm } from "@shared/schema";
 import CourseCard from "@/components/CourseCard";
@@ -172,7 +178,7 @@ export default function Planning() {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [celebrationActive, setCelebrationActive] = useState(false);
   const [newAchievements, setNewAchievements] = useState<any[]>([]);
-  const [activeTab, setActiveTab] = useState("manual");
+  const [activeTab, setActiveTab] = useState("comprehensive");
   const [selectedScenario, setSelectedScenario] = useState<PlanningScenario>("on_time");
   const [planningPreferences, setPlanningPreferences] = useState({
     maxCreditsPerTerm: 18,
@@ -188,6 +194,10 @@ export default function Planning() {
   const mockStudentId = "fc376996-defd-419b-8260-1e7bc3db4749";
   const { toast } = useToast();
   const queryClient = useQueryClient();
+
+  // State for comprehensive planning
+  const [selectedCoursesForPlanning, setSelectedCoursesForPlanning] = useState<string[]>([]);
+  const [currentAcademicTerm, setCurrentAcademicTerm] = useState("Fall 2024");
 
   // Use centralized gamification hook
   const { triggerPlanCreated, isPending } = useGamification({
@@ -460,23 +470,280 @@ export default function Planning() {
 
       {/* Planning Mode Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-        <TabsList className="grid w-full grid-cols-3">
+        <TabsList className="grid w-full grid-cols-5">
+          <TabsTrigger value="comprehensive" className="flex items-center gap-2">
+            <BarChart3 className="h-4 w-4" />
+            Overview
+          </TabsTrigger>
+          <TabsTrigger value="schedule" className="flex items-center gap-2">
+            <Calendar className="h-4 w-4" />
+            Schedule Optimizer
+          </TabsTrigger>
+          <TabsTrigger value="gpa" className="flex items-center gap-2">
+            <Calculator className="h-4 w-4" />
+            GPA Calculator
+          </TabsTrigger>
+          <TabsTrigger value="workload" className="flex items-center gap-2">
+            <Brain className="h-4 w-4" />
+            Workload Predictor
+          </TabsTrigger>
           <TabsTrigger value="manual" className="flex items-center gap-2">
             <Users className="h-4 w-4" />
             Manual Planning
           </TabsTrigger>
-          <TabsTrigger value="ai-assistant" className="flex items-center gap-2">
-            <Bot className="h-4 w-4" />
-            AI Assistant
-          </TabsTrigger>
-          <TabsTrigger value="optimized" className="flex items-center gap-2" disabled={!optimizedPlan}>
-            <Target className="h-4 w-4" />
-            Optimized Scenarios
-          </TabsTrigger>
         </TabsList>
 
+        {/* Comprehensive Planning Overview Tab */}
+        <TabsContent value="comprehensive" className="space-y-6">
+          {/* Course Selection Panel */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <BookOpen className="w-5 h-5 text-primary" />
+                Course Selection for Planning
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label>Academic Term</Label>
+                    <Select value={currentAcademicTerm} onValueChange={setCurrentAcademicTerm}>
+                      <SelectTrigger data-testid="select-academic-term">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="Fall 2024">Fall 2024</SelectItem>
+                        <SelectItem value="Spring 2025">Spring 2025</SelectItem>
+                        <SelectItem value="Summer 2025">Summer 2025</SelectItem>
+                        <SelectItem value="Fall 2025">Fall 2025</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  
+                  <div className="space-y-2">
+                    <Label>Selected Courses</Label>
+                    <div className="text-sm text-muted-foreground">
+                      {selectedCoursesForPlanning.length} course{selectedCoursesForPlanning.length !== 1 ? 's' : ''} selected
+                    </div>
+                  </div>
+                </div>
+
+                {/* Course Selection Grid */}
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {availableCourses.slice(0, 6).map((course) => (
+                    <Card
+                      key={course.id}
+                      className={`cursor-pointer hover-elevate transition-all duration-200 ${
+                        selectedCoursesForPlanning.includes(course.id) ? 'ring-2 ring-primary bg-primary/5' : ''
+                      }`}
+                      onClick={() => {
+                        setSelectedCoursesForPlanning(prev =>
+                          prev.includes(course.id)
+                            ? prev.filter(id => id !== course.id)
+                            : [...prev, course.id]
+                        );
+                      }}
+                      data-testid={`course-select-${course.id}`}
+                    >
+                      <CardContent className="p-3">
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between">
+                            <Badge variant="outline">{course.courseCode}</Badge>
+                            <Badge>{course.creditHours} credits</Badge>
+                          </div>
+                          <div className="font-medium text-sm">{course.title}</div>
+                          <div className="text-xs text-muted-foreground">
+                            {course.department}
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+
+                {selectedCoursesForPlanning.length > 0 && (
+                  <Alert>
+                    <Info className="h-4 w-4" />
+                    <AlertDescription>
+                      Selected courses will be used across all planning tools. Switch to the specific planning tabs to analyze schedules, GPA impact, and workload.
+                    </AlertDescription>
+                  </Alert>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Quick Planning Insights */}
+          {selectedCoursesForPlanning.length > 0 && (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2 text-base">
+                    <Calendar className="w-4 h-4 text-primary" />
+                    Schedule Preview
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-2">
+                    <div className="flex justify-between text-sm">
+                      <span>Total Credits:</span>
+                      <span className="font-medium">
+                        {selectedCoursesForPlanning.reduce((sum, courseId) => {
+                          const course = availableCourses.find(c => c.id === courseId);
+                          return sum + (course?.creditHours || 0);
+                        }, 0)}
+                      </span>
+                    </div>
+                    <div className="flex justify-between text-sm">
+                      <span>Courses:</span>
+                      <span className="font-medium">{selectedCoursesForPlanning.length}</span>
+                    </div>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="w-full mt-3"
+                      onClick={() => setActiveTab("schedule")}
+                      data-testid="button-analyze-schedule"
+                    >
+                      Analyze Schedule
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2 text-base">
+                    <Calculator className="w-4 h-4 text-primary" />
+                    GPA Impact
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-2">
+                    <div className="text-sm text-muted-foreground">
+                      Analyze how these courses will affect your GPA with different grade scenarios.
+                    </div>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="w-full"
+                      onClick={() => setActiveTab("gpa")}
+                      data-testid="button-analyze-gpa"
+                    >
+                      Calculate GPA Impact
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2 text-base">
+                    <Brain className="w-4 h-4 text-primary" />
+                    Workload Analysis
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-2">
+                    <div className="text-sm text-muted-foreground">
+                      Predict study time and workload intensity for optimal academic balance.
+                    </div>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="w-full"
+                      onClick={() => setActiveTab("workload")}
+                      data-testid="button-analyze-workload"
+                    >
+                      Predict Workload
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+          )}
+
+          {/* AI Guidance Integration */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Bot className="w-5 h-5 text-primary" />
+                AI Academic Planning Assistant
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <AiGuidance
+                studentId={mockStudentId}
+                variant="full"
+                initialQuestion="Help me create an optimal academic plan that balances my course load, maintains a strong GPA, and fits my schedule preferences."
+                context={{
+                  major: "Business Administration",
+                  degreeLevel: "BA",
+                  currentCourses: selectedCoursesForPlanning,
+                  academicTerm: currentAcademicTerm
+                }}
+              />
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* Schedule Optimizer Tab */}
+        <TabsContent value="schedule" className="space-y-0">
+          <ScheduleOptimizer
+            studentId={mockStudentId}
+            academicTerm={currentAcademicTerm}
+            courseIds={selectedCoursesForPlanning}
+            onScheduleSelected={(schedule) => {
+              toast({
+                title: "Schedule Selected",
+                description: `Applied ${schedule.name} with ${schedule.totalCredits} credits.`,
+              });
+            }}
+          />
+        </TabsContent>
+
+        {/* GPA Calculator Tab */}
+        <TabsContent value="gpa" className="space-y-0">
+          <GpaCalculator studentId={mockStudentId} />
+        </TabsContent>
+
+        {/* Workload Predictor Tab */}
+        <TabsContent value="workload" className="space-y-0">
+          <WorkloadPredictor
+            studentId={mockStudentId}
+            courseIds={selectedCoursesForPlanning}
+            academicTerm={currentAcademicTerm}
+          />
+        </TabsContent>
+
         {/* Optimization Settings Panel */}
-        {activeTab === "manual" && (
+        <TabsContent value="manual" className="space-y-6">
+        <Card className="mb-6">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Settings className="h-5 w-5" />
+                Optimization Preferences
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="scenario">Graduation Target</Label>
+                  <Select value={selectedScenario} onValueChange={(value: PlanningScenario) => setSelectedScenario(value)}>
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="early">Early Graduation</SelectItem>
+                      <SelectItem value="on_time">On-Time Graduation</SelectItem>
+                      <SelectItem value="part_time">Part-Time Track</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="maxCredits">Max Credits/Term</Label>
+                  <Input
           <Card className="mt-4 mb-6">
             <CardHeader>
               <CardTitle className="flex items-center gap-2">

@@ -2333,6 +2333,462 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ============================================================================
+  // COMPREHENSIVE ACADEMIC PLANNING API ENDPOINTS
+  // ============================================================================
+
+  // Schedule Optimization Endpoints
+
+  // GET /api/planning/schedules/:studentId - Get student's schedules
+  app.get("/api/planning/schedules/:studentId", requireAuthentication, requireStudentAccess, async (req, res) => {
+    try {
+      const { studentId } = req.params;
+      const { academicTerm } = req.query;
+      
+      // Validate student ID
+      if (!validateStudentId(studentId)) {
+        return res.status(400).json({ error: "Invalid student ID format" });
+      }
+
+      // Rate limiting
+      if (!checkRateLimit(`schedules-${studentId}`, 50, 300000)) {
+        return res.status(429).json({ error: "Too many schedule requests. Please try again later." });
+      }
+
+      let schedules;
+      if (academicTerm) {
+        schedules = await storage.getStudentSchedulesByTerm(studentId, academicTerm as string);
+      } else {
+        schedules = await storage.getStudentSchedulesByStudent(studentId);
+      }
+
+      res.json({ success: true, schedules });
+    } catch (error) {
+      console.error("Error fetching student schedules:", error);
+      res.status(500).json({ error: "Failed to fetch student schedules" });
+    }
+  });
+
+  // POST /api/planning/schedules - Create new schedule
+  app.post("/api/planning/schedules", requireAuthentication, async (req, res) => {
+    try {
+      const authContext = (req as any).authContext;
+      
+      // Validate request body structure
+      const { studentId, academicTerm, academicYear, name, courseIds, preferences } = req.body;
+      
+      // Security validation
+      if (!validateStudentId(studentId)) {
+        return res.status(400).json({ error: "Invalid student ID format" });
+      }
+
+      // Rate limiting
+      if (!checkRateLimit(`create-schedule-${studentId}`, 10, 300000)) {
+        return res.status(429).json({ error: "Too many schedule creation requests. Please try again later." });
+      }
+
+      // Basic validation
+      if (!academicTerm || !academicYear) {
+        return res.status(400).json({ error: "Academic term and year are required" });
+      }
+
+      // Create schedule data
+      const scheduleData = {
+        tenantId: authContext.tenantId,
+        studentId,
+        academicTerm,
+        academicYear,
+        name: name || "My Schedule",
+        scheduleData: { courseIds: courseIds || [], preferences: preferences || {} },
+        totalCredits: 0 // Will be calculated
+      };
+
+      const newSchedule = await storage.createStudentSchedule(scheduleData);
+      
+      res.json({ success: true, schedule: newSchedule });
+    } catch (error) {
+      console.error("Error creating schedule:", error);
+      res.status(500).json({ error: "Failed to create schedule" });
+    }
+  });
+
+  // POST /api/planning/schedules/optimize - Optimize schedule
+  app.post("/api/planning/schedules/optimize", requireAuthentication, async (req, res) => {
+    try {
+      // Validate request body
+      const { studentId, academicTerm, courseIds, preferences, constraints } = req.body;
+      
+      // Security validation
+      if (!validateStudentId(studentId)) {
+        return res.status(400).json({ error: "Invalid student ID format" });
+      }
+
+      // Rate limiting for optimization (more restrictive)
+      if (!checkRateLimit(`optimize-schedule-${studentId}`, 5, 300000)) {
+        return res.status(429).json({ error: "Too many optimization requests. Please try again later." });
+      }
+
+      // Basic validation
+      if (!academicTerm || !Array.isArray(courseIds) || courseIds.length === 0) {
+        return res.status(400).json({ error: "Academic term and course IDs are required" });
+      }
+
+      const optimizationRequest = {
+        studentId,
+        academicTerm,
+        courseIds,
+        preferences: preferences || {},
+        constraints: constraints || {}
+      };
+
+      const optimizationResult = await storage.optimizeSchedule(optimizationRequest);
+      
+      res.json({ success: true, ...optimizationResult });
+    } catch (error) {
+      console.error("Error optimizing schedule:", error);
+      res.status(500).json({ error: "Failed to optimize schedule" });
+    }
+  });
+
+  // GET /api/planning/schedules/:scheduleId/conflicts - Get schedule conflicts
+  app.get("/api/planning/schedules/:scheduleId/conflicts", requireAuthentication, async (req, res) => {
+    try {
+      const { scheduleId } = req.params;
+      
+      // Basic validation
+      if (!scheduleId || typeof scheduleId !== 'string') {
+        return res.status(400).json({ error: "Invalid schedule ID" });
+      }
+
+      const conflicts = await storage.getScheduleConflictsBySchedule(scheduleId);
+      
+      res.json({ success: true, conflicts });
+    } catch (error) {
+      console.error("Error fetching schedule conflicts:", error);
+      res.status(500).json({ error: "Failed to fetch schedule conflicts" });
+    }
+  });
+
+  // GPA Calculator Endpoints
+
+  // POST /api/planning/gpa/calculate - Calculate GPA
+  app.post("/api/planning/gpa/calculate", requireAuthentication, requireStudentAccess, async (req, res) => {
+    try {
+      // Validate request body
+      const { studentId, calculationType, academicTerm, courseScope, projectedGrades, includeInProgress } = req.body;
+      
+      // Security validation
+      if (!validateStudentId(studentId)) {
+        return res.status(400).json({ error: "Invalid student ID format" });
+      }
+
+      // Rate limiting
+      if (!checkRateLimit(`gpa-calc-${studentId}`, 30, 300000)) {
+        return res.status(429).json({ error: "Too many GPA calculation requests. Please try again later." });
+      }
+
+      // Validate calculation type
+      const validTypes = ['current', 'projected', 'what_if', 'scenario'];
+      if (!validTypes.includes(calculationType)) {
+        return res.status(400).json({ error: "Invalid calculation type" });
+      }
+
+      const calculationRequest = {
+        studentId,
+        calculationType,
+        academicTerm,
+        courseScope,
+        projectedGrades: projectedGrades || {},
+        includeInProgress: includeInProgress || false
+      };
+
+      let result;
+      if (calculationType === 'current') {
+        result = await storage.calculateCurrentGpa(calculationRequest);
+      } else if (calculationType === 'projected') {
+        result = await storage.calculateProjectedGpa(calculationRequest);
+      } else {
+        return res.status(400).json({ error: "Use specific endpoints for what-if and scenario calculations" });
+      }
+      
+      res.json({ success: true, ...result });
+    } catch (error) {
+      console.error("Error calculating GPA:", error);
+      res.status(500).json({ error: "Failed to calculate GPA" });
+    }
+  });
+
+  // POST /api/planning/gpa/what-if - Analyze what-if scenario
+  app.post("/api/planning/gpa/what-if", requireAuthentication, requireStudentAccess, async (req, res) => {
+    try {
+      // Validate request body
+      const { studentId, scenarioName, courseChanges, gradeAssumptions } = req.body;
+      
+      // Security validation
+      if (!validateStudentId(studentId)) {
+        return res.status(400).json({ error: "Invalid student ID format" });
+      }
+
+      // Rate limiting
+      if (!checkRateLimit(`gpa-whatif-${studentId}`, 20, 300000)) {
+        return res.status(429).json({ error: "Too many what-if requests. Please try again later." });
+      }
+
+      // Basic validation
+      if (!scenarioName || !Array.isArray(courseChanges)) {
+        return res.status(400).json({ error: "Scenario name and course changes are required" });
+      }
+
+      const whatIfRequest = {
+        studentId,
+        scenarioName,
+        courseChanges,
+        gradeAssumptions: gradeAssumptions || {}
+      };
+
+      const result = await storage.analyzeWhatIfScenario(whatIfRequest);
+      
+      res.json({ success: true, ...result });
+    } catch (error) {
+      console.error("Error analyzing what-if scenario:", error);
+      res.status(500).json({ error: "Failed to analyze what-if scenario" });
+    }
+  });
+
+  // GET /api/planning/gpa/:studentId/trends - Get GPA trends
+  app.get("/api/planning/gpa/:studentId/trends", requireAuthentication, requireStudentAccess, async (req, res) => {
+    try {
+      const { studentId } = req.params;
+      const { startDate, endDate } = req.query;
+      
+      // Security validation
+      if (!validateStudentId(studentId)) {
+        return res.status(400).json({ error: "Invalid student ID format" });
+      }
+
+      // Rate limiting
+      if (!checkRateLimit(`gpa-trends-${studentId}`, 50, 300000)) {
+        return res.status(429).json({ error: "Too many trend requests. Please try again later." });
+      }
+
+      let dateRange;
+      if (startDate && endDate) {
+        dateRange = {
+          start: new Date(startDate as string),
+          end: new Date(endDate as string)
+        };
+      }
+
+      const trends = await storage.getGpaTrends(studentId, dateRange);
+      
+      res.json({ success: true, ...trends });
+    } catch (error) {
+      console.error("Error fetching GPA trends:", error);
+      res.status(500).json({ error: "Failed to fetch GPA trends" });
+    }
+  });
+
+  // Workload Prediction Endpoints
+
+  // POST /api/planning/workload/predict - Predict course workload
+  app.post("/api/planning/workload/predict", requireAuthentication, requireStudentAccess, async (req, res) => {
+    try {
+      // Validate request body
+      const { studentId, courseIds, academicTerm, scheduleId, personalFactors } = req.body;
+      
+      // Security validation
+      if (!validateStudentId(studentId)) {
+        return res.status(400).json({ error: "Invalid student ID format" });
+      }
+
+      // Rate limiting
+      if (!checkRateLimit(`workload-predict-${studentId}`, 20, 300000)) {
+        return res.status(429).json({ error: "Too many workload prediction requests. Please try again later." });
+      }
+
+      // Basic validation
+      if (!Array.isArray(courseIds) || courseIds.length === 0 || !academicTerm) {
+        return res.status(400).json({ error: "Course IDs and academic term are required" });
+      }
+
+      const predictionRequest = {
+        studentId,
+        courseIds,
+        academicTerm,
+        scheduleId,
+        personalFactors: personalFactors || {}
+      };
+
+      const result = await storage.predictCourseWorkload(predictionRequest);
+      
+      res.json({ success: true, ...result });
+    } catch (error) {
+      console.error("Error predicting workload:", error);
+      res.status(500).json({ error: "Failed to predict course workload" });
+    }
+  });
+
+  // GET /api/planning/workload/difficulty/:courseId - Get course difficulty profile
+  app.get("/api/planning/workload/difficulty/:courseId", requireAuthentication, async (req, res) => {
+    try {
+      const { courseId } = req.params;
+      const { instructorId } = req.query;
+      
+      // Basic validation
+      if (!courseId || typeof courseId !== 'string') {
+        return res.status(400).json({ error: "Invalid course ID" });
+      }
+
+      const difficultyProfile = await storage.getCourseDifficultyProfileByCourse(
+        courseId, 
+        instructorId as string
+      );
+      
+      if (!difficultyProfile) {
+        return res.status(404).json({ error: "Difficulty profile not found" });
+      }
+
+      res.json({ success: true, difficultyProfile });
+    } catch (error) {
+      console.error("Error fetching course difficulty:", error);
+      res.status(500).json({ error: "Failed to fetch course difficulty profile" });
+    }
+  });
+
+  // POST /api/planning/workload/balance - Analyze course load balance
+  app.post("/api/planning/workload/balance", requireAuthentication, requireStudentAccess, async (req, res) => {
+    try {
+      const { courseIds, studentId } = req.body;
+      
+      // Security validation
+      if (!validateStudentId(studentId)) {
+        return res.status(400).json({ error: "Invalid student ID format" });
+      }
+
+      // Rate limiting
+      if (!checkRateLimit(`workload-balance-${studentId}`, 30, 300000)) {
+        return res.status(429).json({ error: "Too many balance analysis requests. Please try again later." });
+      }
+
+      // Basic validation
+      if (!Array.isArray(courseIds) || courseIds.length === 0) {
+        return res.status(400).json({ error: "Course IDs are required" });
+      }
+
+      const result = await storage.analyzeCourseLoadBalance(courseIds, studentId);
+      
+      res.json({ success: true, ...result });
+    } catch (error) {
+      console.error("Error analyzing course load balance:", error);
+      res.status(500).json({ error: "Failed to analyze course load balance" });
+    }
+  });
+
+  // Academic Planning Preferences Endpoints
+
+  // GET /api/planning/preferences/:studentId - Get student planning preferences
+  app.get("/api/planning/preferences/:studentId", requireAuthentication, requireStudentAccess, async (req, res) => {
+    try {
+      const { studentId } = req.params;
+      
+      // Security validation
+      if (!validateStudentId(studentId)) {
+        return res.status(400).json({ error: "Invalid student ID format" });
+      }
+
+      const preferences = await storage.getAcademicPlanningPreferences(studentId);
+      
+      res.json({ success: true, preferences });
+    } catch (error) {
+      console.error("Error fetching planning preferences:", error);
+      res.status(500).json({ error: "Failed to fetch planning preferences" });
+    }
+  });
+
+  // PUT /api/planning/preferences/:studentId - Update student planning preferences
+  app.put("/api/planning/preferences/:studentId", requireAuthentication, requireStudentAccess, async (req, res) => {
+    try {
+      const { studentId } = req.params;
+      const preferences = req.body;
+      
+      // Security validation
+      if (!validateStudentId(studentId)) {
+        return res.status(400).json({ error: "Invalid student ID format" });
+      }
+
+      // Rate limiting
+      if (!checkRateLimit(`update-preferences-${studentId}`, 10, 300000)) {
+        return res.status(429).json({ error: "Too many preference update requests. Please try again later." });
+      }
+
+      const updatedPreferences = await storage.updateAcademicPlanningPreferences(studentId, preferences);
+      
+      if (!updatedPreferences) {
+        // Create new preferences if they don't exist
+        const newPreferences = await storage.createAcademicPlanningPreferences({
+          studentId,
+          ...preferences
+        });
+        return res.json({ success: true, preferences: newPreferences });
+      }
+
+      res.json({ success: true, preferences: updatedPreferences });
+    } catch (error) {
+      console.error("Error updating planning preferences:", error);
+      res.status(500).json({ error: "Failed to update planning preferences" });
+    }
+  });
+
+  // Comprehensive Planning Dashboard
+
+  // GET /api/planning/dashboard/:studentId - Get planning dashboard summary
+  app.get("/api/planning/dashboard/:studentId", requireAuthentication, requireStudentAccess, async (req, res) => {
+    try {
+      const { studentId } = req.params;
+      
+      // Security validation
+      if (!validateStudentId(studentId)) {
+        return res.status(400).json({ error: "Invalid student ID format" });
+      }
+
+      // Rate limiting
+      if (!checkRateLimit(`planning-dashboard-${studentId}`, 50, 300000)) {
+        return res.status(429).json({ error: "Too many dashboard requests. Please try again later." });
+      }
+
+      const dashboardSummary = await storage.getPlanningDashboardSummary(studentId);
+      
+      res.json({ success: true, ...dashboardSummary });
+    } catch (error) {
+      console.error("Error fetching planning dashboard:", error);
+      res.status(500).json({ error: "Failed to fetch planning dashboard" });
+    }
+  });
+
+  // GET /api/planning/insights/:studentId - Get student planning insights
+  app.get("/api/planning/insights/:studentId", requireAuthentication, requireStudentAccess, async (req, res) => {
+    try {
+      const { studentId } = req.params;
+      
+      // Security validation
+      if (!validateStudentId(studentId)) {
+        return res.status(400).json({ error: "Invalid student ID format" });
+      }
+
+      // Rate limiting
+      if (!checkRateLimit(`planning-insights-${studentId}`, 30, 300000)) {
+        return res.status(429).json({ error: "Too many insights requests. Please try again later." });
+      }
+
+      const insights = await storage.getStudentPlanningInsights(studentId);
+      
+      res.json({ success: true, ...insights });
+    } catch (error) {
+      console.error("Error fetching planning insights:", error);
+      res.status(500).json({ error: "Failed to fetch planning insights" });
+    }
+  });
+
   // AI Guidance Routes using Perplexity
 
   // POST /api/ai/course-recommendations - Get course recommendations

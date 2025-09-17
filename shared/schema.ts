@@ -4547,3 +4547,569 @@ export interface BulkTransferCreditResult {
   errors: string[];
   createdEvaluations: TransferCreditEvaluation[];
 }
+
+// ===============================
+// COMPREHENSIVE ACADEMIC PLANNING SYSTEM
+// ===============================
+
+// Schedule Optimization Tables
+
+// Student schedules - saved course scheduling configurations
+export const studentSchedules = pgTable("student_schedules", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => institutions.id),
+  
+  // Student and term
+  studentId: varchar("student_id").notNull().references(() => students.id),
+  academicTerm: text("academic_term").notNull(), // Fall 2024, Spring 2025, etc.
+  academicYear: text("academic_year").notNull(), // 2024-2025
+  
+  // Schedule metadata
+  name: text("name").notNull().default("My Schedule"),
+  description: text("description"),
+  isActive: boolean("is_active").notNull().default(true),
+  status: text("status").notNull().default("draft"), // draft, published, locked, archived
+  
+  // Schedule configuration
+  scheduleData: jsonb("schedule_data").notNull(), // Complete schedule configuration
+  totalCredits: decimal("total_credits", { precision: 4, scale: 1 }).notNull(),
+  
+  // Optimization metrics
+  conflictCount: integer("conflict_count").notNull().default(0),
+  workloadScore: decimal("workload_score", { precision: 4, scale: 2 }), // Calculated workload difficulty
+  balanceScore: decimal("balance_score", { precision: 4, scale: 2 }), // Time distribution balance
+  feasibilityScore: decimal("feasibility_score", { precision: 4, scale: 2 }), // Overall schedule feasibility
+  
+  // Sharing and collaboration
+  isShared: boolean("is_shared").notNull().default(false),
+  sharedWith: text("shared_with").array(), // Array of user IDs who can view
+  advisorApproved: boolean("advisor_approved").notNull().default(false),
+  approvedBy: varchar("approved_by").references(() => users.id),
+  approvedAt: timestamp("approved_at"),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Schedule time slots - individual time blocks in a schedule
+export const scheduleTimeSlots = pgTable("schedule_time_slots", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  scheduleId: varchar("schedule_id").notNull().references(() => studentSchedules.id, { onDelete: "cascade" }),
+  
+  // Course information
+  courseId: varchar("course_id").notNull().references(() => courses.id),
+  courseOfferingId: varchar("course_offering_id"), // Specific section/offering
+  instructorId: varchar("instructor_id"), // If instructor info is available
+  
+  // Time and location
+  dayOfWeek: text("day_of_week").notNull(), // monday, tuesday, wednesday, etc.
+  startTime: text("start_time").notNull(), // HH:MM format
+  endTime: text("end_time").notNull(), // HH:MM format
+  location: text("location"), // Room/building
+  buildingCode: text("building_code"),
+  roomNumber: text("room_number"),
+  
+  // Slot metadata
+  sessionType: text("session_type").notNull().default("lecture"), // lecture, lab, seminar, online
+  isOnline: boolean("is_online").notNull().default(false),
+  isOptional: boolean("is_optional").notNull().default(false), // For optional lab sessions, etc.
+  
+  // Conflict tracking
+  hasConflicts: boolean("has_conflicts").notNull().default(false),
+  conflictingSlots: text("conflicting_slots").array(), // IDs of conflicting slots
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Schedule conflicts - detected conflicts and resolutions
+export const scheduleConflicts = pgTable("schedule_conflicts", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  scheduleId: varchar("schedule_id").notNull().references(() => studentSchedules.id, { onDelete: "cascade" }),
+  
+  // Conflict details
+  conflictType: text("conflict_type").notNull(), // time_overlap, prerequisite_missing, credit_overload, location_conflict
+  severity: text("severity").notNull(), // low, medium, high, critical
+  status: text("status").notNull().default("active"), // active, resolved, ignored
+  
+  // Affected entities
+  affectedSlots: text("affected_slots").array().notNull(), // Array of time slot IDs
+  affectedCourses: text("affected_courses").array().notNull(), // Array of course IDs
+  
+  // Conflict description
+  title: text("title").notNull(),
+  description: text("description").notNull(),
+  suggestedResolution: text("suggested_resolution"), // AI-generated suggestion
+  
+  // Resolution tracking
+  resolvedAt: timestamp("resolved_at"),
+  resolutionMethod: text("resolution_method"), // manual_fix, alternative_section, course_removal, etc.
+  resolutionNotes: text("resolution_notes"),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// GPA Calculation Tables
+
+// GPA calculations - stored calculation results for various scenarios
+export const gpaCalculations = pgTable("gpa_calculations", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => institutions.id),
+  
+  // Student and calculation metadata
+  studentId: varchar("student_id").notNull().references(() => students.id),
+  calculationType: text("calculation_type").notNull(), // current, projected, what_if, scenario
+  calculationName: text("calculation_name"), // User-defined name for saved calculations
+  
+  // GPA values
+  gpaValue: decimal("gpa_value", { precision: 4, scale: 3 }).notNull(),
+  gpaScale: decimal("gpa_scale", { precision: 3, scale: 1 }).notNull().default(4.0), // 4.0, 5.0, etc.
+  qualityPoints: decimal("quality_points", { precision: 8, scale: 3 }).notNull(),
+  creditHours: decimal("credit_hours", { precision: 6, scale: 1 }).notNull(),
+  
+  // Context and scope
+  academicTerm: text("academic_term"), // Specific term or null for cumulative
+  dateRange: jsonb("date_range"), // {start: date, end: date}
+  courseScope: text("course_scope"), // all, degree_requirements, major_only, etc.
+  
+  // Calculation details
+  includedCourses: text("included_courses").array().notNull(), // Array of course IDs
+  gradeBreakdown: jsonb("grade_breakdown").notNull(), // Grade distribution
+  calculationParameters: jsonb("calculation_parameters"), // Settings used for calculation
+  
+  // Projections and scenarios
+  isProjected: boolean("is_projected").notNull().default(false),
+  projectedTerms: text("projected_terms").array(), // Future terms included
+  projectedGrades: jsonb("projected_grades"), // Assumed grades for projections
+  
+  // Tracking and audit
+  calculatedAt: timestamp("calculated_at").notNull().defaultNow(),
+  calculatedBy: varchar("calculated_by").references(() => users.id),
+  isOfficial: boolean("is_official").notNull().default(false), // Official vs user calculation
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// GPA scenarios - what-if analysis scenarios
+export const gpaScenarios = pgTable("gpa_scenarios", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  studentId: varchar("student_id").notNull().references(() => students.id),
+  
+  // Scenario metadata
+  name: text("name").notNull(),
+  description: text("description"),
+  scenarioType: text("scenario_type").notNull(), // grade_improvement, course_retake, additional_courses, graduation_plan
+  
+  // Scenario configuration
+  baseGpaCalculationId: varchar("base_gpa_calculation_id").references(() => gpaCalculations.id),
+  courseChanges: jsonb("course_changes").notNull(), // Changes to apply
+  gradeAssumptions: jsonb("grade_assumptions").notNull(), // Grade assumptions for future courses
+  
+  // Results
+  projectedGpa: decimal("projected_gpa", { precision: 4, scale: 3 }),
+  gpaChange: decimal("gpa_change", { precision: 4, scale: 3 }), // Difference from base
+  confidenceLevel: decimal("confidence_level", { precision: 4, scale: 3 }), // 0-1 scale
+  
+  // Feasibility analysis
+  feasibilityScore: decimal("feasibility_score", { precision: 4, scale: 2 }), // 0-100 scale
+  requiredEffort: text("required_effort"), // low, medium, high, extreme
+  recommendations: text("recommendations").array(), // AI-generated recommendations
+  
+  // Sharing and persistence
+  isFavorite: boolean("is_favorite").notNull().default(false),
+  isShared: boolean("is_shared").notNull().default(false),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Workload Prediction Tables
+
+// Course difficulty profiles - historical difficulty data for courses
+export const courseDifficultyProfiles = pgTable("course_difficulty_profiles", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => institutions.id),
+  
+  // Course identification
+  courseId: varchar("course_id").notNull().references(() => courses.id),
+  instructorId: varchar("instructor_id"), // Instructor-specific profiles if applicable
+  academicTerm: text("academic_term"), // Term-specific or null for general
+  
+  // Difficulty metrics
+  difficultyScore: decimal("difficulty_score", { precision: 4, scale: 2 }).notNull(), // 1-10 scale
+  workloadHours: decimal("workload_hours", { precision: 4, scale: 1 }).notNull(), // Hours per week
+  
+  // Detailed breakdown
+  lectureHours: decimal("lecture_hours", { precision: 4, scale: 1 }).notNull(),
+  studyHours: decimal("study_hours", { precision: 4, scale: 1 }).notNull(),
+  assignmentHours: decimal("assignment_hours", { precision: 4, scale: 1 }).notNull(),
+  examPrepHours: decimal("exam_prep_hours", { precision: 4, scale: 1 }).notNull(),
+  
+  // Success metrics
+  averageGrade: decimal("average_grade", { precision: 4, scale: 3 }),
+  passRate: decimal("pass_rate", { precision: 4, scale: 3 }), // 0-1 scale
+  withdrawalRate: decimal("withdrawal_rate", { precision: 4, scale: 3 }), // 0-1 scale
+  
+  // Factors influencing difficulty
+  difficultyFactors: jsonb("difficulty_factors").notNull(), // Factors contributing to difficulty
+  prerequisites: text("prerequisites").array(), // Required prerequisites
+  recommendedPrep: text("recommended_prep").array(), // Recommended preparation
+  
+  // Data source and quality
+  dataPoints: integer("data_points").notNull(), // Number of student records analyzed
+  confidenceLevel: decimal("confidence_level", { precision: 4, scale: 3 }).notNull(), // 0-1 scale
+  lastUpdated: timestamp("last_updated").notNull().defaultNow(),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Student workload predictions - personalized workload predictions
+export const studentWorkloadPredictions = pgTable("student_workload_predictions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  studentId: varchar("student_id").notNull().references(() => students.id),
+  
+  // Prediction context
+  academicTerm: text("academic_term").notNull(),
+  scheduleId: varchar("schedule_id").references(() => studentSchedules.id),
+  courseCombination: text("course_combination").array().notNull(), // Array of course IDs
+  
+  // Workload predictions
+  totalWorkloadHours: decimal("total_workload_hours", { precision: 5, scale: 1 }).notNull(),
+  dailyWorkloadDistribution: jsonb("daily_workload_distribution").notNull(), // Hours per day
+  weeklyPeakLoad: decimal("weekly_peak_load", { precision: 4, scale: 1 }).notNull(),
+  
+  // Risk assessment
+  overloadRisk: text("overload_risk").notNull(), // low, medium, high, critical
+  burnoutProbability: decimal("burnout_probability", { precision: 4, scale: 3 }), // 0-1 scale
+  successProbability: decimal("success_probability", { precision: 4, scale: 3 }), // 0-1 scale
+  
+  // Personalization factors
+  studentPerformanceHistory: jsonb("student_performance_history"), // Historical performance data
+  studyHabits: jsonb("study_habits"), // Study patterns and preferences
+  personalFactors: jsonb("personal_factors"), // Work, family, health considerations
+  
+  // Recommendations
+  recommendations: jsonb("recommendations").notNull(), // Specific recommendations
+  alternativePlans: jsonb("alternative_plans"), // Alternative course combinations
+  supportResources: text("support_resources").array(), // Recommended support resources
+  
+  // Prediction quality
+  confidenceScore: decimal("confidence_score", { precision: 4, scale: 3 }).notNull(),
+  modelVersion: text("model_version").notNull(), // Prediction model version
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Academic planning preferences - student planning preferences and constraints
+export const academicPlanningPreferences = pgTable("academic_planning_preferences", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  studentId: varchar("student_id").notNull().references(() => students.id).unique(),
+  
+  // Schedule preferences
+  preferredStartTime: text("preferred_start_time"), // HH:MM format
+  preferredEndTime: text("preferred_end_time"), // HH:MM format
+  preferredDays: text("preferred_days").array(), // Array of day names
+  maxDailyHours: decimal("max_daily_hours", { precision: 3, scale: 1 }),
+  breakBetweenClasses: integer("break_between_classes"), // Minutes
+  
+  // Workload preferences
+  maxCreditHours: decimal("max_credit_hours", { precision: 3, scale: 1 }),
+  preferredWorkload: text("preferred_workload"), // light, moderate, heavy
+  maxWeeklyStudyHours: decimal("max_weekly_study_hours", { precision: 4, scale: 1 }),
+  
+  // Course preferences
+  preferredInstructors: text("preferred_instructors").array(),
+  avoidInstructors: text("avoid_instructors").array(),
+  preferredDeliveryModes: text("preferred_delivery_modes").array(), // in_person, online, hybrid
+  preferredCourseTypes: text("preferred_course_types").array(),
+  
+  // Constraints and limitations
+  workSchedule: jsonb("work_schedule"), // Work schedule constraints
+  familyCommitments: jsonb("family_commitments"), // Family obligations
+  transportationLimitations: jsonb("transportation_limitations"), // Transportation constraints
+  healthConsiderations: jsonb("health_considerations"), // Health-related considerations
+  
+  // Goals and priorities
+  graduationTarget: text("graduation_target"), // Target graduation term
+  gpaGoal: decimal("gpa_goal", { precision: 3, scale: 2 }), // Target GPA
+  careerGoals: text("career_goals").array(), // Career objectives
+  priorityAreas: text("priority_areas").array(), // Focus areas
+  
+  // AI assistance preferences
+  aiAssistanceLevel: text("ai_assistance_level").notNull().default("moderate"), // minimal, moderate, extensive
+  riskTolerance: text("risk_tolerance").notNull().default("medium"), // low, medium, high
+  notificationPreferences: jsonb("notification_preferences").notNull().default('{}'),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Insert schemas for comprehensive planning tables
+export const insertStudentScheduleSchema = createInsertSchema(studentSchedules).omit({
+  id: true,
+  conflictCount: true,
+  workloadScore: true,
+  balanceScore: true,
+  feasibilityScore: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertScheduleTimeSlotSchema = createInsertSchema(scheduleTimeSlots).omit({
+  id: true,
+  hasConflicts: true,
+  conflictingSlots: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertScheduleConflictSchema = createInsertSchema(scheduleConflicts).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertGpaCalculationSchema = createInsertSchema(gpaCalculations).omit({
+  id: true,
+  calculatedAt: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertGpaScenarioSchema = createInsertSchema(gpaScenarios).omit({
+  id: true,
+  projectedGpa: true,
+  gpaChange: true,
+  confidenceLevel: true,
+  feasibilityScore: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertCourseDifficultyProfileSchema = createInsertSchema(courseDifficultyProfiles).omit({
+  id: true,
+  lastUpdated: true,
+  createdAt: true,
+});
+
+export const insertStudentWorkloadPredictionSchema = createInsertSchema(studentWorkloadPredictions).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertAcademicPlanningPreferencesSchema = createInsertSchema(academicPlanningPreferences).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// Type exports for comprehensive planning
+export type StudentSchedule = typeof studentSchedules.$inferSelect;
+export type InsertStudentSchedule = z.infer<typeof insertStudentScheduleSchema>;
+
+export type ScheduleTimeSlot = typeof scheduleTimeSlots.$inferSelect;
+export type InsertScheduleTimeSlot = z.infer<typeof insertScheduleTimeSlotSchema>;
+
+export type ScheduleConflict = typeof scheduleConflicts.$inferSelect;
+export type InsertScheduleConflict = z.infer<typeof insertScheduleConflictSchema>;
+
+export type GpaCalculation = typeof gpaCalculations.$inferSelect;
+export type InsertGpaCalculation = z.infer<typeof insertGpaCalculationSchema>;
+
+export type GpaScenario = typeof gpaScenarios.$inferSelect;
+export type InsertGpaScenario = z.infer<typeof insertGpaScenarioSchema>;
+
+export type CourseDifficultyProfile = typeof courseDifficultyProfiles.$inferSelect;
+export type InsertCourseDifficultyProfile = z.infer<typeof insertCourseDifficultyProfileSchema>;
+
+export type StudentWorkloadPrediction = typeof studentWorkloadPredictions.$inferSelect;
+export type InsertStudentWorkloadPrediction = z.infer<typeof insertStudentWorkloadPredictionSchema>;
+
+export type AcademicPlanningPreferences = typeof academicPlanningPreferences.$inferSelect;
+export type InsertAcademicPlanningPreferences = z.infer<typeof insertAcademicPlanningPreferencesSchema>;
+
+// Comprehensive Planning API Types
+
+// Schedule optimization request and response types
+export interface ScheduleOptimizationRequest {
+  studentId: string;
+  academicTerm: string;
+  courseIds: string[];
+  preferences?: Partial<AcademicPlanningPreferences>;
+  constraints?: {
+    maxCreditHours?: number;
+    allowConflicts?: boolean;
+    prioritizeBalance?: boolean;
+    includeOnline?: boolean;
+  };
+}
+
+export interface ScheduleOptimizationResult {
+  schedules: Array<{
+    id: string;
+    name: string;
+    totalCredits: number;
+    conflictCount: number;
+    workloadScore: number;
+    balanceScore: number;
+    feasibilityScore: number;
+    timeSlots: ScheduleTimeSlot[];
+    conflicts: ScheduleConflict[];
+    recommendations: string[];
+  }>;
+  bestScheduleId: string;
+  optimizationMetrics: {
+    totalCombinationsEvaluated: number;
+    processingTimeMs: number;
+    conflictResolutionsSuggested: number;
+  };
+}
+
+// GPA calculator request and response types
+export interface GpaCalculationRequest {
+  studentId: string;
+  calculationType: 'current' | 'projected' | 'what_if' | 'scenario';
+  academicTerm?: string;
+  courseScope?: string;
+  projectedGrades?: Record<string, string>; // courseId -> grade
+  includeInProgress?: boolean;
+}
+
+export interface GpaCalculationResult {
+  gpaValue: number;
+  gpaScale: number;
+  qualityPoints: number;
+  creditHours: number;
+  gradeBreakdown: Record<string, number>;
+  includedCourses: Array<{
+    courseId: string;
+    courseCode: string;
+    title: string;
+    creditHours: number;
+    grade: string;
+    qualityPoints: number;
+  }>;
+  trendAnalysis?: {
+    semesterGpas: Array<{
+      term: string;
+      gpa: number;
+      credits: number;
+    }>;
+    trend: 'improving' | 'declining' | 'stable';
+    trendStrength: number; // 0-1
+  };
+}
+
+// What-if scenario analysis types
+export interface WhatIfScenarioRequest {
+  studentId: string;
+  scenarioName: string;
+  baseCalculationId?: string;
+  courseChanges: Array<{
+    action: 'add' | 'remove' | 'change_grade' | 'retake';
+    courseId: string;
+    newGrade?: string;
+    creditHours?: number;
+  }>;
+  gradeAssumptions?: Record<string, string>;
+}
+
+export interface WhatIfScenarioResult {
+  scenarioId: string;
+  currentGpa: number;
+  projectedGpa: number;
+  gpaChange: number;
+  confidenceLevel: number;
+  feasibilityScore: number;
+  impactAnalysis: {
+    mostImpactfulChanges: Array<{
+      action: string;
+      courseCode: string;
+      gpaImpact: number;
+    }>;
+    riskFactors: string[];
+    recommendations: string[];
+  };
+  timeline: Array<{
+    term: string;
+    plannedCourses: string[];
+    expectedGpa: number;
+  }>;
+}
+
+// Workload prediction request and response types
+export interface WorkloadPredictionRequest {
+  studentId: string;
+  courseIds: string[];
+  academicTerm: string;
+  scheduleId?: string;
+  personalFactors?: {
+    workHours?: number;
+    commute?: boolean;
+    familyCommitments?: string;
+    healthFactors?: string[];
+  };
+}
+
+export interface WorkloadPredictionResult {
+  totalWorkloadHours: number;
+  dailyWorkloadDistribution: Record<string, number>; // day -> hours
+  weeklyPeakLoad: number;
+  overloadRisk: 'low' | 'medium' | 'high' | 'critical';
+  burnoutProbability: number;
+  successProbability: number;
+  courseBreakdown: Array<{
+    courseId: string;
+    courseCode: string;
+    weeklyHours: number;
+    difficultyScore: number;
+    contributionToOverload: number;
+  }>;
+  recommendations: Array<{
+    type: 'schedule_adjustment' | 'study_strategy' | 'resource_recommendation' | 'course_substitution';
+    priority: 'high' | 'medium' | 'low';
+    description: string;
+    expectedImpact: string;
+  }>;
+  alternativePlans?: Array<{
+    modifiedCourseIds: string[];
+    projectedWorkload: number;
+    feasibilityImprovement: number;
+  }>;
+}
+
+// Comprehensive planning dashboard summary
+export interface PlanningDashboardSummary {
+  currentSchedule?: {
+    scheduleId: string;
+    name: string;
+    totalCredits: number;
+    conflictCount: number;
+    feasibilityScore: number;
+  };
+  currentGpa: {
+    value: number;
+    trend: 'improving' | 'declining' | 'stable';
+    semesterChange: number;
+  };
+  workloadAnalysis: {
+    currentLoad: 'light' | 'moderate' | 'heavy' | 'overloaded';
+    weeklyHours: number;
+    riskLevel: 'low' | 'medium' | 'high' | 'critical';
+  };
+  upcomingDeadlines: Array<{
+    type: 'registration' | 'schedule_submission' | 'advisor_meeting';
+    description: string;
+    dueDate: string;
+    priority: 'high' | 'medium' | 'low';
+  }>;
+  recommendations: Array<{
+    category: 'schedule' | 'gpa' | 'workload' | 'general';
+    message: string;
+    actionRequired: boolean;
+  }>;
+}

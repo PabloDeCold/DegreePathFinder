@@ -155,7 +155,34 @@ import {
   type InsertAdvisorStudentInteraction,
   type AdvisorDashboardSummary,
   type StudentSummaryForAdvisor,
-  type AdvisorStudentList
+  type AdvisorStudentList,
+  // Comprehensive Academic Planning types
+  type StudentSchedule,
+  type InsertStudentSchedule,
+  type ScheduleTimeSlot,
+  type InsertScheduleTimeSlot,
+  type ScheduleConflict,
+  type InsertScheduleConflict,
+  type GpaCalculation,
+  type InsertGpaCalculation,
+  type GpaScenario,
+  type InsertGpaScenario,
+  type CourseDifficultyProfile,
+  type InsertCourseDifficultyProfile,
+  type StudentWorkloadPrediction,
+  type InsertStudentWorkloadPrediction,
+  type AcademicPlanningPreferences,
+  type InsertAcademicPlanningPreferences,
+  // Comprehensive Planning API types
+  type ScheduleOptimizationRequest,
+  type ScheduleOptimizationResult,
+  type GpaCalculationRequest,
+  type GpaCalculationResult,
+  type WhatIfScenarioRequest,
+  type WhatIfScenarioResult,
+  type WorkloadPredictionRequest,
+  type WorkloadPredictionResult,
+  type PlanningDashboardSummary
 } from "@shared/schema";
 import type { ParsedWorksheetData } from "./worksheetParsers";
 import { 
@@ -668,6 +695,87 @@ export interface IStorage {
   getStudentEngagementMetrics(advisorId: string, dateRange?: { start: Date; end: Date }): Promise<{ engaged: number; neutral: number; resistant: number; distressed: number }>;
   getAdvisorCaseload(advisorId: string): Promise<{ totalStudents: number; byRiskLevel: Record<string, number>; byMajor: Record<string, number> }>;
   generateStudentProgressTrend(studentId: string): Promise<{ trend: string; confidence: number; details: any }>;
+
+  // =============================================================================
+  // COMPREHENSIVE ACADEMIC PLANNING METHODS
+  // =============================================================================
+
+  // Schedule Optimization Methods
+  getStudentSchedule(id: string): Promise<StudentSchedule | undefined>;
+  getStudentSchedulesByStudent(studentId: string): Promise<StudentSchedule[]>;
+  getStudentSchedulesByTerm(studentId: string, academicTerm: string): Promise<StudentSchedule[]>;
+  createStudentSchedule(schedule: InsertStudentSchedule): Promise<StudentSchedule>;
+  updateStudentSchedule(id: string, schedule: Partial<InsertStudentSchedule>): Promise<StudentSchedule | undefined>;
+  deleteStudentSchedule(id: string): Promise<boolean>;
+
+  // Schedule Time Slots
+  getScheduleTimeSlot(id: string): Promise<ScheduleTimeSlot | undefined>;
+  getScheduleTimeSlotsBySchedule(scheduleId: string): Promise<ScheduleTimeSlot[]>;
+  createScheduleTimeSlot(timeSlot: InsertScheduleTimeSlot): Promise<ScheduleTimeSlot>;
+  updateScheduleTimeSlot(id: string, timeSlot: Partial<InsertScheduleTimeSlot>): Promise<ScheduleTimeSlot | undefined>;
+  deleteScheduleTimeSlot(id: string): Promise<boolean>;
+  detectScheduleConflicts(scheduleId: string): Promise<ScheduleConflict[]>;
+
+  // Schedule Conflicts
+  getScheduleConflict(id: string): Promise<ScheduleConflict | undefined>;
+  getScheduleConflictsBySchedule(scheduleId: string): Promise<ScheduleConflict[]>;
+  createScheduleConflict(conflict: InsertScheduleConflict): Promise<ScheduleConflict>;
+  updateScheduleConflict(id: string, conflict: Partial<InsertScheduleConflict>): Promise<ScheduleConflict | undefined>;
+  resolveScheduleConflict(id: string, resolutionMethod: string, notes?: string): Promise<ScheduleConflict | undefined>;
+
+  // Schedule Optimization
+  optimizeSchedule(request: ScheduleOptimizationRequest): Promise<ScheduleOptimizationResult>;
+  validateScheduleFeasibility(scheduleId: string): Promise<{ isValid: boolean; issues: string[]; score: number }>;
+  calculateScheduleMetrics(scheduleId: string): Promise<{ workloadScore: number; balanceScore: number; feasibilityScore: number }>;
+
+  // GPA Calculation Methods
+  getGpaCalculation(id: string): Promise<GpaCalculation | undefined>;
+  getGpaCalculationsByStudent(studentId: string): Promise<GpaCalculation[]>;
+  getGpaCalculationsByType(studentId: string, calculationType: string): Promise<GpaCalculation[]>;
+  createGpaCalculation(calculation: InsertGpaCalculation): Promise<GpaCalculation>;
+  updateGpaCalculation(id: string, calculation: Partial<InsertGpaCalculation>): Promise<GpaCalculation | undefined>;
+  deleteGpaCalculation(id: string): Promise<boolean>;
+
+  // GPA Scenarios
+  getGpaScenario(id: string): Promise<GpaScenario | undefined>;
+  getGpaScenariosByStudent(studentId: string): Promise<GpaScenario[]>;
+  createGpaScenario(scenario: InsertGpaScenario): Promise<GpaScenario>;
+  updateGpaScenario(id: string, scenario: Partial<InsertGpaScenario>): Promise<GpaScenario | undefined>;
+  deleteGpaScenario(id: string): Promise<boolean>;
+
+  // GPA Calculation Services
+  calculateCurrentGpa(request: GpaCalculationRequest): Promise<GpaCalculationResult>;
+  calculateProjectedGpa(request: GpaCalculationRequest): Promise<GpaCalculationResult>;
+  analyzeWhatIfScenario(request: WhatIfScenarioRequest): Promise<WhatIfScenarioResult>;
+  getGpaTrends(studentId: string, dateRange?: { start: Date; end: Date }): Promise<{ trends: Array<{ term: string; gpa: number; credits: number }>; analysis: string }>;
+
+  // Workload Prediction Methods
+  getCourseDifficultyProfile(id: string): Promise<CourseDifficultyProfile | undefined>;
+  getCourseDifficultyProfileByCourse(courseId: string, instructorId?: string): Promise<CourseDifficultyProfile | undefined>;
+  getCourseDifficultyProfiles(): Promise<CourseDifficultyProfile[]>;
+  createCourseDifficultyProfile(profile: InsertCourseDifficultyProfile): Promise<CourseDifficultyProfile>;
+  updateCourseDifficultyProfile(id: string, profile: Partial<InsertCourseDifficultyProfile>): Promise<CourseDifficultyProfile | undefined>;
+
+  // Student Workload Predictions
+  getStudentWorkloadPrediction(id: string): Promise<StudentWorkloadPrediction | undefined>;
+  getStudentWorkloadPredictionsByStudent(studentId: string): Promise<StudentWorkloadPrediction[]>;
+  getStudentWorkloadPredictionsByTerm(studentId: string, academicTerm: string): Promise<StudentWorkloadPrediction[]>;
+  createStudentWorkloadPrediction(prediction: InsertStudentWorkloadPrediction): Promise<StudentWorkloadPrediction>;
+  updateStudentWorkloadPrediction(id: string, prediction: Partial<InsertStudentWorkloadPrediction>): Promise<StudentWorkloadPrediction | undefined>;
+
+  // Academic Planning Preferences
+  getAcademicPlanningPreferences(studentId: string): Promise<AcademicPlanningPreferences | undefined>;
+  createAcademicPlanningPreferences(preferences: InsertAcademicPlanningPreferences): Promise<AcademicPlanningPreferences>;
+  updateAcademicPlanningPreferences(studentId: string, preferences: Partial<InsertAcademicPlanningPreferences>): Promise<AcademicPlanningPreferences | undefined>;
+
+  // Workload Prediction Services
+  predictCourseWorkload(request: WorkloadPredictionRequest): Promise<WorkloadPredictionResult>;
+  analyzeCourseLoadBalance(courseIds: string[], studentId: string): Promise<{ isBalanced: boolean; recommendations: string[]; riskFactors: string[] }>;
+  getPersonalizedDifficultyScore(courseId: string, studentId: string): Promise<{ score: number; confidence: number; factors: string[] }>;
+
+  // Comprehensive Planning Dashboard
+  getPlanningDashboardSummary(studentId: string): Promise<PlanningDashboardSummary>;
+  getStudentPlanningInsights(studentId: string): Promise<{ scheduleHealth: string; gpaProjection: string; workloadWarnings: string[] }>;
 }
 
 export class MemStorage implements IStorage {
