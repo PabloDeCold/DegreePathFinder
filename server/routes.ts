@@ -3443,18 +3443,74 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // AI Guidance Routes using Perplexity
 
   // POST /api/ai/course-recommendations - Get course recommendations
-  app.post("/api/ai/course-recommendations", async (req, res) => {
+  app.post("/api/ai/course-recommendations", requireAuthentication, async (req, res) => {
     try {
-      // Validate request body
-      const validatedRequest = courseRecommendationRequestSchema.parse(req.body);
+      const authContext = (req as any).authContext;
+      
+      // Extract studentId from request body or use current user's studentId
+      const { studentId: requestedStudentId, careerGoals, interests } = req.body;
+      const targetStudentId = requestedStudentId || authContext.studentId;
+      
+      if (!targetStudentId) {
+        return res.status(400).json({ error: "Student ID is required" });
+      }
       
       // Rate limiting for AI requests
-      if (!checkRateLimit(`ai-course-recs-${validatedRequest.studentId}`, 10, 900000)) {
+      if (!checkRateLimit(`ai-course-recs-${targetStudentId}`, 10, 900000)) {
         return res.status(429).json({ error: "Too many AI requests. Please try again later." });
       }
       
+      // Get student data to derive required fields
+      const [student, studentProgress, enrollments, careerPlanning] = await Promise.all([
+        storage.getStudentById(targetStudentId),
+        storage.getStudentProgress(targetStudentId),
+        storage.getStudentEnrollments(targetStudentId),
+        storage.getStudentCareerPlanning(targetStudentId)
+      ]);
+      
+      if (!student) {
+        return res.status(404).json({ error: "Student not found" });
+      }
+      
+      // Derive required fields from student data
+      const major = student.majorProgram || student.programName || "Undeclared";
+      
+      // Get completed courses from enrollments
+      const completedCourses = enrollments
+        .filter(e => e.enrollmentStatus === 'completed' && e.finalGrade && !['F', 'W', 'I'].includes(e.finalGrade))
+        .map(e => `${e.courseCode}: ${e.courseTitle || 'Unknown Course'}`)
+        .slice(0, 20); // Limit to most recent 20 for performance
+      
+      // Get remaining requirements from progress data
+      const remainingRequirements = studentProgress?.remainingRequirements || [
+        "Core curriculum courses",
+        "Major-specific courses",
+        "Elective courses",
+        "Capstone or senior project"
+      ];
+      
+      // Build course recommendation request
+      const courseRecommendationRequest = {
+        studentId: targetStudentId,
+        major,
+        completedCourses,
+        remainingRequirements,
+        careerGoals: careerGoals || careerPlanning?.careerGoals || "Career advancement and skill development",
+        interests: interests || careerPlanning?.interests || ["Professional development"]
+      };
+      
+      // Create context for AI service call
+      const serviceContext = {
+        tenantId: authContext.tenantId,
+        userId: authContext.userId,
+        userRole: authContext.role,
+        userEmail: authContext.email || 'unknown@example.com',
+        ipAddress: req.ip || 'unknown',
+        sessionId: authContext.jti
+      };
+      
       // Get course recommendations from Perplexity
-      const recommendations = await perplexityService.getCourseRecommendations(validatedRequest);
+      const recommendations = await perplexityService.getCourseRecommendations(courseRecommendationRequest, serviceContext);
       
       res.json({ 
         success: true,
@@ -3476,8 +3532,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // POST /api/ai/career-insights - Get career market insights
-  app.post("/api/ai/career-insights", async (req, res) => {
+  app.post("/api/ai/career-insights", requireAuthentication, async (req, res) => {
     try {
+      const authContext = (req as any).authContext;
+      
       // Validate request body
       const validatedRequest = careerInsightRequestSchema.parse(req.body);
       
@@ -3486,8 +3544,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(429).json({ error: "Too many career insight requests. Please try again later." });
       }
       
+      // Create context for AI service call
+      const serviceContext = {
+        tenantId: authContext.tenantId,
+        userId: authContext.userId,
+        userRole: authContext.role,
+        userEmail: authContext.email || 'unknown@example.com',
+        ipAddress: req.ip || 'unknown',
+        sessionId: authContext.jti
+      };
+      
       // Get career insights from Perplexity
-      const insights = await perplexityService.getCareerInsights(validatedRequest);
+      const insights = await perplexityService.getCareerInsights(validatedRequest, serviceContext);
       
       res.json({ 
         success: true,

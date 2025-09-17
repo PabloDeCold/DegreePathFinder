@@ -381,7 +381,7 @@ Important extraction guidelines:
     },
     fallback: () => AIFallbacks.transcriptAnalysis(),
     context: context ? {
-      tenantId: context.tenantId || 'default',
+      tenantId: context.tenantId || 'default-tenant',
       userId: context.userId || 'system',
       studentId: context.studentId,
       operation: context.operation || 'transcript_image_analysis'
@@ -485,7 +485,7 @@ ${documentText.substring(0, 2000)} // First 2000 characters for analysis
       };
     },
     context: {
-      tenantId: 'default',
+      tenantId: 'default-tenant',
       userId: 'system',
       operation: 'jst_detection'
     }
@@ -651,7 +651,7 @@ Service Dates: ${militaryService.entryDate} to ${militaryService.separationDate 
       evaluationDate: new Date().toISOString()
     }),
     context: context ? {
-      tenantId: context.tenantId || 'default',
+      tenantId: context.tenantId || 'default-tenant',
       userId: context.userId || 'system',
       studentId: context.studentId,
       operation: 'jst_image_analysis'
@@ -747,7 +747,7 @@ export async function analyzeEnhancedTranscript(
       militaryCreditsTransferred: 0
     }),
     context: context ? {
-      tenantId: context.tenantId || 'default',
+      tenantId: context.tenantId || 'default-tenant',
       userId: context.userId || 'system',
       studentId: context.studentId,
       operation: 'enhanced_transcript_analysis'

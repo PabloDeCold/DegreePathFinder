@@ -466,8 +466,12 @@ Use recent data from reliable sources like Bureau of Labor Statistics, industry 
         return this.parseCareerInsights(content, response.citations || []);
       },
       fallback: () => AIFallbacks.careerInsights(),
-      context: {
-        tenantId: 'default', // Would be passed from caller in real implementation
+      context: context ? {
+        tenantId: context.tenantId,
+        userId: context.userId,
+        operation: 'career_insights'
+      } : {
+        tenantId: 'default-tenant',
         userId: 'system',
         operation: 'career_insights'
       }
@@ -534,7 +538,7 @@ Focus on providing accurate, current information from authoritative academic and
       },
       fallback: () => AIFallbacks.academicResearch(),
       context: {
-        tenantId: 'default',
+        tenantId: 'default-tenant',
         userId: 'system',
         operation: 'academic_research'
       }
@@ -578,7 +582,7 @@ Focus on providing accurate, current information from authoritative academic and
       },
       fallback: () => AIFallbacks.chatResponse(),
       context: {
-        tenantId: 'default',
+        tenantId: 'default-tenant',
         userId: 'system',
         operation: 'chat'
       }
