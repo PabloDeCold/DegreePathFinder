@@ -1705,7 +1705,7 @@ export class MemStorage implements IStorage {
   async getAllCourses(authContext: AuthContext): Promise<Course[]> {
     // SECURITY: Only return courses from the authenticated user's tenant
     return Array.from(this.courses.values()).filter(
-      (course) => course.tenantId === authContext.tenantId
+      (course) => course && course.tenantId === authContext.tenantId
     );
   }
 
@@ -2257,7 +2257,7 @@ export class MemStorage implements IStorage {
     
     // Calculate completed and in-progress credits from enrollments
     for (const enrollment of enrollments) {
-      const course = await this.getCourse(enrollment.courseId);
+      const course = await this.getCourse(enrollment.courseId, authContext);
       if (!course) continue;
       
       if (enrollment.status === "completed") {
@@ -6064,7 +6064,7 @@ export class MemStorage implements IStorage {
     for (const enrollment of enrollments) {
       if (enrollment.status !== "completed") continue;
 
-      const course = await this.getCourse(enrollment.courseId);
+      const course = await this.getCourse(enrollment.courseId, authContext);
       if (!course) continue;
 
       // Find current requirement category
@@ -6948,7 +6948,7 @@ export class MemStorage implements IStorage {
     
     // Calculate completed and in-progress credits with conversions
     for (const enrollment of enrollments) {
-      const course = await this.getCourse(enrollment.courseId);
+      const course = await this.getCourse(enrollment.courseId, authContext);
       if (!course) continue;
       
       let creditValue = parseFloat(course.creditValue);
@@ -7155,7 +7155,7 @@ export class MemStorage implements IStorage {
         // Category-based requirement - match by department or level
         for (const enrollment of enrollments) {
           if (enrollment.status === "completed") {
-            const course = await this.getCourse(enrollment.courseId);
+            const course = await this.getCourse(enrollment.courseId, authContext);
             if (course && this.courseMatchesRequirement(course, req)) {
               creditsCompleted += parseFloat(course.creditValue);
               completedInCategory.push(course.courseCode);

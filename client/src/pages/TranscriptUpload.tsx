@@ -70,7 +70,10 @@ export default function TranscriptUpload() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [transcriptText, setTranscriptText] = useState("");
   const [jstText, setJstText] = useState("");
-  const [studentId, setStudentId] = useState("");
+  
+  // SECURITY: Use authenticated student ID instead of hardcoded value
+  const authContext = getAuthContext();
+  const studentId = authContext?.studentId || "";
   
   // Traditional transcript settings
   const [autoCreateStudent, setAutoCreateStudent] = useState(true);
@@ -112,9 +115,6 @@ export default function TranscriptUpload() {
   const [celebrationActive, setCelebrationActive] = useState(false);
   const [newAchievements, setNewAchievements] = useState<Achievement[]>([]);
   
-  // SECURITY: Use authenticated student ID instead of hardcoded value
-  const authContext = getAuthContext();
-  const studentId = authContext?.studentId || "";
   
   // Use centralized gamification hook
   const { triggerTranscriptUploaded } = useGamification({

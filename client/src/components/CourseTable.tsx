@@ -730,7 +730,7 @@ export default function CourseTable({
           <>
             {/* Results Summary */}
             {enableAdvancedSearch && searchQuery.data?.success && searchQuery.data.data && (
-          <div className="flex items-center justify-between mb-4 text-sm text-muted-foreground">
+              <div className="flex items-center justify-between mb-4 text-sm text-muted-foreground">
               <span data-testid="results-summary">
                 {searchQuery.data.data.totalCount} course{searchQuery.data.data.totalCount !== 1 ? 's' : ''} found
                 {debouncedSearchTerm && ` for "${debouncedSearchTerm}"`}
@@ -740,7 +740,7 @@ export default function CourseTable({
                   Results displayed
                 </span>
               )}
-            </div>
+              </div>
             )}
             
             {/* Course Table */}

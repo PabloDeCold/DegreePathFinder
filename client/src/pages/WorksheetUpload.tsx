@@ -43,7 +43,6 @@ interface WorksheetUploadRequest {
 export default function WorksheetUpload() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [dragActive, setDragActive] = useState(false);
-  const [studentId, setStudentId] = useState("");
   const [autoMapCourses, setAutoMapCourses] = useState(true);
   const [autoCreateOverrides, setAutoCreateOverrides] = useState(false);
   const [validateAgainstCatalog, setValidateAgainstCatalog] = useState(true);
