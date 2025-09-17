@@ -254,6 +254,41 @@ export const courses = pgTable("courses", {
   effectiveDate: timestamp("effective_date").notNull(),
   expirationDate: timestamp("expiration_date"), // When course is no longer offered
   
+  // Enhanced Course Features - NEW FIELDS FOR ADVANCED CATALOG
+  tags: text("tags").array(), // Searchable tags for course discovery
+  difficultyLevel: text("difficulty_level").default("intermediate"), // beginner, intermediate, advanced
+  maxEnrollment: integer("max_enrollment").default(25), // Maximum class size
+  availableSeats: integer("available_seats").default(25), // Currently available seats
+  
+  // Course Outcomes and Resources
+  learningOutcomes: text("learning_outcomes").array(), // What students will learn
+  syllabusUrl: text("syllabus_url"), // Link to course syllabus
+  textbooks: jsonb("textbooks").default([]), // Required textbooks with ISBN, title, author
+  
+  // Course Schedule and Format
+  meetingPattern: jsonb("meeting_pattern").default({}), // Days/times course meets
+  deliveryMode: text("delivery_mode").default("in_person"), // in_person, online, hybrid
+  location: text("location"), // Classroom/building location
+  
+  // Enhanced Prerequisites
+  strongPrerequisites: text("strong_prerequisites").array(), // Must have these
+  recommendedPrerequisites: text("recommended_prerequisites").array(), // Should have these
+  concurrentEnrollment: text("concurrent_enrollment").array(), // Can take simultaneously
+  
+  // Course Attributes
+  gradeType: text("grade_type").default("letter"), // letter, pass_fail, credit_no_credit
+  repeatableCredits: integer("repeatable_credits").default(0), // Max credits if repeatable
+  hasLabComponent: boolean("has_lab_component").default(false),
+  hasFieldWork: boolean("has_field_work").default(false),
+  isWritingIntensive: boolean("is_writing_intensive").default(false),
+  isServiceLearning: boolean("is_service_learning").default(false),
+  
+  // Analytics and Metadata
+  totalEnrollments: integer("total_enrollments").default(0), // Historical total
+  averageGrade: decimal("average_grade", { precision: 3, scale: 2 }), // Historical average
+  completionRate: decimal("completion_rate", { precision: 5, scale: 4 }), // Success rate
+  lastReviewed: timestamp("last_reviewed"), // Last curriculum review date
+  
   // Administrative
   isActive: boolean("is_active").notNull().default(true),
   createdAt: timestamp("created_at").defaultNow(),
@@ -261,6 +296,213 @@ export const courses = pgTable("courses", {
 }, (table) => {
   return {
     uniqueCourseCodePerTenant: unique("unique_course_code_per_tenant").on(table.tenantId, table.courseCode, table.catalogYear),
+  };
+});
+
+// =============================================================================
+// ADVANCED COURSE CATALOG MODELS - NEW ENTITIES FOR ENHANCED FEATURES
+// =============================================================================
+
+// Instructors table - faculty and staff who teach courses
+export const instructors = pgTable("instructors", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => institutions.id),
+  
+  // Personal Information
+  firstName: text("first_name").notNull(),
+  lastName: text("last_name").notNull(),
+  email: text("email").notNull(),
+  title: text("title"), // Professor, Associate Professor, Assistant Professor, Lecturer
+  
+  // Professional Information
+  department: text("department").notNull(),
+  officeLocation: text("office_location"),
+  officeHours: jsonb("office_hours").default([]), // Array of day/time objects
+  phoneNumber: text("phone_number"),
+  biography: text("biography"),
+  
+  // Academic Credentials
+  degrees: jsonb("degrees").default([]), // Array of degree objects
+  specializations: text("specializations").array(),
+  researchInterests: text("research_interests").array(),
+  
+  // Teaching Information
+  coursesTeaching: text("courses_teaching").array(), // Current course codes
+  maximumCourseLoad: integer("maximum_course_load").default(4),
+  preferredSchedule: jsonb("preferred_schedule").default({}),
+  
+  // Contact and Availability
+  isActive: boolean("is_active").notNull().default(true),
+  availableForAdvising: boolean("available_for_advising").default(true),
+  profileImageUrl: text("profile_image_url"),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => {
+  return {
+    uniqueEmailPerTenant: unique("unique_instructor_email_per_tenant").on(table.tenantId, table.email),
+  };
+});
+
+// Course Sections - specific instances of courses with schedule and instructor
+export const courseSections = pgTable("course_sections", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => institutions.id),
+  courseId: varchar("course_id").notNull().references(() => courses.id),
+  instructorId: varchar("instructor_id").references(() => instructors.id),
+  
+  // Section Identity
+  sectionNumber: text("section_number").notNull(), // 001, 002, A, B, etc.
+  crn: text("crn"), // Course Reference Number (if used by institution)
+  
+  // Enrollment Management
+  maxEnrollment: integer("max_enrollment").notNull().default(25),
+  currentEnrollment: integer("current_enrollment").notNull().default(0),
+  waitlistSize: integer("waitlist_size").default(0),
+  
+  // Schedule Information
+  semester: text("semester").notNull(), // Fall 2024, Spring 2025, etc.
+  year: integer("year").notNull(),
+  meetingPattern: jsonb("meeting_pattern").notNull(), // Days, times, frequency
+  location: text("location"), // Room/building
+  
+  // Section Attributes
+  deliveryMode: text("delivery_mode").default("in_person"), // in_person, online, hybrid
+  specialNotes: text("special_notes"), // Section-specific notes
+  prerequisites: text("prerequisites").array(), // Section-specific prerequisites
+  
+  // Status
+  status: text("status").default("active"), // active, cancelled, full, waitlist_only
+  registrationStatus: text("registration_status").default("open"), // open, closed, restricted
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => {
+  return {
+    uniqueSectionPerCourse: unique("unique_section_per_course").on(table.courseId, table.sectionNumber, table.semester, table.year),
+  };
+});
+
+// Course Statistics - analytics and historical data
+export const courseStatistics = pgTable("course_statistics", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => institutions.id),
+  courseId: varchar("course_id").notNull().references(() => courses.id),
+  
+  // Time Period
+  academicTerm: text("academic_term").notNull(), // Fall 2024, Spring 2025
+  year: integer("year").notNull(),
+  
+  // Enrollment Statistics
+  totalSections: integer("total_sections").default(0),
+  totalEnrollment: integer("total_enrollment").default(0),
+  averageEnrollmentPerSection: decimal("avg_enrollment_per_section", { precision: 5, scale: 2 }),
+  capacityUtilization: decimal("capacity_utilization", { precision: 5, scale: 4 }), // Percentage
+  
+  // Academic Performance
+  gradeDistribution: jsonb("grade_distribution").default({}), // A, B, C, D, F counts
+  averageGpa: decimal("average_gpa", { precision: 3, scale: 2 }),
+  passRate: decimal("pass_rate", { precision: 5, scale: 4 }), // Percentage passing (A-D)
+  withdrawalRate: decimal("withdrawal_rate", { precision: 5, scale: 4 }),
+  
+  // Instructor Performance
+  averageInstructorRating: decimal("avg_instructor_rating", { precision: 3, scale: 2 }),
+  instructorRatingCount: integer("instructor_rating_count").default(0),
+  
+  // Course Difficulty Metrics
+  averageTimeToCompletion: decimal("avg_time_to_completion", { precision: 4, scale: 1 }), // weeks
+  averageStudyHoursPerWeek: decimal("avg_study_hours_per_week", { precision: 4, scale: 1 }),
+  difficultyRating: decimal("difficulty_rating", { precision: 3, scale: 2 }), // 1-5 scale
+  
+  // Metadata
+  lastCalculated: timestamp("last_calculated").defaultNow(),
+  sampleSize: integer("sample_size").default(0),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => {
+  return {
+    uniqueStatsPerCourseTerm: unique("unique_stats_per_course_term").on(table.courseId, table.academicTerm, table.year),
+  };
+});
+
+// Course Reviews - student feedback and ratings
+export const courseReviews = pgTable("course_reviews", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => institutions.id),
+  courseId: varchar("course_id").notNull().references(() => courses.id),
+  studentId: varchar("student_id").notNull().references(() => students.id),
+  instructorId: varchar("instructor_id").references(() => instructors.id),
+  sectionId: varchar("section_id").references(() => courseSections.id),
+  
+  // Review Content
+  overallRating: integer("overall_rating").notNull(), // 1-5 stars
+  difficultyRating: integer("difficulty_rating").notNull(), // 1-5 scale
+  workloadRating: integer("workload_rating").notNull(), // 1-5 scale
+  recommendationRating: integer("recommendation_rating").notNull(), // 1-5 scale
+  
+  // Written Reviews
+  reviewText: text("review_text"),
+  instructorFeedback: text("instructor_feedback"),
+  courseworkFeedback: text("coursework_feedback"),
+  
+  // Context Information
+  semesterTaken: text("semester_taken").notNull(),
+  yearTaken: integer("year_taken").notNull(),
+  gradeReceived: text("grade_received"),
+  attendancePattern: text("attendance_pattern"), // regular, occasional, minimal
+  
+  // Review Metadata
+  isVerifiedEnrollment: boolean("is_verified_enrollment").default(true),
+  helpfulVotes: integer("helpful_votes").default(0),
+  reportCount: integer("report_count").default(0),
+  isAnonymous: boolean("is_anonymous").default(false),
+  
+  // Moderation
+  isApproved: boolean("is_approved").default(true),
+  moderatedBy: varchar("moderated_by").references(() => users.id),
+  moderationNotes: text("moderation_notes"),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => {
+  return {
+    uniqueReviewPerStudentCourse: unique("unique_review_per_student_course").on(table.studentId, table.courseId, table.semesterTaken, table.yearTaken),
+  };
+});
+
+// Prerequisite Edges - explicit prerequisite relationships for graph analysis
+export const prerequisiteEdges = pgTable("prerequisite_edges", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => institutions.id),
+  
+  // Graph Relationship
+  fromCourseId: varchar("from_course_id").notNull().references(() => courses.id), // Prerequisite course
+  toCourseId: varchar("to_course_id").notNull().references(() => courses.id), // Course that requires prerequisite
+  
+  // Relationship Types
+  relationshipType: text("relationship_type").notNull(), // prerequisite, corequisite, recommended
+  strength: text("strength").default("required"), // required, recommended, suggested
+  
+  // Constraint Information
+  minimumGrade: text("minimum_grade"), // Minimum grade required in prerequisite
+  allowConcurrent: boolean("allow_concurrent").default(false), // Can be taken simultaneously
+  
+  // Conditional Logic
+  isAlternative: boolean("is_alternative").default(false), // Part of "either/or" group
+  alternativeGroup: text("alternative_group"), // Groups alternatives together
+  conditions: jsonb("conditions").default({}), // Additional conditions (credit level, etc.)
+  
+  // Metadata
+  catalogYear: text("catalog_year").notNull(),
+  lastVerified: timestamp("last_verified").defaultNow(),
+  isActive: boolean("is_active").notNull().default(true),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => {
+  return {
+    uniquePrereqEdge: unique("unique_prereq_edge").on(table.fromCourseId, table.toCourseId, table.relationshipType, table.catalogYear),
   };
 });
 
@@ -646,6 +888,118 @@ export const insertCourseSchema = createInsertSchema(courses).omit({
   clinicalHours: z.number().min(0).max(800).optional(), // Increased for student teaching (up to 800 hours)
   labHours: z.number().min(0).max(100).optional(),
   practicum: z.number().min(0).max(1).optional(),
+  // Enhanced Course Features validation
+  difficultyLevel: z.enum(["beginner", "intermediate", "advanced"]).optional(),
+  maxEnrollment: z.number().min(1).max(500).optional(),
+  availableSeats: z.number().min(0).max(500).optional(),
+  deliveryMode: z.enum(["in_person", "online", "hybrid"]).optional(),
+  gradeType: z.enum(["letter", "pass_fail", "credit_no_credit"]).optional(),
+  textbooks: z.array(z.object({
+    isbn: z.string(),
+    title: z.string(),
+    author: z.string(),
+    required: z.boolean(),
+  })).optional(),
+});
+
+// =============================================================================
+// ADVANCED COURSE CATALOG SCHEMAS - INSERT AND SELECT FOR NEW MODELS
+// =============================================================================
+
+// Instructor schemas
+export const insertInstructorSchema = createInsertSchema(instructors).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+}).extend({
+  title: z.enum(["Professor", "Associate Professor", "Assistant Professor", "Lecturer", "Instructor", "Adjunct", "Teaching Assistant"]).optional(),
+  maximumCourseLoad: z.number().min(1).max(10).optional(),
+  degrees: z.array(z.object({
+    degree: z.string(),
+    field: z.string(),
+    institution: z.string(),
+    year: z.number(),
+  })).optional(),
+  officeHours: z.array(z.object({
+    day: z.string(),
+    startTime: z.string(),
+    endTime: z.string(),
+    location: z.string().optional(),
+  })).optional(),
+});
+
+// Course Section schemas
+export const insertCourseSectionSchema = createInsertSchema(courseSections).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+}).extend({
+  maxEnrollment: z.number().min(1).max(500),
+  currentEnrollment: z.number().min(0),
+  deliveryMode: z.enum(["in_person", "online", "hybrid"]).optional(),
+  status: z.enum(["active", "cancelled", "full", "waitlist_only"]).optional(),
+  registrationStatus: z.enum(["open", "closed", "restricted"]).optional(),
+  meetingPattern: z.object({
+    days: z.array(z.string()),
+    startTime: z.string(),
+    endTime: z.string(),
+    frequency: z.enum(["weekly", "biweekly", "monthly"]).optional(),
+  }),
+});
+
+// Course Statistics schemas
+export const insertCourseStatisticsSchema = createInsertSchema(courseStatistics).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+  lastCalculated: true,
+}).extend({
+  gradeDistribution: z.object({
+    A: z.number().min(0),
+    B: z.number().min(0),
+    C: z.number().min(0),
+    D: z.number().min(0),
+    F: z.number().min(0),
+    W: z.number().min(0).optional(), // Withdrawals
+    I: z.number().min(0).optional(), // Incompletes
+  }),
+  averageGpa: z.number().min(0).max(4.0).optional(),
+  difficultyRating: z.number().min(1).max(5).optional(),
+  sampleSize: z.number().min(0),
+});
+
+// Course Review schemas
+export const insertCourseReviewSchema = createInsertSchema(courseReviews).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+  helpfulVotes: true,
+  reportCount: true,
+}).extend({
+  overallRating: z.number().min(1).max(5),
+  difficultyRating: z.number().min(1).max(5),
+  workloadRating: z.number().min(1).max(5),
+  recommendationRating: z.number().min(1).max(5),
+  reviewText: z.string().min(10).max(2000).optional(),
+  gradeReceived: z.enum(["A", "B", "C", "D", "F", "W", "I", "P", "NP"]).optional(),
+  attendancePattern: z.enum(["regular", "occasional", "minimal"]).optional(),
+});
+
+// Prerequisite Edge schemas
+export const insertPrerequisiteEdgeSchema = createInsertSchema(prerequisiteEdges).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+  lastVerified: true,
+}).extend({
+  relationshipType: z.enum(["prerequisite", "corequisite", "recommended"]),
+  strength: z.enum(["required", "recommended", "suggested"]).optional(),
+  minimumGrade: z.enum(["A", "B", "C", "D"]).optional(),
+  conditions: z.object({
+    creditLevel: z.enum(["lower", "upper", "graduate"]).optional(),
+    minCreditsCompleted: z.number().optional(),
+    majorRestriction: z.array(z.string()).optional(),
+  }).optional(),
 });
 
 // Updated degree requirement schema
@@ -725,6 +1079,139 @@ export type InsertStudentGamification = z.infer<typeof insertStudentGamification
 
 export type StudentAchievement = typeof studentAchievements.$inferSelect;
 export type InsertStudentAchievement = z.infer<typeof insertStudentAchievementSchema>;
+
+// =============================================================================
+// ADVANCED COURSE CATALOG TYPES - NEW MODELS FOR ENHANCED FEATURES
+// =============================================================================
+
+// Instructor types
+export type Instructor = typeof instructors.$inferSelect;
+export type InsertInstructor = z.infer<typeof insertInstructorSchema>;
+
+// Course Section types
+export type CourseSection = typeof courseSections.$inferSelect;
+export type InsertCourseSection = z.infer<typeof insertCourseSectionSchema>;
+
+// Course Statistics types
+export type CourseStatistics = typeof courseStatistics.$inferSelect;
+export type InsertCourseStatistics = z.infer<typeof insertCourseStatisticsSchema>;
+
+// Course Review types
+export type CourseReview = typeof courseReviews.$inferSelect;
+export type InsertCourseReview = z.infer<typeof insertCourseReviewSchema>;
+
+// Prerequisite Edge types
+export type PrerequisiteEdge = typeof prerequisiteEdges.$inferSelect;
+export type InsertPrerequisiteEdge = z.infer<typeof insertPrerequisiteEdgeSchema>;
+
+// Complex types for enhanced course catalog features
+export interface EnhancedCourseDetails extends Course {
+  instructor?: Instructor;
+  sections: CourseSection[];
+  statistics?: CourseStatistics;
+  reviews: CourseReview[];
+  prerequisitesCourses?: Course[]; // Resolved prerequisite course objects
+  averageRating?: number;
+  totalReviews: number;
+  enrollmentTrends?: Array<{
+    term: string;
+    enrollment: number;
+    capacity: number;
+  }>;
+}
+
+export interface CourseSearchFilters {
+  query?: string;
+  departments?: string[];
+  levels?: string[];
+  tags?: string[];
+  difficultyLevels?: ("beginner" | "intermediate" | "advanced")[];
+  deliveryModes?: ("in_person" | "online" | "hybrid")[];
+  creditRange?: {
+    min: number;
+    max: number;
+  };
+  availableSeatsOnly?: boolean;
+  hasLabComponent?: boolean;
+  isWritingIntensive?: boolean;
+  instructorId?: string;
+  catalogYear?: string;
+  minRating?: number;
+}
+
+export interface CourseSearchResult {
+  courses: EnhancedCourseDetails[];
+  totalCount: number;
+  facets: {
+    departments: Array<{ name: string; count: number }>;
+    levels: Array<{ name: string; count: number }>;
+    tags: Array<{ name: string; count: number }>;
+    difficultyLevels: Array<{ name: string; count: number }>;
+    deliveryModes: Array<{ name: string; count: number }>;
+  };
+}
+
+export interface CourseAutocompleteResult {
+  courses: Array<{
+    id: string;
+    courseCode: string;
+    title: string;
+    department: string;
+    creditValue: string;
+    difficultyLevel: string;
+  }>;
+}
+
+export interface PrerequisiteGraph {
+  nodes: Array<{
+    courseId: string;
+    courseCode: string;
+    title: string;
+    level: number; // Depth in prerequisite chain
+  }>;
+  edges: Array<{
+    fromCourseId: string;
+    toCourseId: string;
+    relationshipType: string;
+    strength: string;
+    minimumGrade?: string;
+  }>;
+}
+
+export interface CourseAnalytics {
+  courseId: string;
+  enrollmentStats: {
+    totalEnrollments: number;
+    averageEnrollmentPerTerm: number;
+    enrollmentTrend: "increasing" | "decreasing" | "stable";
+  };
+  performanceStats: {
+    averageGpa: number;
+    passRate: number;
+    withdrawalRate: number;
+    gradeDistribution: Record<string, number>;
+  };
+  reviewStats: {
+    totalReviews: number;
+    averageRating: number;
+    averageDifficulty: number;
+    averageWorkload: number;
+    recommendationRate: number;
+  };
+  instructorStats?: {
+    instructorName: string;
+    averageRating: number;
+    totalRatings: number;
+  };
+}
+
+export interface InstructorDetails extends Instructor {
+  currentCourses: Course[];
+  totalStudentsTeaching: number;
+  averageRating?: number;
+  totalRatings: number;
+  upcomingSections: CourseSection[];
+}
 
 // Multi-tenant and role types
 export type UserRole = "student" | "advisor" | "registrar" | "admin";

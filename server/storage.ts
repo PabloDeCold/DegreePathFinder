@@ -181,12 +181,82 @@ export interface IStorage {
   createStudent(student: InsertStudent): Promise<Student>;
   updateStudent(id: string, student: Partial<InsertStudent>): Promise<Student | undefined>;
   
-  // Courses
+  // Courses - Enhanced with new methods
   getCourse(id: string): Promise<Course | undefined>;
   getCourseByCode(courseCode: string): Promise<Course | undefined>;
   getAllCourses(): Promise<Course[]>;
   getCoursesByDepartment(department: string): Promise<Course[]>;
   createCourse(course: InsertCourse): Promise<Course>;
+  updateCourse(id: string, course: Partial<InsertCourse>): Promise<Course | undefined>;
+  
+  // Enhanced Course Queries
+  searchCourses(filters: CourseSearchFilters): Promise<CourseSearchResult>;
+  autocompleteCourses(query: string, limit?: number, tenantId?: string): Promise<CourseAutocompleteResult>;
+  getCourseDetails(courseId: string): Promise<EnhancedCourseDetails | undefined>;
+  getCoursesByTags(tags: string[]): Promise<Course[]>;
+  getCoursesByDifficulty(difficultyLevel: string): Promise<Course[]>;
+  getCoursesByInstructor(instructorId: string): Promise<Course[]>;
+  getCourseAnalytics(courseId: string): Promise<CourseAnalytics | undefined>;
+  getPrerequisiteGraph(courseId: string): Promise<PrerequisiteGraph>;
+  
+  // =============================================================================
+  // ADVANCED COURSE CATALOG STORAGE METHODS - NEW ENTITIES
+  // =============================================================================
+  
+  // Instructors
+  getInstructor(id: string): Promise<Instructor | undefined>;
+  getInstructorByEmail(email: string): Promise<Instructor | undefined>;
+  getAllInstructors(): Promise<Instructor[]>;
+  getInstructorsByDepartment(department: string): Promise<Instructor[]>;
+  createInstructor(instructor: InsertInstructor): Promise<Instructor>;
+  updateInstructor(id: string, instructor: Partial<InsertInstructor>): Promise<Instructor | undefined>;
+  getInstructorDetails(instructorId: string): Promise<InstructorDetails | undefined>;
+  
+  // Course Sections
+  getCourseSection(id: string): Promise<CourseSection | undefined>;
+  getCourseSectionsByCourse(courseId: string): Promise<CourseSection[]>;
+  getCourseSectionsByInstructor(instructorId: string): Promise<CourseSection[]>;
+  getCourseSectionsByTerm(semester: string, year: number): Promise<CourseSection[]>;
+  createCourseSection(section: InsertCourseSection): Promise<CourseSection>;
+  updateCourseSection(id: string, section: Partial<InsertCourseSection>): Promise<CourseSection | undefined>;
+  getAvailableSections(courseId: string, semester?: string): Promise<CourseSection[]>;
+  
+  // Course Statistics
+  getCourseStatistics(id: string): Promise<CourseStatistics | undefined>;
+  getCourseStatisticsByCourse(courseId: string): Promise<CourseStatistics[]>;
+  getCourseStatisticsByTerm(academicTerm: string, year: number): Promise<CourseStatistics[]>;
+  createCourseStatistics(statistics: InsertCourseStatistics): Promise<CourseStatistics>;
+  updateCourseStatistics(id: string, statistics: Partial<InsertCourseStatistics>): Promise<CourseStatistics | undefined>;
+  calculateCourseStatistics(courseId: string, academicTerm: string, year: number): Promise<CourseStatistics>;
+  
+  // Course Reviews
+  getCourseReview(id: string): Promise<CourseReview | undefined>;
+  getCourseReviewsByCourse(courseId: string): Promise<CourseReview[]>;
+  getCourseReviewsByStudent(studentId: string): Promise<CourseReview[]>;
+  getCourseReviewsByInstructor(instructorId: string): Promise<CourseReview[]>;
+  createCourseReview(review: InsertCourseReview): Promise<CourseReview>;
+  updateCourseReview(id: string, review: Partial<InsertCourseReview>): Promise<CourseReview | undefined>;
+  moderateCourseReview(reviewId: string, moderatedBy: string, approved: boolean, notes?: string): Promise<CourseReview | undefined>;
+  getAverageRatings(courseId: string): Promise<{
+    overallRating: number;
+    difficultyRating: number;
+    workloadRating: number;
+    recommendationRating: number;
+    totalReviews: number;
+  }>;
+  
+  // Prerequisite Edges
+  getPrerequisiteEdge(id: string): Promise<PrerequisiteEdge | undefined>;
+  getPrerequisiteEdgesByFromCourse(fromCourseId: string): Promise<PrerequisiteEdge[]>;
+  getPrerequisiteEdgesByToCourse(toCourseId: string): Promise<PrerequisiteEdge[]>;
+  createPrerequisiteEdge(edge: InsertPrerequisiteEdge): Promise<PrerequisiteEdge>;
+  updatePrerequisiteEdge(id: string, edge: Partial<InsertPrerequisiteEdge>): Promise<PrerequisiteEdge | undefined>;
+  deletePrerequisiteEdge(id: string): Promise<boolean>;
+  validatePrerequisites(studentId: string, courseId: string): Promise<{
+    hasAllPrerequisites: boolean;
+    missingPrerequisites: Course[];
+    warningPrerequisites: Course[];
+  }>;
   
   // Degree Requirements
   getDegreeRequirements(degreeLevel: string, major: string, concentration?: string): Promise<DegreeRequirement[]>;
@@ -664,6 +734,13 @@ export class MemStorage implements IStorage {
   private studentProgressSnapshots: Map<string, StudentProgressSnapshot>;
   private advisorStudentInteractions: Map<string, AdvisorStudentInteraction>;
 
+  // Enhanced Course Catalog Storage Maps - NEW ENTITIES
+  private instructors: Map<string, Instructor>;
+  private courseSections: Map<string, CourseSection>;
+  private courseStatistics: Map<string, CourseStatistics>;
+  private courseReviews: Map<string, CourseReview>;
+  private prerequisiteEdges: Map<string, PrerequisiteEdge>;
+
   constructor() {
     this.students = new Map();
     this.courses = new Map();
@@ -726,6 +803,13 @@ export class MemStorage implements IStorage {
     this.advisorAlerts = new Map();
     this.studentProgressSnapshots = new Map();
     this.advisorStudentInteractions = new Map();
+    
+    // Initialize Enhanced Course Catalog System Maps
+    this.instructors = new Map();
+    this.courseSections = new Map();
+    this.courseStatistics = new Map();
+    this.courseReviews = new Map();
+    this.prerequisiteEdges = new Map();
     
     // Initialize with mock data for business degree requirements
     this.initializeMockData();
@@ -1057,6 +1141,333 @@ export class MemStorage implements IStorage {
     };
     this.courses.set(id, course);
     return course;
+  }
+
+  async updateCourse(id: string, course: Partial<InsertCourse>): Promise<Course | undefined> {
+    const existingCourse = this.courses.get(id);
+    if (!existingCourse) {
+      return undefined;
+    }
+    
+    const updatedCourse: Course = {
+      ...existingCourse,
+      ...course,
+      id,
+      updatedAt: new Date(),
+    };
+    this.courses.set(id, updatedCourse);
+    return updatedCourse;
+  }
+
+  // Enhanced Course Queries
+  async searchCourses(filters: CourseSearchFilters): Promise<CourseSearchResult> {
+    let courses = Array.from(this.courses.values());
+    
+    // CRITICAL: Filter by tenantId first for security
+    if (filters.tenantId) {
+      courses = courses.filter(course => course.tenantId === filters.tenantId);
+    }
+    
+    // Apply filters
+    if (filters.query) {
+      const query = filters.query.toLowerCase();
+      courses = courses.filter(course => 
+        course.courseCode.toLowerCase().includes(query) ||
+        course.title.toLowerCase().includes(query) ||
+        course.description?.toLowerCase().includes(query) ||
+        course.department.toLowerCase().includes(query)
+      );
+    }
+    
+    if (filters.departments?.length) {
+      courses = courses.filter(course => filters.departments!.includes(course.department));
+    }
+    
+    if (filters.levels?.length) {
+      courses = courses.filter(course => filters.levels!.includes(course.level));
+    }
+    
+    if (filters.tags?.length) {
+      courses = courses.filter(course => 
+        course.tags?.some(tag => filters.tags!.includes(tag))
+      );
+    }
+    
+    if (filters.difficultyLevels?.length) {
+      courses = courses.filter(course => 
+        course.difficultyLevel && filters.difficultyLevels!.includes(course.difficultyLevel as any)
+      );
+    }
+    
+    if (filters.deliveryModes?.length) {
+      courses = courses.filter(course => 
+        course.deliveryMode && filters.deliveryModes!.includes(course.deliveryMode as any)
+      );
+    }
+    
+    if (filters.creditRange) {
+      courses = courses.filter(course => {
+        const creditValue = parseFloat(course.creditValue);
+        return creditValue >= filters.creditRange!.min && creditValue <= filters.creditRange!.max;
+      });
+    }
+    
+    if (filters.availableSeatsOnly) {
+      courses = courses.filter(course => (course.availableSeats || 0) > 0);
+    }
+    
+    if (filters.hasLabComponent) {
+      courses = courses.filter(course => (course.labHours || 0) > 0);
+    }
+    
+    if (filters.instructorId) {
+      const instructorSections = Array.from(this.courseSections.values())
+        .filter(section => section.instructorId === filters.instructorId);
+      const courseIds = new Set(instructorSections.map(section => section.courseId));
+      courses = courses.filter(course => courseIds.has(course.id));
+    }
+
+    // Build facets
+    const allDepartments = [...new Set(Array.from(this.courses.values()).map(c => c.department))];
+    const allLevels = [...new Set(Array.from(this.courses.values()).map(c => c.level))];
+    const allTags = [...new Set(Array.from(this.courses.values()).flatMap(c => c.tags || []))];
+    const allDifficultyLevels = [...new Set(Array.from(this.courses.values()).map(c => c.difficultyLevel).filter(Boolean))];
+    const allDeliveryModes = [...new Set(Array.from(this.courses.values()).map(c => c.deliveryMode).filter(Boolean))];
+
+    // Get enhanced course details for results
+    const enhancedCourses: EnhancedCourseDetails[] = [];
+    for (const course of courses) {
+      const sections = Array.from(this.courseSections.values()).filter(s => s.courseId === course.id);
+      const reviews = Array.from(this.courseReviews.values()).filter(r => r.courseId === course.id);
+      const statistics = Array.from(this.courseStatistics.values()).find(s => s.courseId === course.id);
+      
+      let instructor: Instructor | undefined;
+      if (sections.length > 0 && sections[0].instructorId) {
+        instructor = this.instructors.get(sections[0].instructorId);
+      }
+
+      const averageRating = reviews.length > 0 
+        ? reviews.reduce((sum, r) => sum + r.overallRating, 0) / reviews.length 
+        : 0;
+
+      enhancedCourses.push({
+        ...course,
+        instructor,
+        sections,
+        statistics,
+        reviews,
+        averageRating,
+        totalReviews: reviews.length,
+      });
+    }
+
+    return {
+      courses: enhancedCourses,
+      totalCount: courses.length,
+      facets: {
+        departments: allDepartments.map(dept => ({ 
+          name: dept, 
+          count: courses.filter(c => c.department === dept).length 
+        })),
+        levels: allLevels.map(level => ({ 
+          name: level, 
+          count: courses.filter(c => c.level === level).length 
+        })),
+        tags: allTags.map(tag => ({ 
+          name: tag, 
+          count: courses.filter(c => c.tags?.includes(tag)).length 
+        })),
+        difficultyLevels: allDifficultyLevels.map(level => ({ 
+          name: level, 
+          count: courses.filter(c => c.difficultyLevel === level).length 
+        })),
+        deliveryModes: allDeliveryModes.map(mode => ({ 
+          name: mode, 
+          count: courses.filter(c => c.deliveryMode === mode).length 
+        })),
+      }
+    };
+  }
+
+  async autocompleteCourses(query: string, limit: number = 10, tenantId?: string): Promise<CourseAutocompleteResult> {
+    const searchQuery = query.toLowerCase();
+    const matchingCourses = Array.from(this.courses.values())
+      .filter(course => {
+        // CRITICAL: Filter by tenantId first for security
+        if (tenantId && course.tenantId !== tenantId) {
+          return false;
+        }
+        return course.courseCode.toLowerCase().includes(searchQuery) ||
+               course.title.toLowerCase().includes(searchQuery) ||
+               course.department.toLowerCase().includes(searchQuery);
+      })
+      .slice(0, limit)
+      .map(course => ({
+        id: course.id,
+        courseCode: course.courseCode,
+        title: course.title,
+        department: course.department,
+        creditValue: course.creditValue,
+        difficultyLevel: course.difficultyLevel || "intermediate",
+      }));
+
+    return { courses: matchingCourses };
+  }
+
+  async getCourseDetails(courseId: string): Promise<EnhancedCourseDetails | undefined> {
+    const course = await this.getCourse(courseId);
+    if (!course) {
+      return undefined;
+    }
+
+    const sections = Array.from(this.courseSections.values()).filter(s => s.courseId === courseId);
+    const reviews = Array.from(this.courseReviews.values()).filter(r => r.courseId === courseId);
+    const statistics = Array.from(this.courseStatistics.values()).find(s => s.courseId === courseId);
+    
+    let instructor: Instructor | undefined;
+    if (sections.length > 0 && sections[0].instructorId) {
+      instructor = this.instructors.get(sections[0].instructorId);
+    }
+
+    // Get prerequisite course objects
+    const prerequisitesCourses: Course[] = [];
+    if (course.prerequisites) {
+      for (const prereqCode of course.prerequisites) {
+        const prereqCourse = Array.from(this.courses.values()).find(c => c.courseCode === prereqCode);
+        if (prereqCourse) {
+          prerequisitesCourses.push(prereqCourse);
+        }
+      }
+    }
+
+    const averageRating = reviews.length > 0 
+      ? reviews.reduce((sum, r) => sum + r.overallRating, 0) / reviews.length 
+      : 0;
+
+    return {
+      ...course,
+      instructor,
+      sections,
+      statistics,
+      reviews,
+      prerequisitesCourses,
+      averageRating,
+      totalReviews: reviews.length,
+    };
+  }
+
+  async getCoursesByTags(tags: string[]): Promise<Course[]> {
+    return Array.from(this.courses.values()).filter(course => 
+      course.tags?.some(tag => tags.includes(tag))
+    );
+  }
+
+  async getCoursesByDifficulty(difficultyLevel: string): Promise<Course[]> {
+    return Array.from(this.courses.values()).filter(course => 
+      course.difficultyLevel === difficultyLevel
+    );
+  }
+
+  async getCoursesByInstructor(instructorId: string): Promise<Course[]> {
+    const instructorSections = Array.from(this.courseSections.values())
+      .filter(section => section.instructorId === instructorId);
+    const courseIds = new Set(instructorSections.map(section => section.courseId));
+    return Array.from(this.courses.values()).filter(course => courseIds.has(course.id));
+  }
+
+  async getCourseAnalytics(courseId: string): Promise<CourseAnalytics | undefined> {
+    const course = await this.getCourse(courseId);
+    if (!course) {
+      return undefined;
+    }
+
+    const statistics = Array.from(this.courseStatistics.values()).filter(s => s.courseId === courseId);
+    const reviews = Array.from(this.courseReviews.values()).filter(r => r.courseId === courseId);
+    const sections = Array.from(this.courseSections.values()).filter(s => s.courseId === courseId);
+    
+    // Calculate enrollment stats
+    const totalEnrollments = statistics.reduce((sum, stat) => sum + (stat.totalEnrollment || 0), 0);
+    const avgEnrollmentPerTerm = statistics.length > 0 ? totalEnrollments / statistics.length : 0;
+    
+    // Calculate performance stats
+    const totalGpa = statistics.reduce((sum, stat) => sum + parseFloat(stat.averageGpa || "0"), 0);
+    const avgGpa = statistics.length > 0 ? totalGpa / statistics.length : 0;
+    const totalPassRate = statistics.reduce((sum, stat) => sum + parseFloat(stat.passRate || "0"), 0);
+    const avgPassRate = statistics.length > 0 ? totalPassRate / statistics.length : 0;
+    const totalWithdrawalRate = statistics.reduce((sum, stat) => sum + parseFloat(stat.withdrawalRate || "0"), 0);
+    const avgWithdrawalRate = statistics.length > 0 ? totalWithdrawalRate / statistics.length : 0;
+
+    // Calculate review stats
+    const totalReviews = reviews.length;
+    const avgRating = reviews.length > 0 ? reviews.reduce((sum, r) => sum + r.overallRating, 0) / reviews.length : 0;
+    const avgDifficulty = reviews.length > 0 ? reviews.reduce((sum, r) => sum + r.difficultyRating, 0) / reviews.length : 0;
+    const avgWorkload = reviews.length > 0 ? reviews.reduce((sum, r) => sum + r.workloadRating, 0) / reviews.length : 0;
+    const recommendationRate = reviews.length > 0 
+      ? reviews.filter(r => r.recommendationRating >= 4).length / reviews.length : 0;
+
+    return {
+      courseId,
+      enrollmentStats: {
+        totalEnrollments,
+        averageEnrollmentPerTerm: avgEnrollmentPerTerm,
+        enrollmentTrend: "stable" as const,
+      },
+      performanceStats: {
+        averageGpa: avgGpa,
+        passRate: avgPassRate,
+        withdrawalRate: avgWithdrawalRate,
+        gradeDistribution: statistics[0]?.gradeDistribution as Record<string, number> || {},
+      },
+      reviewStats: {
+        totalReviews,
+        averageRating: avgRating,
+        averageDifficulty: avgDifficulty,
+        averageWorkload: avgWorkload,
+        recommendationRate,
+      },
+    };
+  }
+
+  async getPrerequisiteGraph(courseId: string): Promise<PrerequisiteGraph> {
+    const nodes: Array<{ courseId: string; courseCode: string; title: string; level: number; }> = [];
+    const edges: Array<{ fromCourseId: string; toCourseId: string; relationshipType: string; strength: string; minimumGrade?: string; }> = [];
+    const visited = new Set<string>();
+    
+    const buildGraph = async (currentCourseId: string, level: number = 0) => {
+      if (visited.has(currentCourseId)) return;
+      visited.add(currentCourseId);
+      
+      const course = await this.getCourse(currentCourseId);
+      if (!course) return;
+      
+      nodes.push({
+        courseId: currentCourseId,
+        courseCode: course.courseCode,
+        title: course.title,
+        level
+      });
+      
+      // Get prerequisite edges for this course
+      const prereqEdges = Array.from(this.prerequisiteEdges.values())
+        .filter(edge => edge.toCourseId === currentCourseId);
+      
+      for (const edge of prereqEdges) {
+        edges.push({
+          fromCourseId: edge.fromCourseId,
+          toCourseId: edge.toCourseId,
+          relationshipType: edge.relationshipType,
+          strength: edge.strength || "required",
+          minimumGrade: edge.minimumGrade || undefined,
+        });
+        
+        // Recursively build graph for prerequisite courses
+        await buildGraph(edge.fromCourseId, level + 1);
+      }
+    };
+    
+    await buildGraph(courseId);
+    
+    return { nodes, edges };
   }
 
   // Degree Requirements

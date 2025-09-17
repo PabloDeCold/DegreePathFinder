@@ -227,7 +227,7 @@ async function requireStudentAccess(req: any, res: any, next: any) {
     
     // Additional validation: ensure student belongs to same tenant
     try {
-      const student = await storage.getStudentById(studentId);
+      const student = await storage.getStudentByStudentId(studentId);
       
       if (!student) {
         return res.status(404).json({ 
@@ -1534,6 +1534,267 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // =============================================================================
+  // ADVANCED COURSE CATALOG API ROUTES
+  // =============================================================================
+
+  // GET /api/courses/search - Advanced course search with filters and pagination
+  app.get("/api/courses/search", requireAuthentication, requireTenantAccess, async (req, res) => {
+    try {
+      const authContext = (req as any).authContext;
+      
+      // Rate limiting for search requests
+      if (!checkRateLimit(`course-search-${authContext.userId}`, 50, 300000)) {
+        return res.status(429).json({ error: "Too many search requests. Please try again later." });
+      }
+      
+      // Build search filters from query parameters
+      const filters: any = {
+        tenantId: authContext.tenantId, // Enforce tenant isolation
+        query: req.query.q as string,
+        departments: req.query.departments ? (req.query.departments as string).split(',') : undefined,
+        levels: req.query.levels ? (req.query.levels as string).split(',') : undefined,
+        tags: req.query.tags ? (req.query.tags as string).split(',') : undefined,
+        difficultyLevels: req.query.difficultyLevels ? (req.query.difficultyLevels as string).split(',') : undefined,
+        deliveryModes: req.query.deliveryModes ? (req.query.deliveryModes as string).split(',') : undefined,
+        availableSeatsOnly: req.query.availableSeatsOnly === 'true',
+        hasLabComponent: req.query.hasLabComponent === 'true',
+        isWritingIntensive: req.query.isWritingIntensive === 'true',
+        instructorId: req.query.instructorId as string,
+        catalogYear: req.query.catalogYear as string,
+        minRating: req.query.minRating ? parseFloat(req.query.minRating as string) : undefined,
+      };
+      
+      // Handle credit range
+      if (req.query.minCredits || req.query.maxCredits) {
+        filters.creditRange = {
+          min: req.query.minCredits ? parseFloat(req.query.minCredits as string) : 0,
+          max: req.query.maxCredits ? parseFloat(req.query.maxCredits as string) : 30,
+        };
+      }
+      
+      // Pagination parameters
+      const page = Math.max(1, parseInt(req.query.page as string) || 1);
+      const limit = Math.min(50, Math.max(1, parseInt(req.query.limit as string) || 20));
+      const offset = (page - 1) * limit;
+      
+      // Add pagination to filters
+      filters.page = page;
+      filters.limit = limit;
+      filters.offset = offset;
+      
+      const searchResult = await storage.searchCourses(filters);
+      
+      res.json({
+        success: true,
+        data: searchResult.courses,
+        pagination: {
+          page,
+          limit,
+          total: searchResult.totalCount,
+          totalPages: Math.ceil(searchResult.totalCount / limit),
+        },
+        facets: searchResult.facets,
+      });
+    } catch (error) {
+      console.error("Error searching courses:", error);
+      
+      if (error instanceof Error) {
+        return res.status(500).json({ 
+          error: "Failed to search courses", 
+          message: error.message 
+        });
+      }
+      
+      res.status(500).json({ error: "Failed to search courses" });
+    }
+  });
+
+  // GET /api/courses/autocomplete - Smart search suggestions
+  app.get("/api/courses/autocomplete", requireAuthentication, requireTenantAccess, async (req, res) => {
+    try {
+      const authContext = (req as any).authContext;
+      const query = req.query.q as string;
+      const limit = Math.min(20, Math.max(1, parseInt(req.query.limit as string) || 10));
+      
+      // Rate limiting for autocomplete requests
+      if (!checkRateLimit(`course-autocomplete-${authContext.userId}`, 100, 300000)) {
+        return res.status(429).json({ error: "Too many autocomplete requests. Please try again later." });
+      }
+      
+      if (!query || query.length < 1) {
+        return res.status(400).json({ error: "Query parameter 'q' is required and must be at least 1 character" });
+      }
+      
+      if (query.length > 100) {
+        return res.status(400).json({ error: "Query parameter 'q' must be less than 100 characters" });
+      }
+      
+      // Add tenant filter to autocomplete query  
+      const result = await storage.autocompleteCourses(query, limit, authContext.tenantId);
+      
+      res.json({
+        success: true,
+        suggestions: result.courses,
+        query,
+        limit,
+      });
+    } catch (error) {
+      console.error("Error in course autocomplete:", error);
+      
+      if (error instanceof Error) {
+        return res.status(500).json({ 
+          error: "Failed to get autocomplete suggestions", 
+          message: error.message 
+        });
+      }
+      
+      res.status(500).json({ error: "Failed to get autocomplete suggestions" });
+    }
+  });
+
+  // GET /api/courses/:id/details - Comprehensive course information
+  app.get("/api/courses/:id/details", requireAuthentication, requireTenantAccess, async (req, res) => {
+    try {
+      const authContext = (req as any).authContext;
+      const { id } = req.params;
+      
+      // Rate limiting for course details requests
+      if (!checkRateLimit(`course-details-${authContext.userId}`, 100, 300000)) {
+        return res.status(429).json({ error: "Too many course details requests. Please try again later." });
+      }
+      
+      if (!id || typeof id !== 'string' || id.length > 100) {
+        return res.status(400).json({ error: "Invalid course ID format" });
+      }
+      
+      const courseDetails = await storage.getCourseDetails(id);
+      
+      if (!courseDetails) {
+        return res.status(404).json({ error: "Course not found" });
+      }
+      
+      // Verify tenant access - course should belong to same tenant
+      if (courseDetails.tenantId !== authContext.tenantId) {
+        return res.status(403).json({ error: "Access denied - course belongs to different institution" });
+      }
+      
+      res.json({
+        success: true,
+        course: courseDetails,
+      });
+    } catch (error) {
+      console.error("Error fetching course details:", error);
+      
+      if (error instanceof Error) {
+        return res.status(500).json({ 
+          error: "Failed to fetch course details", 
+          message: error.message 
+        });
+      }
+      
+      res.status(500).json({ error: "Failed to fetch course details" });
+    }
+  });
+
+  // GET /api/courses/:id/analytics - Course enrollment stats and grade distributions
+  app.get("/api/courses/:id/analytics", requireAuthentication, requirePermission(['read:course_analytics', 'read:institutional_data']), async (req, res) => {
+    try {
+      const authContext = (req as any).authContext;
+      const { id } = req.params;
+      
+      // Rate limiting for analytics requests (more restrictive)
+      if (!checkRateLimit(`course-analytics-${authContext.userId}`, 30, 600000)) {
+        return res.status(429).json({ error: "Too many analytics requests. Please try again later." });
+      }
+      
+      if (!id || typeof id !== 'string' || id.length > 100) {
+        return res.status(400).json({ error: "Invalid course ID format" });
+      }
+      
+      // Verify course exists and belongs to tenant
+      const course = await storage.getCourse(id);
+      if (!course) {
+        return res.status(404).json({ error: "Course not found" });
+      }
+      
+      if (course.tenantId !== authContext.tenantId) {
+        return res.status(403).json({ error: "Access denied - course belongs to different institution" });
+      }
+      
+      const analytics = await storage.getCourseAnalytics(id);
+      
+      if (!analytics) {
+        return res.status(404).json({ error: "Course analytics not available" });
+      }
+      
+      res.json({
+        success: true,
+        analytics,
+        courseId: id,
+        courseCode: course.courseCode,
+      });
+    } catch (error) {
+      console.error("Error fetching course analytics:", error);
+      
+      if (error instanceof Error) {
+        return res.status(500).json({ 
+          error: "Failed to fetch course analytics", 
+          message: error.message 
+        });
+      }
+      
+      res.status(500).json({ error: "Failed to fetch course analytics" });
+    }
+  });
+
+  // GET /api/courses/:id/prereqs - Prerequisite relationships and graph
+  app.get("/api/courses/:id/prereqs", requireAuthentication, requireTenantAccess, async (req, res) => {
+    try {
+      const authContext = (req as any).authContext;
+      const { id } = req.params;
+      
+      // Rate limiting for prerequisite requests
+      if (!checkRateLimit(`course-prereqs-${authContext.userId}`, 50, 300000)) {
+        return res.status(429).json({ error: "Too many prerequisite requests. Please try again later." });
+      }
+      
+      if (!id || typeof id !== 'string' || id.length > 100) {
+        return res.status(400).json({ error: "Invalid course ID format" });
+      }
+      
+      // Verify course exists and belongs to tenant
+      const course = await storage.getCourse(id);
+      if (!course) {
+        return res.status(404).json({ error: "Course not found" });
+      }
+      
+      if (course.tenantId !== authContext.tenantId) {
+        return res.status(403).json({ error: "Access denied - course belongs to different institution" });
+      }
+      
+      const prerequisiteGraph = await storage.getPrerequisiteGraph(id);
+      
+      res.json({
+        success: true,
+        courseId: id,
+        courseCode: course.courseCode,
+        prerequisiteGraph,
+      });
+    } catch (error) {
+      console.error("Error fetching course prerequisites:", error);
+      
+      if (error instanceof Error) {
+        return res.status(500).json({ 
+          error: "Failed to fetch course prerequisites", 
+          message: error.message 
+        });
+      }
+      
+      res.status(500).json({ error: "Failed to fetch course prerequisites" });
+    }
+  });
+
   // POST /api/what-if - Run What-If analysis
   app.post("/api/what-if", async (req, res) => {
     try {
@@ -2233,7 +2494,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       // Get student context
-      const student = await storage.getStudentById(studentId);
+      const student = await storage.getStudentByStudentId(studentId);
       if (!student) {
         return res.status(404).json({ error: "Student not found" });
       }
