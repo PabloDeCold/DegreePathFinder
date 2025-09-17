@@ -111,7 +111,7 @@ export default function CourseCard({
               )}
             </div>
             
-            <h4 className="font-medium text-sm text-foreground mb-2 leading-tight break-words" data-testid={`text-course-title-${course.courseCode}`}>
+            <h4 className="font-medium text-sm text-foreground mb-2 leading-tight break-words [overflow-wrap:anywhere] min-w-0 max-w-full" data-testid={`text-course-title-${course.courseCode}`}>
               {course.title}
             </h4>
             
@@ -167,7 +167,7 @@ export default function CourseCard({
             </div>
             
             {/* Department Badge and Level */}
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Badge 
                   variant="outline" 
@@ -207,9 +207,16 @@ export default function CourseCard({
             {/* Prerequisites */}
             {course.prerequisites && course.prerequisites.length > 0 && (
               <div className="mt-3 pt-3 border-t border-border/50">
-                <p className="text-sm text-muted-foreground leading-normal break-words">
-                  <span className="font-medium text-foreground">Prerequisites:</span> {course.prerequisites.join(', ')}
-                </p>
+                <div className="text-sm">
+                  <span className="font-medium text-foreground mb-1 block">Prerequisites:</span>
+                  <div className="flex flex-wrap gap-1">
+                    {course.prerequisites.map((prereq, idx) => (
+                      <Badge key={idx} variant="outline" className="text-xs px-2 py-1 max-w-full break-words [overflow-wrap:anywhere]">
+                        {prereq}
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
               </div>
             )}
           </div>

@@ -499,13 +499,13 @@ export function CourseRecommendationCard({
               <div key={index} className="border rounded-lg p-4 min-w-0 overflow-hidden">
                 <div className="space-y-3">
                   <div className="flex flex-col gap-2">
-                    <div className="flex items-start justify-between gap-2">
-                      <h4 className="font-semibold text-sm leading-tight flex-1 min-w-0 break-words">{rec.courseCode}: {rec.courseName}</h4>
+                    <div className="flex flex-wrap items-start gap-2">
+                      <h4 className="font-semibold text-sm leading-tight flex-1 min-w-0 max-w-full break-words [overflow-wrap:anywhere]">{rec.courseCode}: {rec.courseName}</h4>
                       <Badge variant={rec.priority === "high" ? "default" : rec.priority === "medium" ? "secondary" : "outline"} className="shrink-0 text-xs">
                         {rec.priority}
                       </Badge>
                     </div>
-                    <p className="text-sm text-muted-foreground leading-normal break-words">{rec.reason}</p>
+                    <p className="text-sm text-muted-foreground leading-normal break-words [overflow-wrap:anywhere] min-w-0 max-w-full">{rec.reason}</p>
                   </div>
                   
                   {rec.prerequisites.length > 0 && (
