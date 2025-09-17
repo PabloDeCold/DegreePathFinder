@@ -11,10 +11,7 @@ export default function Courses() {
   // Use the same student ID as other pages for consistency
   const studentId = "fc376996-defd-419b-8260-1e7bc3db4749";
 
-  // Fetch courses from API
-  const { data: courses = [], isLoading } = useQuery<Course[]>({
-    queryKey: ["/api/courses"],
-  });
+  // Remove basic courses fetch - CourseTable now handles its own data fetching with advanced search
 
   // Fetch student data for AI context
   const { data: student } = useQuery({
@@ -50,13 +47,7 @@ export default function Courses() {
       ) || []
     : [];
 
-  if (isLoading) {
-    return (
-      <div className="p-6 flex items-center justify-center">
-        <div className="text-lg">Loading courses...</div>
-      </div>
-    );
-  }
+  // Remove page-level loading state - CourseTable handles its own loading
 
   return (
     <div className="container mx-auto p-6 space-y-6" data-testid="page-courses">
@@ -65,7 +56,7 @@ export default function Courses() {
         <div>
           <h1 className="text-3xl font-bold gradient-text">Course Catalog</h1>
           <p className="text-muted-foreground">
-            Browse courses with AI-powered recommendations
+            Advanced search with smart autocomplete, filtering, and AI-powered recommendations
           </p>
         </div>
         <Badge variant="secondary" className="gap-1">
@@ -101,10 +92,10 @@ export default function Courses() {
             </CardHeader>
             <CardContent className="p-0">
               <CourseTable 
-                courses={courses}
                 enrollments={enrollments}
                 onAddCourse={handleAddCourse}
                 showActions={true}
+                enableAdvancedSearch={true}
               />
             </CardContent>
           </Card>
