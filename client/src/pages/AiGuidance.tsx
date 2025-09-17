@@ -4,7 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Bot, Brain, Target, Lightbulb, BookOpen, GraduationCap } from "lucide-react";
+import { Bot, Brain, Target, Lightbulb, BookOpen, GraduationCap, TrendingUp, Users, Briefcase, MapPin, DollarSign } from "lucide-react";
 import { queryClient } from "@/lib/queryClient";
 
 export default function AiGuidancePage() {
@@ -100,7 +100,7 @@ export default function AiGuidancePage() {
 
       {/* Main Content */}
       <Tabs defaultValue="chat" className="space-y-6">
-        <TabsList className="grid w-full grid-cols-3">
+        <TabsList className="grid w-full grid-cols-4">
           <TabsTrigger value="chat" className="gap-2" data-testid="tab-chat">
             <Bot className="w-4 h-4" />
             AI Chat
@@ -108,6 +108,10 @@ export default function AiGuidancePage() {
           <TabsTrigger value="courses" className="gap-2" data-testid="tab-courses">
             <Target className="w-4 h-4" />
             Course Recommendations
+          </TabsTrigger>
+          <TabsTrigger value="career" className="gap-2" data-testid="tab-career">
+            <TrendingUp className="w-4 h-4" />
+            Career Insights
           </TabsTrigger>
           <TabsTrigger value="resources" className="gap-2" data-testid="tab-resources">
             <Lightbulb className="w-4 h-4" />
@@ -199,6 +203,190 @@ export default function AiGuidancePage() {
           </Card>
         </TabsContent>
 
+        {/* Career Insights Tab */}
+        <TabsContent value="career" className="space-y-4">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Briefcase className="w-5 h-5 text-primary" />
+                  Career Path Explorer
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-4">
+                  <p className="text-sm text-muted-foreground">
+                    Explore career opportunities and pathways in your field with AI-powered insights.
+                  </p>
+                  
+                  <AiGuidance 
+                    studentId={studentId}
+                    variant="embedded"
+                    initialQuestion="What career paths are available for my major and what do they typically involve?"
+                    context={studentContext}
+                  />
+                </div>
+              </CardContent>
+            </Card>
+            
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <TrendingUp className="w-5 h-5 text-primary" />
+                  Industry & Market Analysis
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-4">
+                  <p className="text-sm text-muted-foreground">
+                    Get real-time insights on job market trends, salary outlooks, and industry demands.
+                  </p>
+                  
+                  <AiGuidance 
+                    studentId={studentId}
+                    variant="embedded"
+                    initialQuestion="What are the current job market trends and salary expectations for my field?"
+                    context={studentContext}
+                  />
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Users className="w-5 h-5 text-primary" />
+                  Professional Development
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-4">
+                  <p className="text-sm text-muted-foreground">
+                    Build essential skills and credentials for career success.
+                  </p>
+                  
+                  <AiGuidance 
+                    studentId={studentId}
+                    variant="embedded"
+                    initialQuestion="What skills and certifications should I develop to advance my career prospects?"
+                    context={studentContext}
+                  />
+                </div>
+              </CardContent>
+            </Card>
+            
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <MapPin className="w-5 h-5 text-primary" />
+                  Networking & Opportunities
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-4">
+                  <p className="text-sm text-muted-foreground">
+                    Discover networking strategies, internship opportunities, and industry connections.
+                  </p>
+                  
+                  <AiGuidance 
+                    studentId={studentId}
+                    variant="embedded"
+                    initialQuestion="How can I build professional networks and find relevant internship opportunities?"
+                    context={studentContext}
+                  />
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Career Planning Questions */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Career Planning Questions</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                {[
+                  "What career opportunities are available in my field?",
+                  "What skills are most in-demand for my major?",
+                  "How can I build a competitive professional portfolio?",
+                  "What internships align with my career goals?",
+                  "What's the salary outlook for my degree path?",
+                  "How do I transition between related career fields?",
+                  "What professional certifications should I pursue?",
+                  "How can I gain experience while still in school?",
+                  "What entry-level positions should I target?"
+                ].map((question, index) => (
+                  <Button
+                    key={index}
+                    variant="outline"
+                    size="sm"
+                    className="h-auto p-3 text-left justify-start text-wrap"
+                    onClick={() => {
+                      // Switch to chat tab and populate question
+                      const chatTab = document.querySelector('[data-testid="tab-chat"]') as HTMLElement;
+                      chatTab?.click();
+                      setTimeout(() => {
+                        const input = document.querySelector('[data-testid="input-ai-chat"]') as HTMLInputElement;
+                        if (input) {
+                          input.value = question;
+                          input.focus();
+                        }
+                      }, 100);
+                    }}
+                    data-testid={`button-career-question-${index}`}
+                  >
+                    {question}
+                  </Button>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Industry Insights */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <DollarSign className="w-5 h-5 text-primary" />
+                Salary & Industry Insights
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-4">
+                <p className="text-sm text-muted-foreground">
+                  Get up-to-date information about compensation trends, industry growth, and career progression opportunities.
+                </p>
+                
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div className="text-center p-4 border rounded-lg">
+                    <TrendingUp className="w-8 h-8 mx-auto mb-2 text-primary" />
+                    <div className="text-sm font-medium">Market Trends</div>
+                    <div className="text-xs text-muted-foreground">Industry growth analysis</div>
+                  </div>
+                  <div className="text-center p-4 border rounded-lg">
+                    <DollarSign className="w-8 h-8 mx-auto mb-2 text-primary" />
+                    <div className="text-sm font-medium">Salary Insights</div>
+                    <div className="text-xs text-muted-foreground">Compensation benchmarks</div>
+                  </div>
+                  <div className="text-center p-4 border rounded-lg">
+                    <Briefcase className="w-8 h-8 mx-auto mb-2 text-primary" />
+                    <div className="text-sm font-medium">Career Paths</div>
+                    <div className="text-xs text-muted-foreground">Progression opportunities</div>
+                  </div>
+                </div>
+
+                <AiGuidance 
+                  studentId={studentId}
+                  variant="embedded"
+                  initialQuestion="What are the current salary ranges and career progression opportunities in my field?"
+                  context={studentContext}
+                />
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
 
         {/* Study Resources Tab */}
         <TabsContent value="resources" className="space-y-4">
