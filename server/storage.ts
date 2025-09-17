@@ -1455,8 +1455,18 @@ export class MemStorage implements IStorage {
     const userSession: UserSession = {
       ...session,
       id,
+      isActive: session.isActive ?? true,
       createdAt: new Date(),
       updatedAt: new Date(),
+      tenantId: session.tenantId,
+      userId: session.userId,
+      lastActivity: session.lastActivity || null,
+      ipAddress: session.ipAddress || null,
+      userAgent: session.userAgent || null,
+      sessionToken: session.sessionToken,
+      expiresAt: session.expiresAt,
+      refreshToken: session.refreshToken || null,
+      refreshExpiresAt: session.refreshExpiresAt || null
     };
     this.userSessions.set(id, userSession);
     return userSession;
@@ -1475,7 +1485,13 @@ export class MemStorage implements IStorage {
     const blacklistedToken: TokenBlacklist = {
       ...tokenEntry,
       id,
+      userId: tokenEntry.userId || null,
+      reason: tokenEntry.reason || "Manual blacklist",
+      jti: tokenEntry.jti || null,
       createdAt: new Date(),
+      tenantId: tokenEntry.tenantId,
+      tokenHash: tokenEntry.tokenHash,
+      originalExpiry: tokenEntry.originalExpiry
     };
     this.tokenBlacklist.set(tokenEntry.tokenHash, blacklistedToken);
     return blacklistedToken;
@@ -1538,9 +1554,24 @@ export class MemStorage implements IStorage {
   async logStudentRecordAccess(accessLog: InsertStudentRecordAccessHistory): Promise<StudentRecordAccessHistory> {
     const id = randomUUID();
     const logEntry: StudentRecordAccessHistory = {
-      ...accessLog,
       id,
-      createdAt: new Date(),
+      tenantId: accessLog.tenantId,
+      studentId: accessLog.studentId,
+      sessionId: accessLog.sessionId,
+      accessDate: accessLog.accessDate,
+      recordsAccessed: accessLog.recordsAccessed,
+      accessMethod: accessLog.accessMethod,
+      ipAddress: accessLog.ipAddress,
+      userAgent: accessLog.userAgent,
+      accessReason: accessLog.accessReason || null,
+      ferpaAuthorized: accessLog.ferpaAuthorized ?? true,
+      consentOnFile: accessLog.consentOnFile ?? true,
+      requestedBy: accessLog.requestedBy || null,
+      approvedBy: accessLog.approvedBy || null,
+      durationAccessed: accessLog.durationAccessed || null,
+      recordsDownloaded: accessLog.recordsDownloaded ?? false,
+      complianceNotes: accessLog.complianceNotes || null,
+      auditTrail: accessLog.auditTrail || null
     };
     this.studentRecordAccessHistory.set(id, logEntry);
     return logEntry;
@@ -1733,6 +1764,12 @@ export class MemStorage implements IStorage {
       courseType: insertCourse.courseType || "standard",
       specialRequirements: insertCourse.specialRequirements || null,
       creditValue: (insertCourse.creditValue || insertCourse.creditHours || 3).toString(),
+      tags: insertCourse.tags || null,
+      workloadCategory: insertCourse.workloadCategory || "standard",
+      difficultyRating: insertCourse.difficultyRating || null,
+      averageRating: insertCourse.averageRating || null,
+      reviewCount: insertCourse.reviewCount || 0,
+      lastReviewed: insertCourse.lastReviewed || null,
       creditSystem: insertCourse.creditSystem || "credit_hours",
       isActive: insertCourse.isActive ?? true,
       createdAt: new Date(),
@@ -1870,12 +1907,12 @@ export class MemStorage implements IStorage {
       courses = courses.filter(course => courseIds.has(course.id));
     }
 
-    // Build facets
-    const allDepartments = [...new Set(Array.from(this.courses.values()).map(c => c.department))];
-    const allLevels = [...new Set(Array.from(this.courses.values()).map(c => c.level))];
-    const allTags = [...new Set(Array.from(this.courses.values()).flatMap(c => c.tags || []))];
-    const allDifficultyLevels = [...new Set(Array.from(this.courses.values()).map(c => c.difficultyLevel).filter(Boolean))];
-    const allDeliveryModes = [...new Set(Array.from(this.courses.values()).map(c => c.deliveryMode).filter(Boolean))];
+    // Build facets using Array.from for Set compatibility
+    const allDepartments = Array.from(new Set(Array.from(this.courses.values()).map(c => c.department)));
+    const allLevels = Array.from(new Set(Array.from(this.courses.values()).map(c => c.level)));
+    const allTags = Array.from(new Set(Array.from(this.courses.values()).flatMap(c => c.tags || [])));
+    const allDifficultyLevels = Array.from(new Set(Array.from(this.courses.values()).map(c => c.difficultyLevel).filter(Boolean)));
+    const allDeliveryModes = Array.from(new Set(Array.from(this.courses.values()).map(c => c.deliveryMode).filter(Boolean)));
 
     // Get enhanced course details for results
     const enhancedCourses: EnhancedCourseDetails[] = [];
