@@ -108,27 +108,6 @@ const toolsMenuItems = [
   },
 ];
 
-// Quick AI actions
-const quickAiActions = [
-  {
-    title: "Course Recommendations",
-    action: () => window.location.href = '/ai-guidance?tab=courses',
-    icon: Target,
-    description: "AI-powered course suggestions"
-  },
-  {
-    title: "Career Insights",
-    action: () => window.location.href = '/ai-guidance?tab=career', 
-    icon: TrendingUp,
-    description: "Job market analysis"
-  },
-  {
-    title: "Smart Planning",
-    action: () => window.location.href = '/planning?tab=ai-assistant',
-    icon: Sparkles,
-    description: "AI course sequencing"
-  },
-];
 
 export function AppSidebar() {
   const [location] = useLocation();
@@ -204,33 +183,6 @@ export function AppSidebar() {
           </SidebarGroupContent>
         </SidebarGroup>
 
-        {/* Quick AI Actions */}
-        <SidebarGroup>
-          <SidebarGroupLabel className="flex items-center gap-2">
-            <Lightbulb className="w-4 h-4 text-primary" />
-            Quick AI Actions
-          </SidebarGroupLabel>
-          <SidebarGroupContent>
-            <div className="space-y-2 px-2">
-              {quickAiActions.map((action) => (
-                <Button
-                  key={action.title}
-                  variant="ghost"
-                  size="sm"
-                  onClick={action.action}
-                  className="w-full justify-start gap-2 h-auto p-2 hover-elevate"
-                  data-testid={`quick-ai-${action.title.toLowerCase().replace(' ', '-')}`}
-                >
-                  <action.icon className="w-4 h-4 text-primary shrink-0" />
-                  <div className="text-left overflow-hidden">
-                    <div className="text-sm font-medium truncate">{action.title}</div>
-                    <div className="text-xs text-muted-foreground truncate">{action.description}</div>
-                  </div>
-                </Button>
-              ))}
-            </div>
-          </SidebarGroupContent>
-        </SidebarGroup>
 
         {/* Academic Tools */}
         <SidebarGroup>
