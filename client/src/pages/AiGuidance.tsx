@@ -118,12 +118,6 @@ export default function AiGuidancePage() {
         {/* AI Chat Tab */}
         <TabsContent value="chat" className="space-y-4">
           <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Bot className="w-5 h-5 text-primary" />
-                Academic AI Assistant
-              </CardTitle>
-            </CardHeader>
             <CardContent className="p-0">
               <div className="h-[600px]">
                 <AiGuidance 
