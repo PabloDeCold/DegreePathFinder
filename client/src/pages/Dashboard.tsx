@@ -45,7 +45,7 @@ export default function Dashboard() {
     ...QueryConfigs.progress,
     showToastOnError: true,
     errorTitle: "Failed to load gamification data",
-    emptyDataCheck: (data) => !data || data.totalXp === 0
+    emptyDataCheck: (data) => !data || data.xp === 0
   });
 
   // Fetch achievements for the student using standardized query
@@ -213,7 +213,7 @@ export default function Dashboard() {
               </p>
               
               <AiGuidance
-                studentId={mockStudentId}
+                studentId={studentId}
                 variant="compact"
                 context={studentQuery.data && typeof studentQuery.data === 'object' && 'major' in studentQuery.data && 'degreeLevel' in studentQuery.data ? {
                   major: studentQuery.data.major as string,
