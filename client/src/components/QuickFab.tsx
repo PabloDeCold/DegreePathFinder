@@ -290,35 +290,3 @@ export function QuickFab({ className }: QuickFabProps) {
   );
 }
 
-// Helper hook for long press functionality
-function useLongPress() {
-  // This could be expanded if needed for more complex long press interactions
-  return {
-    onTouchStart: (callback: () => void) => {
-      let timeout: NodeJS.Timeout;
-      return {
-        onTouchStart: () => {
-          timeout = setTimeout(callback, 500);
-        },
-        onTouchEnd: () => {
-          clearTimeout(timeout);
-        },
-        onTouchMove: () => {
-          clearTimeout(timeout);
-        },
-      };
-    }
-  };
-}
-
-// Extend Button props to include onLongPress
-declare module "@/components/ui/button" {
-  interface ButtonProps {
-    onLongPress?: () => void;
-  }
-}
-
-// Add long press support to Button component
-const originalButton = Button;
-// @ts-ignore - We're extending the Button component
-Button.displayName = "Button";

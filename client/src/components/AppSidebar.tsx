@@ -3,7 +3,7 @@ import {
   Clock, Calculator, Upload, FileUp, Bot, Users, UserCheck, Library, 
   ArrowLeftRight, ChevronRight, FolderOpen, Target, Brain, Search, 
   BarChart3, Shield, Sparkles, BookOpenCheck, FileStack, Zap, Star,
-  Building2, Cog
+  Building2, Cog, AlertCircle, CheckCircle2, Clock4
 } from "lucide-react";
 import {
   Sidebar,
@@ -17,9 +17,11 @@ import {
   SidebarHeader,
 } from "@/components/ui/sidebar";
 import { Badge } from "@/components/ui/badge";
+import { Progress } from "@/components/ui/progress";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { useLocation } from "wouter";
 import { useState } from "react";
+import { useStudentProgress } from "@/hooks/use-student-progress";
 
 // Student Dashboard (Primary Navigation)
 const studentDashboard = [
@@ -168,6 +170,9 @@ export function AppSidebar() {
   const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({
     records: false,
   });
+  
+  // Fetch student progress data for indicators
+  const { navigationProgress, isLoading } = useStudentProgress();
 
   const toggleSection = (section: string) => {
     setExpandedSections(prev => ({
@@ -176,31 +181,89 @@ export function AppSidebar() {
     }));
   };
 
-  const renderMenuItem = (item: any) => (
-    <SidebarMenuItem key={item.title}>
-      <SidebarMenuButton 
-        asChild
-        isActive={location === item.url}
-        data-testid={`sidebar-link-${item.title.toLowerCase().replace(/[^a-z0-9]/g, '-')}`}
-        className={item.isNew ? "bg-primary/5 border-l-2 border-primary/30" : ""}
-      >
-        <a href={item.url} className="flex items-center justify-between w-full">
-          <div className="flex items-center gap-3">
-            <item.icon className={item.isNew ? "text-primary" : "w-4 h-4"} />
-            <span>{item.title}</span>
-          </div>
-          {item.badge && (
-            <Badge 
-              variant={item.isNew ? "default" : item.badge === "Advisor" ? "destructive" : "secondary"} 
-              className="text-xs ml-2 shrink-0"
-            >
-              {item.badge}
-            </Badge>
-          )}
-        </a>
-      </SidebarMenuButton>
-    </SidebarMenuItem>
-  );
+  const renderMenuItem = (item: any) => {
+    // Get progress indicator for specific items
+    const getProgressIndicator = (title: string) => {
+      if (!navigationProgress) return null;
+      
+      switch (title) {
+        case "Degree Requirements":
+          return navigationProgress.degreeRequirements;
+        case "Course Planning":
+          return navigationProgress.coursePlanning;
+        default:
+          return null;
+      }
+    };
+    
+    const progressIndicator = getProgressIndicator(item.title);
+    
+    return (
+      <SidebarMenuItem key={item.title}>
+        <SidebarMenuButton 
+          asChild
+          isActive={location === item.url}
+          data-testid={`sidebar-link-${item.title.toLowerCase().replace(/[^a-z0-9]/g, '-')}`}
+          className={item.isNew ? "bg-primary/5 border-l-2 border-primary/30" : ""}
+        >
+          <a href={item.url} className="flex flex-col w-full">
+            <div className="flex items-center justify-between w-full">
+              <div className="flex items-center gap-3">
+                <item.icon className={item.isNew ? "text-primary" : "w-4 h-4"} />
+                <span>{item.title}</span>
+              </div>
+              <div className="flex items-center gap-2">
+                {/* Alert badges */}
+                {progressIndicator?.alertCount && progressIndicator.alertCount > 0 && (
+                  <Badge variant="destructive" className="text-xs px-1.5 py-0.5 min-w-[20px] h-5 flex items-center justify-center">
+                    {progressIndicator.alertCount}
+                  </Badge>
+                )}
+                
+                {/* Status badges */}
+                {progressIndicator?.badge && (
+                  <Badge 
+                    variant={progressIndicator.status === 'complete' ? 'default' : 
+                           progressIndicator.status === 'needs-attention' ? 'destructive' : 'secondary'} 
+                    className="text-xs ml-1 shrink-0"
+                  >
+                    {progressIndicator.status === 'complete' && <CheckCircle2 className="w-3 h-3 mr-1" />}
+                    {progressIndicator.status === 'in-progress' && <Clock4 className="w-3 h-3 mr-1" />}
+                    {progressIndicator.status === 'needs-attention' && <AlertCircle className="w-3 h-3 mr-1" />}
+                    {progressIndicator.badge}
+                  </Badge>
+                )}
+                
+                {/* Original badges */}
+                {item.badge && !progressIndicator?.badge && (
+                  <Badge 
+                    variant={item.isNew ? "default" : item.badge === "Advisor" ? "destructive" : "secondary"} 
+                    className="text-xs ml-2 shrink-0"
+                  >
+                    {item.badge}
+                  </Badge>
+                )}
+              </div>
+            </div>
+            
+            {/* Progress bar for items with progress indicators */}
+            {progressIndicator && (
+              <div className="mt-2 w-full">
+                <div className="flex items-center justify-between text-xs text-muted-foreground mb-1">
+                  <span>Progress</span>
+                  <span>{progressIndicator.percentage}%</span>
+                </div>
+                <Progress 
+                  value={progressIndicator.percentage} 
+                  className="h-2 w-full"
+                />
+              </div>
+            )}
+          </a>
+        </SidebarMenuButton>
+      </SidebarMenuItem>
+    );
+  };
 
   const renderCollapsibleSection = (item: any) => (
     <Collapsible
@@ -275,9 +338,25 @@ export function AppSidebar() {
 
         {/* Planning & Progress - Core Student Workflow */}
         <SidebarGroup>
-          <SidebarGroupLabel className="flex items-center gap-2">
-            <Target className="w-4 h-4 text-primary" />
-            Planning & Progress
+          <SidebarGroupLabel className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Target className="w-4 h-4 text-primary" />
+              Planning & Progress
+            </div>
+            {/* Overall progress indicator */}
+            {navigationProgress?.overallProgress && (
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-muted-foreground">
+                  {navigationProgress.overallProgress.percentage}%
+                </span>
+                {navigationProgress.overallProgress.status === 'complete' && (
+                  <CheckCircle2 className="w-4 h-4 text-green-500" />
+                )}
+                {navigationProgress.overallProgress.status === 'in-progress' && (
+                  <Clock4 className="w-4 h-4 text-blue-500" />
+                )}
+              </div>
+            )}
           </SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
