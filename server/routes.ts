@@ -122,7 +122,7 @@ async function requireAuthentication(req: any, res: any, next: any) {
       // Create mock auth context for development
       const mockAuthContext = {
         userId: 'dev-user-001',
-        tenantId: 'dev-tenant-001',
+        tenantId: 'default-tenant',
         role: 'student' as const,
         studentId: 'fc376996-defd-419b-8260-1e7bc3db4749', // Required for student role to access own data
         permissions: ['read:own_data', 'read:academic_records', 'write:academic_planning'],
@@ -6682,6 +6682,254 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error managing student career planning:", error);
       res.status(500).json({ error: "Failed to manage student career planning" });
+    }
+  });
+
+  // =============================================================================
+  // AI SERVICE MONITORING AND HEALTH ENDPOINTS
+  // =============================================================================
+
+  // GET /api/ai/health - Get overall AI services health status
+  app.get("/api/ai/health", async (req, res) => {
+    try {
+      const { aiResilience } = await import("./aiResilience");
+      const { getPerplexityServiceHealth } = await import("./perplexity");
+      const { getGeminiServiceHealth, getGeminiServiceStatus } = await import("./gemini");
+      
+      const healthMetrics = aiResilience.getHealthMetrics();
+      const perplexityHealth = getPerplexityServiceHealth();
+      const geminiHealth = getGeminiServiceHealth();
+      const geminiStatus = getGeminiServiceStatus();
+      
+      const overallHealth = {
+        status: "healthy",
+        timestamp: new Date().toISOString(),
+        services: {
+          perplexity: {
+            status: perplexityHealth?.circuitBreakerState === 'OPEN' ? 'degraded' : 
+                    perplexityHealth?.circuitBreakerState === 'HALF_OPEN' ? 'recovering' : 'healthy',
+            health: perplexityHealth,
+            configured: !!process.env.PERPLEXITY_API_KEY
+          },
+          gemini: {
+            status: geminiHealth?.circuitBreakerState === 'OPEN' ? 'degraded' : 
+                    geminiHealth?.circuitBreakerState === 'HALF_OPEN' ? 'recovering' : 
+                    !geminiStatus.available ? 'unavailable' : 'healthy',
+            health: geminiHealth,
+            configured: geminiStatus.configured,
+            available: geminiStatus.available
+          }
+        },
+        summary: {
+          totalServices: 2,
+          healthyServices: 0,
+          degradedServices: 0,
+          unavailableServices: 0
+        }
+      };
+
+      // Calculate summary statistics
+      Object.values(overallHealth.services).forEach(service => {
+        switch (service.status) {
+          case 'healthy':
+            overallHealth.summary.healthyServices++;
+            break;
+          case 'degraded':
+          case 'recovering':
+            overallHealth.summary.degradedServices++;
+            overallHealth.status = "degraded";
+            break;
+          case 'unavailable':
+            overallHealth.summary.unavailableServices++;
+            overallHealth.status = "degraded";
+            break;
+        }
+      });
+
+      res.json(overallHealth);
+    } catch (error) {
+      console.error("Error fetching AI service health:", error);
+      res.status(500).json({ 
+        error: "Failed to fetch AI service health status",
+        status: "error",
+        timestamp: new Date().toISOString()
+      });
+    }
+  });
+
+  // GET /api/ai/health/perplexity - Get detailed Perplexity service health
+  app.get("/api/ai/health/perplexity", async (req, res) => {
+    try {
+      const { getPerplexityServiceHealth } = await import("./perplexity");
+      const health = getPerplexityServiceHealth();
+      
+      const detailedHealth = {
+        serviceName: "perplexity",
+        status: health?.circuitBreakerState === 'OPEN' ? 'degraded' : 
+                health?.circuitBreakerState === 'HALF_OPEN' ? 'recovering' : 'healthy',
+        configured: !!process.env.PERPLEXITY_API_KEY,
+        metrics: health,
+        capabilities: [
+          'course_recommendations',
+          'career_insights', 
+          'academic_research',
+          'chat_assistance',
+          'smart_recommendations'
+        ],
+        timestamp: new Date().toISOString()
+      };
+      
+      res.json(detailedHealth);
+    } catch (error) {
+      console.error("Error fetching Perplexity service health:", error);
+      res.status(500).json({ 
+        error: "Failed to fetch Perplexity service health",
+        serviceName: "perplexity",
+        status: "error",
+        timestamp: new Date().toISOString()
+      });
+    }
+  });
+
+  // GET /api/ai/health/gemini - Get detailed Gemini service health
+  app.get("/api/ai/health/gemini", async (req, res) => {
+    try {
+      const { getGeminiServiceHealth, getGeminiServiceStatus } = await import("./gemini");
+      const health = getGeminiServiceHealth();
+      const status = getGeminiServiceStatus();
+      
+      const detailedHealth = {
+        serviceName: "gemini",
+        status: health?.circuitBreakerState === 'OPEN' ? 'degraded' : 
+                health?.circuitBreakerState === 'HALF_OPEN' ? 'recovering' : 
+                !status.available ? 'unavailable' : 'healthy',
+        configured: status.configured,
+        available: status.available,
+        metrics: health,
+        capabilities: [
+          'transcript_analysis',
+          'transcript_image_analysis',
+          'jst_detection',
+          'jst_image_analysis',
+          'enhanced_transcript_analysis'
+        ],
+        timestamp: new Date().toISOString()
+      };
+      
+      res.json(detailedHealth);
+    } catch (error) {
+      console.error("Error fetching Gemini service health:", error);
+      res.status(500).json({ 
+        error: "Failed to fetch Gemini service health",
+        serviceName: "gemini",
+        status: "error",
+        timestamp: new Date().toISOString()
+      });
+    }
+  });
+
+  // GET /api/ai/metrics - Get comprehensive AI service metrics
+  app.get("/api/ai/metrics", requireAuthentication, requireRegistrarOrAdmin, async (req, res) => {
+    try {
+      const { aiResilience } = await import("./aiResilience");
+      const healthMetrics = aiResilience.getHealthMetrics();
+      
+      const metricsData = {
+        timestamp: new Date().toISOString(),
+        services: healthMetrics.map(metric => ({
+          ...metric,
+          successRate: metric.totalRequests > 0 ? 
+            ((metric.successfulRequests / metric.totalRequests) * 100).toFixed(2) + '%' : 'N/A',
+          failureRate: metric.totalRequests > 0 ? 
+            ((metric.failedRequests / metric.totalRequests) * 100).toFixed(2) + '%' : 'N/A',
+          uptimeHours: ((Date.now() - metric.uptime) / (1000 * 60 * 60)).toFixed(2),
+          lastErrorTimestamp: metric.lastErrorTime ? new Date(metric.lastErrorTime).toISOString() : null
+        })),
+        aggregatedStats: {
+          totalRequests: healthMetrics.reduce((sum, m) => sum + m.totalRequests, 0),
+          totalSuccessful: healthMetrics.reduce((sum, m) => sum + m.successfulRequests, 0),
+          totalFailed: healthMetrics.reduce((sum, m) => sum + m.failedRequests, 0),
+          averageResponseTime: healthMetrics.length > 0 ? 
+            (healthMetrics.reduce((sum, m) => sum + m.averageResponseTime, 0) / healthMetrics.length).toFixed(2) + 'ms' : 'N/A'
+        }
+      };
+      
+      res.json(metricsData);
+    } catch (error) {
+      console.error("Error fetching AI service metrics:", error);
+      res.status(500).json({ 
+        error: "Failed to fetch AI service metrics",
+        timestamp: new Date().toISOString()
+      });
+    }
+  });
+
+  // POST /api/ai/test-resilience - Test AI service resilience (admin only)
+  app.post("/api/ai/test-resilience", requireAuthentication, requireRegistrarOrAdmin, async (req, res) => {
+    try {
+      const { service, testType } = req.body;
+      
+      if (!service || !['perplexity', 'gemini'].includes(service)) {
+        return res.status(400).json({ 
+          error: "Invalid service. Must be 'perplexity' or 'gemini'" 
+        });
+      }
+      
+      if (!testType || !['timeout', 'failure', 'circuit_breaker'].includes(testType)) {
+        return res.status(400).json({ 
+          error: "Invalid testType. Must be 'timeout', 'failure', or 'circuit_breaker'" 
+        });
+      }
+
+      const testResults = {
+        service,
+        testType,
+        timestamp: new Date().toISOString(),
+        result: "Test not implemented yet - this would simulate various failure scenarios",
+        message: `Resilience test for ${service} service (${testType}) would be executed here in a production environment`
+      };
+      
+      // In a real implementation, this would trigger actual resilience tests
+      console.log(`🧪 AI Resilience Test: ${service} - ${testType}`);
+      
+      res.json(testResults);
+    } catch (error) {
+      console.error("Error testing AI service resilience:", error);
+      res.status(500).json({ 
+        error: "Failed to test AI service resilience",
+        timestamp: new Date().toISOString()
+      });
+    }
+  });
+
+  // GET /api/ai/status - Simple status check for monitoring systems
+  app.get("/api/ai/status", async (req, res) => {
+    try {
+      const { aiResilience } = await import("./aiResilience");
+      const healthMetrics = aiResilience.getHealthMetrics();
+      
+      const status = {
+        status: "ok",
+        timestamp: new Date().toISOString(),
+        version: "1.0.0",
+        services: healthMetrics.length,
+        uptime: process.uptime()
+      };
+      
+      // Check if any services are in critical state
+      const criticalServices = healthMetrics.filter(m => m.circuitBreakerState === 'OPEN');
+      if (criticalServices.length > 0) {
+        status.status = "degraded";
+      }
+      
+      res.json(status);
+    } catch (error) {
+      console.error("Error checking AI service status:", error);
+      res.status(503).json({ 
+        status: "error",
+        timestamp: new Date().toISOString(),
+        error: "Service status check failed"
+      });
     }
   });
 
