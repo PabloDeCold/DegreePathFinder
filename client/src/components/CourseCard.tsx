@@ -88,9 +88,9 @@ export default function CourseCard({
           {/* Course Content */}
           <div className="flex-1 min-w-0">
             {/* Course Code and Title */}
-            <div className="flex items-center justify-between mb-2">
-              <div className="flex items-center gap-2">
-                <h3 className="font-bold text-sm gradient-text" data-testid={`text-course-code-${course.courseCode}`}>
+            <div className="flex items-center justify-between mb-2 min-w-0 gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <h3 className="font-bold text-sm gradient-text truncate" data-testid={`text-course-code-${course.courseCode}`}>
                   {course.courseCode}
                 </h3>
                 {getLevelIcon(course.level)}

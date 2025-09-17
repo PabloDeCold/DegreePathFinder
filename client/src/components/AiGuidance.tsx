@@ -197,12 +197,12 @@ export function AiGuidance({
             {messages.slice(-3).map((message) => (
               <div
                 key={message.id}
-                className={`flex gap-2 ${
+                className={`flex min-w-0 gap-2 ${
                   message.role === "user" ? "justify-end" : "justify-start"
                 }`}
               >
                 <div
-                  className={`max-w-[85%] rounded-lg p-3 text-sm ${
+                  className={`max-w-[85%] min-w-0 overflow-hidden rounded-lg p-3 text-sm break-words break-all [hyphens:auto] ${
                     message.role === "user"
                       ? "bg-primary text-primary-foreground"
                       : "bg-muted"
@@ -253,7 +253,7 @@ export function AiGuidance({
         AI Assistant
       </div>
       
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
         {quickSuggestions.slice(0, 4).map((suggestion, index) => (
           <Button
             key={index}
@@ -496,25 +496,31 @@ export function CourseRecommendationCard({
         {recommendationsMutation.data?.success && (
           <div className="mt-4 space-y-3">
             {recommendationsMutation.data.recommendations.map((rec: CourseRecommendation, index: number) => (
-              <div key={index} className="border rounded-lg p-4">
-                <div className="flex items-start justify-between">
-                  <div className="flex-1 min-w-0 pr-3">
-                    <h4 className="font-semibold text-sm break-words">{rec.courseCode}: {rec.courseName}</h4>
-                    <p className="text-sm text-muted-foreground mt-2 leading-normal break-words">{rec.reason}</p>
+              <div key={index} className="border rounded-lg p-4 min-w-0 overflow-hidden">
+                <div className="space-y-3">
+                  <div className="flex flex-col gap-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <h4 className="font-semibold text-sm leading-tight flex-1 min-w-0 break-words">{rec.courseCode}: {rec.courseName}</h4>
+                      <Badge variant={rec.priority === "high" ? "default" : rec.priority === "medium" ? "secondary" : "outline"} className="shrink-0 text-xs">
+                        {rec.priority}
+                      </Badge>
+                    </div>
+                    <p className="text-sm text-muted-foreground leading-normal break-words">{rec.reason}</p>
                   </div>
-                  <Badge variant={rec.priority === "high" ? "default" : rec.priority === "medium" ? "secondary" : "outline"}>
-                    {rec.priority} priority
-                  </Badge>
+                  
+                  {rec.prerequisites.length > 0 && (
+                    <div className="pt-2 border-t border-border/50">
+                      <p className="text-sm font-medium text-foreground mb-2">Prerequisites:</p>
+                      <div className="flex flex-wrap gap-1">
+                        {rec.prerequisites.map((prereq, idx) => (
+                          <Badge key={idx} variant="outline" className="text-xs px-2 py-1 break-words">
+                            {prereq}
+                          </Badge>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
-                
-                {rec.prerequisites.length > 0 && (
-                  <div className="mt-3 pt-2 border-t border-border/50">
-                    <p className="text-sm break-words">
-                      <span className="font-medium text-foreground">Prerequisites: </span>
-                      <span className="text-muted-foreground">{rec.prerequisites.join(", ")}</span>
-                    </p>
-                  </div>
-                )}
               </div>
             ))}
           </div>
