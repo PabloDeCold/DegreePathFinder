@@ -5459,3 +5459,863 @@ export interface PlanningDashboardSummary {
     actionRequired: boolean;
   }>;
 }
+
+// =============================================================================
+// SPECIALIZED INTEGRATIONS: ROTC PROGRAM SUPPORT
+// =============================================================================
+
+// ROTC Programs table - Military education pathway integration
+export const rotcPrograms = pgTable("rotc_programs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => institutions.id),
+  
+  // Program Identity
+  branch: text("branch").notNull(), // Army, Navy, Air Force, Marines, Space Force
+  programName: text("program_name").notNull(), // e.g., "Army ROTC", "Naval ROTC"
+  unit: text("unit"), // Unit designation (e.g., "Demon Battalion")
+  
+  // Program Configuration
+  isActive: boolean("is_active").notNull().default(true),
+  requiresScholarship: boolean("requires_scholarship").notNull().default(false),
+  commissioning_type: text("commissioning_type").notNull().default("officer"), // officer, enlisted
+  
+  // Academic Integration
+  requiredMilitaryScience: jsonb("required_military_science").notNull().default([]), // Course requirements by year
+  physicalFitness: jsonb("physical_fitness").notNull().default({}), // PT test requirements
+  leadership_lab: jsonb("leadership_lab").notNull().default({}), // Lab requirements
+  
+  // Service Obligation
+  serviceCommitment: jsonb("service_commitment").notNull().default({
+    "activeYears": 4,
+    "reserveYears": 4,
+    "totalYears": 8
+  }),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// ROTC Cadet Enrollment - Students in ROTC programs
+export const rotcCadets = pgTable("rotc_cadets", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => institutions.id),
+  studentId: varchar("student_id").notNull().references(() => students.id),
+  rotcProgramId: varchar("rotc_program_id").notNull().references(() => rotcPrograms.id),
+  
+  // Cadet Status
+  cadetRank: text("cadet_rank"), // Cadet rank/position
+  contractStatus: text("contract_status").notNull().default("non_contract"), // non_contract, contract, scholarship
+  enrollmentYear: integer("enrollment_year").notNull(), // Year started ROTC
+  expectedCommissioning: text("expected_commissioning"), // Graduation/commission term
+  
+  // Academic Standing
+  academicStatus: text("academic_status").notNull().default("active"), // active, academic_probation, disenrolled
+  gpa: decimal("gpa", { precision: 3, scale: 2 }),
+  militaryGpa: decimal("military_gpa", { precision: 3, scale: 2 }), // ROTC course GPA
+  
+  // Career Planning
+  preferredBranch: text("preferred_branch"), // Desired military occupational specialty
+  alternativeBranches: text("alternative_branches").array().default([]),
+  specialPrograms: text("special_programs").array().default([]), // Airborne, Ranger, etc.
+  
+  // Scholarship Information
+  scholarshipType: text("scholarship_type"), // 4-year, 3-year, 2-year, etc.
+  scholarshipValue: decimal("scholarship_value", { precision: 10, scale: 2 }),
+  stipendAmount: decimal("stipend_amount", { precision: 8, scale: 2 }),
+  
+  // Service Obligation Tracking
+  serviceObligationStart: timestamp("service_obligation_start"),
+  serviceObligationEnd: timestamp("service_obligation_end"),
+  obligationStatus: text("obligation_status").default("pending"), // pending, active, fulfilled, deferred
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => {
+  return {
+    uniqueCadetPerProgram: unique("unique_cadet_per_program").on(table.studentId, table.rotcProgramId),
+  };
+});
+
+// ROTC Course Requirements - Military science and leadership courses
+export const rotcCourseRequirements = pgTable("rotc_course_requirements", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => institutions.id),
+  rotcProgramId: varchar("rotc_program_id").notNull().references(() => rotcPrograms.id),
+  
+  // Course Information
+  courseId: varchar("course_id").references(() => courses.id),
+  courseCode: text("course_code").notNull(), // e.g., "MSL 101", "NAVS 201"
+  courseTitle: text("course_title").notNull(),
+  creditHours: decimal("credit_hours", { precision: 3, scale: 1 }).notNull(),
+  
+  // Requirement Details
+  academicLevel: text("academic_level").notNull(), // freshman, sophomore, junior, senior
+  isRequired: boolean("is_required").notNull().default(true),
+  isElective: boolean("is_elective").notNull().default(false),
+  prerequisite: text("prerequisite"),
+  
+  // Course Components
+  hasLab: boolean("has_lab").notNull().default(false),
+  hasFieldTraining: boolean("has_field_training").notNull().default(false),
+  leadershipComponent: boolean("leadership_component").notNull().default(false),
+  
+  // Scheduling
+  typicalTerm: text("typical_term"), // Fall, Spring, Summer when typically offered
+  frequency: text("frequency").default("annual"), // annual, biennial, on_demand
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// ROTC Training Events - Field training, camps, special events
+export const rotcTrainingEvents = pgTable("rotc_training_events", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => institutions.id),
+  rotcProgramId: varchar("rotc_program_id").notNull().references(() => rotcPrograms.id),
+  
+  // Event Details
+  eventName: text("event_name").notNull(),
+  eventType: text("event_type").notNull(), // field_training_exercise, advanced_camp, leadership_seminar, etc.
+  location: text("location"),
+  
+  // Scheduling
+  startDate: timestamp("start_date").notNull(),
+  endDate: timestamp("end_date").notNull(),
+  registrationDeadline: timestamp("registration_deadline"),
+  
+  // Requirements
+  eligibleYears: text("eligible_years").array().notNull(), // freshman, sophomore, etc.
+  isRequired: boolean("is_required").notNull().default(false),
+  maxParticipants: integer("max_participants"),
+  
+  // Academic Integration
+  academicCredit: decimal("academic_credit", { precision: 3, scale: 1 }).default(0),
+  transcriptEntry: boolean("transcript_entry").notNull().default(false),
+  
+  // Additional Information
+  description: text("description"),
+  requirements: text("requirements"),
+  equipment: text("equipment"),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// ROTC Physical Fitness Tracking
+export const rotcFitnessRecords = pgTable("rotc_fitness_records", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => institutions.id),
+  cadetId: varchar("cadet_id").notNull().references(() => rotcCadets.id),
+  
+  // Test Information
+  testDate: timestamp("test_date").notNull(),
+  testType: text("test_type").notNull(), // ACFT, PRT, PFT, etc.
+  
+  // Results
+  overallScore: integer("overall_score"),
+  passingScore: integer("passing_score"),
+  passed: boolean("passed").notNull(),
+  
+  // Individual Events (flexible JSON structure for different test types)
+  eventScores: jsonb("event_scores").notNull().default({}),
+  
+  // Performance Tracking
+  improvement: integer("improvement"), // Score change from previous test
+  category: text("category"), // Excellent, Good, Satisfactory, etc.
+  
+  // Notes
+  notes: text("notes"),
+  restrictions: text("restrictions"), // Medical or other limitations
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// =============================================================================
+// SPECIALIZED INTEGRATIONS: CAREER PATHWAY ALIGNMENT  
+// =============================================================================
+
+// Career Pathways - Industry-specific degree pathway mappings
+export const careerPathways = pgTable("career_pathways", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => institutions.id),
+  
+  // Pathway Identity
+  pathwayName: text("pathway_name").notNull(),
+  industryCategory: text("industry_category").notNull(), // Technology, Healthcare, Business, etc.
+  jobFamily: text("job_family"), // Software Development, Nursing, Marketing, etc.
+  
+  // Pathway Details
+  description: text("description"),
+  targetJobTitles: text("target_job_titles").array().notNull(),
+  skillsRequired: text("skills_required").array().notNull(),
+  
+  // Academic Requirements
+  recommendedMajors: text("recommended_majors").array().notNull(),
+  alternativeMajors: text("alternative_majors").array().default([]),
+  minGpaRequirement: decimal("min_gpa_requirement", { precision: 3, scale: 2 }),
+  
+  // Market Data
+  avgStartingSalary: decimal("avg_starting_salary", { precision: 10, scale: 2 }),
+  avgMidCareerSalary: decimal("avg_mid_career_salary", { precision: 10, scale: 2 }),
+  jobGrowthRate: decimal("job_growth_rate", { precision: 5, scale: 2 }), // Percentage
+  marketOutlook: text("market_outlook"), // Excellent, Good, Fair, Poor
+  
+  // Geographic Data
+  primaryMarkets: text("primary_markets").array().default([]), // Major cities/regions
+  remoteWorkPercentage: decimal("remote_work_percentage", { precision: 5, scale: 2 }),
+  
+  // Data Sources and Freshness
+  dataSource: text("data_source").notNull().default("manual"), // manual, bls, indeed, linkedin
+  lastUpdated: timestamp("last_updated").notNull(),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Professional Certifications - Industry certifications and credentials
+export const professionalCertifications = pgTable("professional_certifications", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => institutions.id),
+  
+  // Certification Identity
+  certificationName: text("certification_name").notNull(),
+  issuingOrganization: text("issuing_organization").notNull(),
+  certificationCode: text("certification_code"), // e.g., "PMP", "CISSP"
+  
+  // Certification Details
+  description: text("description"),
+  industryRelevance: text("industry_relevance").array().notNull(),
+  requiredExperience: text("required_experience"), // Years or specific experience
+  
+  // Academic Preparation
+  recommendedCourses: text("recommended_courses").array().default([]),
+  preparationTimeHours: integer("preparation_time_hours"),
+  
+  // Certification Requirements
+  examRequired: boolean("exam_required").notNull().default(true),
+  examCost: decimal("exam_cost", { precision: 8, scale: 2 }),
+  renewalRequired: boolean("renewal_required").notNull().default(true),
+  renewalPeriodYears: integer("renewal_period_years"),
+  
+  // Value Proposition
+  salaryBoost: decimal("salary_boost", { precision: 10, scale: 2 }), // Avg salary increase
+  careerAdvancement: text("career_advancement"), // Description of advancement potential
+  demandScore: integer("demand_score"), // 1-10 scale of employer demand
+  
+  // Prerequisites
+  educationRequirements: text("education_requirements"),
+  prerequisiteCertifications: text("prerequisite_certifications").array().default([]),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Student Career Planning - Individual career pathway tracking
+export const studentCareerPlanning = pgTable("student_career_planning", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => institutions.id),
+  studentId: varchar("student_id").notNull().references(() => students.id),
+  
+  // Primary Career Goals
+  primaryPathwayId: varchar("primary_pathway_id").references(() => careerPathways.id),
+  secondaryPathways: text("secondary_pathways").array().default([]), // Alternative pathways
+  careerGoals: text("career_goals"),
+  
+  // Skills Assessment
+  currentSkills: text("current_skills").array().default([]),
+  targetSkills: text("target_skills").array().default([]),
+  skillGaps: text("skill_gaps").array().default([]),
+  
+  // Professional Development Plan
+  targetCertifications: text("target_certifications").array().default([]),
+  internshipGoals: text("internship_goals"),
+  networkingGoals: text("networking_goals"),
+  
+  // Market Preferences
+  preferredLocations: text("preferred_locations").array().default([]),
+  salaryExpectations: jsonb("salary_expectations").default({}),
+  workStylePreference: text("work_style_preference"), // remote, hybrid, in_person
+  
+  // Progress Tracking
+  planLastUpdated: timestamp("plan_last_updated").notNull().defaultNow(),
+  advisorReviewDate: timestamp("advisor_review_date"),
+  progressNotes: text("progress_notes"),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => {
+  return {
+    uniquePlanPerStudent: unique("unique_plan_per_student").on(table.studentId),
+  };
+});
+
+// Industry Partnerships - Integration with employer programs
+export const industryPartnerships = pgTable("industry_partnerships", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => institutions.id),
+  
+  // Partner Organization
+  companyName: text("company_name").notNull(),
+  industryType: text("industry_type").notNull(),
+  partnershipType: text("partnership_type").notNull(), // internship, job_placement, co_op, mentorship
+  
+  // Partnership Details
+  description: text("description"),
+  activePositions: integer("active_positions").default(0),
+  applicationDeadlines: jsonb("application_deadlines").default({}),
+  
+  // Academic Requirements
+  eligibleMajors: text("eligible_majors").array().notNull(),
+  minGpaRequirement: decimal("min_gpa_requirement", { precision: 3, scale: 2 }),
+  requiredSkills: text("required_skills").array().default([]),
+  
+  // Partnership Status
+  isActive: boolean("is_active").notNull().default(true),
+  contactInformation: jsonb("contact_information").notNull(),
+  
+  // Value Metrics
+  placementRate: decimal("placement_rate", { precision: 5, scale: 2 }), // Percentage
+  avgCompensation: decimal("avg_compensation", { precision: 10, scale: 2 }),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Alumni Career Tracking - Career outcome data for pathway validation
+export const alumniCareerTracking = pgTable("alumni_career_tracking", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => institutions.id),
+  
+  // Alumni Information (anonymized for privacy)
+  graduationYear: integer("graduation_year").notNull(),
+  major: text("major").notNull(),
+  degreeLevel: text("degree_level").notNull(),
+  finalGpa: decimal("final_gpa", { precision: 3, scale: 2 }),
+  
+  // Career Outcomes
+  firstJobTitle: text("first_job_title"),
+  firstJobIndustry: text("first_job_industry"),
+  firstJobSalary: decimal("first_job_salary", { precision: 10, scale: 2 }),
+  timeToFirstJob: integer("time_to_first_job"), // Days after graduation
+  
+  // Current Career Data (if available)
+  currentJobTitle: text("current_job_title"),
+  currentIndustry: text("current_industry"),
+  currentSalary: decimal("current_salary", { precision: 10, scale: 2 }),
+  yearsExperience: integer("years_experience"),
+  
+  // Professional Development
+  certifications: text("certifications").array().default([]),
+  additionalEducation: text("additional_education").array().default([]),
+  
+  // Career Progression
+  careerChanges: integer("career_changes").default(0),
+  promotionCount: integer("promotion_count").default(0),
+  
+  // Geographic Data
+  workLocation: text("work_location"),
+  relocatedForWork: boolean("relocated_for_work").default(false),
+  
+  // Data Collection
+  dataSource: text("data_source").notNull(), // survey, linkedin, manual
+  lastUpdated: timestamp("last_updated").notNull(),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// =============================================================================
+// SPECIALIZED INTEGRATIONS: VALIDATION SCHEMAS AND TYPES
+// =============================================================================
+
+// ROTC Program schemas
+export const insertRotcProgramSchema = createInsertSchema(rotcPrograms).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertRotcCadetSchema = createInsertSchema(rotcCadets).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertRotcCourseRequirementSchema = createInsertSchema(rotcCourseRequirements).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertRotcTrainingEventSchema = createInsertSchema(rotcTrainingEvents).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertRotcFitnessRecordSchema = createInsertSchema(rotcFitnessRecords).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// Career pathway schemas
+export const insertCareerPathwaySchema = createInsertSchema(careerPathways).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertProfessionalCertificationSchema = createInsertSchema(professionalCertifications).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertStudentCareerPlanningSchema = createInsertSchema(studentCareerPlanning).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertIndustryPartnershipSchema = createInsertSchema(industryPartnerships).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertAlumniCareerTrackingSchema = createInsertSchema(alumniCareerTracking).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// ROTC type definitions
+export type RotcProgram = typeof rotcPrograms.$inferSelect;
+export type InsertRotcProgram = z.infer<typeof insertRotcProgramSchema>;
+export type RotcCadet = typeof rotcCadets.$inferSelect;
+export type InsertRotcCadet = z.infer<typeof insertRotcCadetSchema>;
+export type RotcCourseRequirement = typeof rotcCourseRequirements.$inferSelect;
+export type InsertRotcCourseRequirement = z.infer<typeof insertRotcCourseRequirementSchema>;
+export type RotcTrainingEvent = typeof rotcTrainingEvents.$inferSelect;
+export type InsertRotcTrainingEvent = z.infer<typeof insertRotcTrainingEventSchema>;
+export type RotcFitnessRecord = typeof rotcFitnessRecords.$inferSelect;
+export type InsertRotcFitnessRecord = z.infer<typeof insertRotcFitnessRecordSchema>;
+
+// Career pathway type definitions  
+export type CareerPathway = typeof careerPathways.$inferSelect;
+export type InsertCareerPathway = z.infer<typeof insertCareerPathwaySchema>;
+export type ProfessionalCertification = typeof professionalCertifications.$inferSelect;
+export type InsertProfessionalCertification = z.infer<typeof insertProfessionalCertificationSchema>;
+export type StudentCareerPlanning = typeof studentCareerPlanning.$inferSelect;
+export type InsertStudentCareerPlanning = z.infer<typeof insertStudentCareerPlanningSchema>;
+export type IndustryPartnership = typeof industryPartnerships.$inferSelect;
+export type InsertIndustryPartnership = z.infer<typeof insertIndustryPartnershipSchema>;
+export type AlumniCareerTracking = typeof alumniCareerTracking.$inferSelect;
+export type InsertAlumniCareerTracking = z.infer<typeof insertAlumniCareerTrackingSchema>;
+
+// ROTC API request/response types
+export interface RotcDashboardSummary {
+  cadet: RotcCadet & {
+    program: RotcProgram;
+    fitnessStatus: {
+      lastTest: RotcFitnessRecord | null;
+      nextTestDue: string;
+      currentCategory: string;
+      trend: 'improving' | 'declining' | 'stable';
+    };
+  };
+  academicProgress: {
+    militaryGpa: number;
+    overallGpa: number;
+    requiredCoursesCompleted: number;
+    requiredCoursesTotal: number;
+    upcomingRequirements: RotcCourseRequirement[];
+  };
+  commissioningTimeline: {
+    expectedCommissioning: string;
+    milestones: Array<{
+      name: string;
+      dueDate: string;
+      completed: boolean;
+      priority: 'high' | 'medium' | 'low';
+    }>;
+  };
+  upcomingEvents: RotcTrainingEvent[];
+  serviceObligationSummary: {
+    activeYears: number;
+    reserveYears: number;
+    scholarshipValue: number;
+    monthlyStipend: number;
+  };
+}
+
+export interface RotcCommissioningTimelineRequest {
+  cadetId: string;
+  expectedGraduation: string;
+  preferredBranch?: string;
+  specialPrograms?: string[];
+}
+
+export interface RotcCommissioningTimelineResult {
+  timeline: Array<{
+    phase: string;
+    title: string;
+    description: string;
+    startDate: string;
+    endDate: string;
+    requirements: string[];
+    isRequired: boolean;
+  }>;
+  criticalMilestones: Array<{
+    name: string;
+    date: string;
+    description: string;
+    priority: 'critical' | 'high' | 'medium';
+  }>;
+  serviceObligationDetails: {
+    totalServiceYears: number;
+    activeServiceYears: number;
+    reserveServiceYears: number;
+    branchOptions: string[];
+    specialtyOptions: string[];
+  };
+}
+
+// Career pathway API request/response types
+export interface CareerPathwayAnalysisRequest {
+  studentId: string;
+  currentMajor: string;
+  degreeLevel: string;
+  currentGpa?: number;
+  careerInterests?: string[];
+  geographicPreference?: string[];
+  salaryExpectations?: {
+    minimum: number;
+    target: number;
+  };
+}
+
+export interface CareerPathwayAnalysisResult {
+  recommendedPathways: Array<CareerPathway & {
+    alignmentScore: number;
+    reasonsForRecommendation: string[];
+    skillsGapAnalysis: {
+      currentSkills: string[];
+      requiredSkills: string[];
+      missingSkills: string[];
+      coursesToFillGaps: string[];
+    };
+  }>;
+  marketInsights: {
+    jobAvailability: 'high' | 'medium' | 'low';
+    salaryOutlook: {
+      entry: number;
+      midCareer: number;
+      senior: number;
+    };
+    growthProjection: number;
+    topEmployers: string[];
+    inDemandLocations: string[];
+  };
+  certificationRecommendations: Array<ProfessionalCertification & {
+    priorityScore: number;
+    timeToComplete: string;
+    prerequisites: string[];
+    careerImpact: string;
+  }>;
+  similarAlumniOutcomes: Array<{
+    graduationYear: number;
+    firstJobTitle: string;
+    currentJobTitle: string;
+    timeToFirstJob: number;
+    careerProgression: string;
+  }>;
+}
+
+export interface SkillsGapAnalysisRequest {
+  studentId: string;
+  targetPathwayId?: string;
+  targetJobTitles?: string[];
+  currentSkills?: string[];
+}
+
+export interface SkillsGapAnalysisResult {
+  currentSkillsAssessment: {
+    technicalSkills: Array<{
+      skill: string;
+      level: 'beginner' | 'intermediate' | 'advanced' | 'expert';
+      source: 'coursework' | 'internship' | 'project' | 'self_reported';
+    }>;
+    softSkills: Array<{
+      skill: string;
+      level: 'developing' | 'competent' | 'advanced' | 'expert';
+      source: string;
+    }>;
+  };
+  targetSkillsProfile: {
+    requiredSkills: Array<{
+      skill: string;
+      importance: 'critical' | 'important' | 'nice_to_have';
+      minimumLevel: string;
+    }>;
+    preferredSkills: string[];
+  };
+  skillsGapAnalysis: {
+    criticalGaps: Array<{
+      skill: string;
+      currentLevel: string;
+      requiredLevel: string;
+      recommendedCourses: string[];
+      alternativeLearningPaths: string[];
+    }>;
+    developmentOpportunities: Array<{
+      skill: string;
+      developmentPath: string;
+      timeToCompetency: string;
+      resources: string[];
+    }>;
+  };
+  actionPlan: Array<{
+    priority: 'high' | 'medium' | 'low';
+    action: string;
+    timeline: string;
+    resources: string[];
+    successMetrics: string[];
+  }>;
+}
+
+// Transfer Credit Enhanced API Types (extending existing ones)
+export interface TransferCreditAnalysisRequest {
+  studentId: string;
+  transcriptText?: string;
+  transcriptImage?: Buffer;
+  externalInstitutionId?: string;
+  courseData?: Array<{
+    courseCode: string;
+    courseTitle: string;
+    creditHours: number;
+    grade: string;
+    semester: string;
+    year: number;
+  }>;
+}
+
+export interface TransferCreditAnalysisResult {
+  automaticMatches: Array<{
+    externalCourse: {
+      code: string;
+      title: string;
+      credits: number;
+    };
+    internalCourse: {
+      code: string;
+      title: string;
+      credits: number;
+    };
+    equivalencyType: 'direct' | 'substitute' | 'generic';
+    confidence: number;
+    reasoning: string;
+  }>;
+  requiresReview: Array<{
+    externalCourse: {
+      code: string;
+      title: string;
+      credits: number;
+    };
+    possibleMatches: Array<{
+      internalCourse: string;
+      confidence: number;
+      notes: string;
+    }>;
+    reviewReason: string;
+  }>;
+  degreeRequirementImpact: {
+    totalTransferCredits: number;
+    maxAllowableCredits: number;
+    requirementsFulfilled: Array<{
+      requirementCategory: string;
+      creditsFulfilled: number;
+      creditsRequired: number;
+      remainingCredits: number;
+    }>;
+    graduationImpact: {
+      semestersSaved: number;
+      newExpectedGraduation: string;
+      costSavings: number;
+    };
+  };
+  recommendations: Array<{
+    type: 'course_selection' | 'requirement_planning' | 'academic_strategy';
+    priority: 'high' | 'medium' | 'low';
+    description: string;
+    actionItems: string[];
+  }>;
+}
+
+export interface ComprehensiveTransferPortfolioRequest {
+  studentId: string;
+  institutions: Array<{
+    institutionName: string;
+    transcriptData?: string;
+    courseList?: Array<{
+      code: string;
+      title: string;
+      credits: number;
+      grade: string;
+      term: string;
+    }>;
+  }>;
+  targetDegreeProgram?: string;
+}
+
+export interface ComprehensiveTransferPortfolioResult {
+  portfolioSummary: {
+    totalInstitutions: number;
+    totalCoursesEvaluated: number;
+    totalCreditsTransferrable: number;
+    totalCreditsRejected: number;
+    evaluationConfidence: number;
+  };
+  institutionBreakdown: Array<{
+    institutionName: string;
+    coursesAccepted: number;
+    coursesRejected: number;
+    creditsAccepted: number;
+    notableTransfers: string[];
+  }>;
+  degreeRequirementsFulfillment: {
+    generalEducation: {
+      fulfilled: number;
+      required: number;
+      remainingCredits: number;
+    };
+    majorRequirements: {
+      fulfilled: number;
+      required: number;
+      remainingCredits: number;
+    };
+    electives: {
+      fulfilled: number;
+      required: number;
+      remainingCredits: number;
+    };
+  };
+  optimizedAcademicPlan: {
+    remainingSemesters: number;
+    recommendedCourseSequence: Array<{
+      term: string;
+      courses: Array<{
+        code: string;
+        title: string;
+        credits: number;
+        priority: 'required' | 'recommended' | 'elective';
+      }>;
+    }>;
+  };
+  complianceValidation: {
+    institutionTransferLimits: {
+    violated: boolean;
+      maxCredits: number;
+      attemptedCredits: number;
+    };
+    accreditationIssues: string[];
+    gradeRequirements: {
+      belowMinimum: Array<{
+        course: string;
+        grade: string;
+        minimumRequired: string;
+      }>;
+    };
+  };
+}
+
+// External API integration schemas
+export const clearinghouseVerificationRequestSchema = z.object({
+  studentId: z.string(),
+  institutionIds: z.array(z.string()),
+  transcriptRequestType: z.enum(['official', 'unofficial', 'verification']),
+  urgency: z.enum(['standard', 'rush', 'immediate']).default('standard'),
+});
+
+export const militaryDatabaseLookupSchema = z.object({
+  cadetId: z.string(),
+  serviceNumber: z.string().optional(),
+  branch: z.string(),
+  lookupType: z.enum(['service_record', 'training_history', 'fitness_records', 'obligation_status']),
+});
+
+export const jobMarketAnalysisRequestSchema = z.object({
+  major: z.string(),
+  degreeLevel: z.string(),
+  location: z.string().optional(),
+  industries: z.array(z.string()).optional(),
+  experienceLevel: z.enum(['entry', 'mid', 'senior']).default('entry'),
+});
+
+// API request validation schemas for specialized integrations
+export const rotcDashboardRequestSchema = z.object({
+  cadetId: z.string(),
+});
+
+export const careerPathwayAnalysisRequestSchema = z.object({
+  studentId: z.string(),
+  currentMajor: z.string(),
+  degreeLevel: z.string(),
+  currentGpa: z.number().optional(),
+  careerInterests: z.array(z.string()).optional(),
+  geographicPreference: z.array(z.string()).optional(),
+  salaryExpectations: z.object({
+    minimum: z.number(),
+    target: z.number(),
+  }).optional(),
+});
+
+export const skillsGapAnalysisRequestSchema = z.object({
+  studentId: z.string(),
+  targetPathwayId: z.string().optional(),
+  targetJobTitles: z.array(z.string()).optional(),
+  currentSkills: z.array(z.string()).optional(),
+});
+
+export const transferCreditAnalysisRequestSchema = z.object({
+  studentId: z.string(),
+  transcriptText: z.string().optional(),
+  transcriptImage: z.any().optional(), // Buffer
+  externalInstitutionId: z.string().optional(),
+  courseData: z.array(z.object({
+    courseCode: z.string(),
+    courseTitle: z.string(),
+    creditHours: z.number(),
+    grade: z.string(),
+    semester: z.string(),
+    year: z.number(),
+  })).optional(),
+});
+
+export const comprehensiveTransferPortfolioRequestSchema = z.object({
+  studentId: z.string(),
+  institutions: z.array(z.object({
+    institutionName: z.string(),
+    transcriptData: z.string().optional(),
+    courseList: z.array(z.object({
+      code: z.string(),
+      title: z.string(),
+      credits: z.number(),
+      grade: z.string(),
+      term: z.string(),
+    })).optional(),
+  })),
+  targetDegreeProgram: z.string().optional(),
+});
+
+// Type exports for API requests
+export type ClearinghouseVerificationRequest = z.infer<typeof clearinghouseVerificationRequestSchema>;
+export type MilitaryDatabaseLookup = z.infer<typeof militaryDatabaseLookupSchema>;
+export type JobMarketAnalysisRequest = z.infer<typeof jobMarketAnalysisRequestSchema>;
+export type RotcDashboardRequest = z.infer<typeof rotcDashboardRequestSchema>;
+export type CareerPathwayAnalysisRequest = z.infer<typeof careerPathwayAnalysisRequestSchema>;
+export type SkillsGapAnalysisRequest = z.infer<typeof skillsGapAnalysisRequestSchema>;
+export type TransferCreditAnalysisRequest = z.infer<typeof transferCreditAnalysisRequestSchema>;
+export type ComprehensiveTransferPortfolioRequest = z.infer<typeof comprehensiveTransferPortfolioRequestSchema>;

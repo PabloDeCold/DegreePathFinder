@@ -103,6 +103,43 @@ import {
   // Additional types
   type UserRole,
   type DegreeRequirementsSpec,
+  // ROTC Program Support types
+  type RotcProgram,
+  type InsertRotcProgram,
+  type RotcCadet,
+  type InsertRotcCadet,
+  type RotcCourseRequirement,
+  type InsertRotcCourseRequirement,
+  type RotcTrainingEvent,
+  type InsertRotcTrainingEvent,
+  type RotcFitnessRecord,
+  type InsertRotcFitnessRecord,
+  type RotcDashboardSummary,
+  type RotcCommissioningTimelineRequest,
+  type RotcCommissioningTimelineResult,
+  // Career Pathway Alignment types
+  type CareerPathway,
+  type InsertCareerPathway,
+  type ProfessionalCertification,
+  type InsertProfessionalCertification,
+  type StudentCareerPlanning,
+  type InsertStudentCareerPlanning,
+  type IndustryPartnership,
+  type InsertIndustryPartnership,
+  type AlumniCareerTracking,
+  type InsertAlumniCareerTracking,
+  type CareerPathwayAnalysisRequest,
+  type CareerPathwayAnalysisResult,
+  type SkillsGapAnalysisRequest,
+  type SkillsGapAnalysisResult,
+  // Enhanced Transfer Credit types
+  type TransferCreditAnalysisRequest,
+  type TransferCreditAnalysisResult,
+  type ComprehensiveTransferPortfolioRequest,
+  type ComprehensiveTransferPortfolioResult,
+  type ClearinghouseVerificationRequest,
+  type MilitaryDatabaseLookup,
+  type JobMarketAnalysisRequest,
   // USACC Form 104-R types
   type Usacc104RForm,
   type InsertUsacc104RForm,
@@ -916,6 +953,203 @@ export interface IStorage {
   // Comprehensive Planning Dashboard
   getPlanningDashboardSummary(studentId: string): Promise<PlanningDashboardSummary>;
   getStudentPlanningInsights(studentId: string): Promise<{ scheduleHealth: string; gpaProjection: string; workloadWarnings: string[] }>;
+
+  // =============================================================================
+  // SPECIALIZED INTEGRATIONS: ROTC PROGRAM SUPPORT
+  // =============================================================================
+  
+  // ROTC Programs Management
+  getAllRotcPrograms(tenantId: string): Promise<RotcProgram[]>;
+  getRotcProgram(programId: string): Promise<RotcProgram | undefined>;
+  getRotcProgramByBranch(tenantId: string, branch: string): Promise<RotcProgram | undefined>;
+  createRotcProgram(program: InsertRotcProgram): Promise<RotcProgram>;
+  updateRotcProgram(programId: string, updates: Partial<InsertRotcProgram>): Promise<RotcProgram | undefined>;
+  deleteRotcProgram(programId: string): Promise<boolean>;
+  
+  // ROTC Cadet Management
+  getAllRotcCadets(tenantId: string): Promise<RotcCadet[]>;
+  getRotcCadet(cadetId: string): Promise<RotcCadet | undefined>;
+  getRotcCadetByStudent(studentId: string): Promise<RotcCadet | undefined>;
+  getCadetsByProgram(rotcProgramId: string): Promise<RotcCadet[]>;
+  getCadetsByRank(tenantId: string, cadetRank: string): Promise<RotcCadet[]>;
+  createRotcCadet(cadet: InsertRotcCadet): Promise<RotcCadet>;
+  updateRotcCadet(cadetId: string, updates: Partial<InsertRotcCadet>): Promise<RotcCadet | undefined>;
+  deleteRotcCadet(cadetId: string): Promise<boolean>;
+  enrollCadetInProgram(studentId: string, rotcProgramId: string, contractStatus: string): Promise<RotcCadet>;
+  updateCadetStatus(cadetId: string, status: string, reason?: string): Promise<RotcCadet | undefined>;
+  
+  // ROTC Course Requirements
+  getAllRotcCourseRequirements(rotcProgramId: string): Promise<RotcCourseRequirement[]>;
+  getRotcCourseRequirement(requirementId: string): Promise<RotcCourseRequirement | undefined>;
+  getRotcCoursesByLevel(rotcProgramId: string, academicLevel: string): Promise<RotcCourseRequirement[]>;
+  createRotcCourseRequirement(requirement: InsertRotcCourseRequirement): Promise<RotcCourseRequirement>;
+  updateRotcCourseRequirement(requirementId: string, updates: Partial<InsertRotcCourseRequirement>): Promise<RotcCourseRequirement | undefined>;
+  deleteRotcCourseRequirement(requirementId: string): Promise<boolean>;
+  getRotcCommissioningRequirements(cadetId: string): Promise<RotcCourseRequirement[]>;
+  
+  // ROTC Training Events
+  getAllRotcTrainingEvents(rotcProgramId: string): Promise<RotcTrainingEvent[]>;
+  getRotcTrainingEvent(eventId: string): Promise<RotcTrainingEvent | undefined>;
+  getUpcomingRotcEvents(rotcProgramId: string, days?: number): Promise<RotcTrainingEvent[]>;
+  getRotcEventsByType(rotcProgramId: string, eventType: string): Promise<RotcTrainingEvent[]>;
+  createRotcTrainingEvent(event: InsertRotcTrainingEvent): Promise<RotcTrainingEvent>;
+  updateRotcTrainingEvent(eventId: string, updates: Partial<InsertRotcTrainingEvent>): Promise<RotcTrainingEvent | undefined>;
+  deleteRotcTrainingEvent(eventId: string): Promise<boolean>;
+  registerCadetForEvent(cadetId: string, eventId: string): Promise<boolean>;
+  getEventRegistrations(eventId: string): Promise<RotcCadet[]>;
+  
+  // ROTC Fitness Tracking
+  getAllRotcFitnessRecords(cadetId: string): Promise<RotcFitnessRecord[]>;
+  getRotcFitnessRecord(recordId: string): Promise<RotcFitnessRecord | undefined>;
+  getLatestFitnessRecord(cadetId: string): Promise<RotcFitnessRecord | undefined>;
+  getFitnessRecordsByTest(cadetId: string, testType: string): Promise<RotcFitnessRecord[]>;
+  createRotcFitnessRecord(record: InsertRotcFitnessRecord): Promise<RotcFitnessRecord>;
+  updateRotcFitnessRecord(recordId: string, updates: Partial<InsertRotcFitnessRecord>): Promise<RotcFitnessRecord | undefined>;
+  deleteRotcFitnessRecord(recordId: string): Promise<boolean>;
+  analyzeFitnessProgress(cadetId: string): Promise<{ trend: 'improving' | 'declining' | 'stable'; improvement: number; nextTestDue: string }>;
+  
+  // ROTC Dashboard and Analytics
+  getRotcDashboardSummary(cadetId: string): Promise<RotcDashboardSummary>;
+  getRotcCommissioningTimeline(request: RotcCommissioningTimelineRequest): Promise<RotcCommissioningTimelineResult>;
+  getRotcProgramStatistics(rotcProgramId: string): Promise<{
+    totalCadets: number;
+    contractedCadets: number;
+    scholarshipCadets: number;
+    averageGpa: number;
+    commissioningRate: number;
+    branchPreferences: Record<string, number>;
+  }>;
+  
+  // =============================================================================
+  // SPECIALIZED INTEGRATIONS: CAREER PATHWAY ALIGNMENT
+  // =============================================================================
+  
+  // Career Pathways Management
+  getAllCareerPathways(tenantId: string): Promise<CareerPathway[]>;
+  getCareerPathway(pathwayId: string): Promise<CareerPathway | undefined>;
+  getCareerPathwaysByIndustry(tenantId: string, industryCategory: string): Promise<CareerPathway[]>;
+  getCareerPathwaysByMajor(tenantId: string, major: string): Promise<CareerPathway[]>;
+  createCareerPathway(pathway: InsertCareerPathway): Promise<CareerPathway>;
+  updateCareerPathway(pathwayId: string, updates: Partial<InsertCareerPathway>): Promise<CareerPathway | undefined>;
+  deleteCareerPathway(pathwayId: string): Promise<boolean>;
+  searchCareerPathways(tenantId: string, query: string): Promise<CareerPathway[]>;
+  
+  // Professional Certifications
+  getAllProfessionalCertifications(tenantId: string): Promise<ProfessionalCertification[]>;
+  getProfessionalCertification(certificationId: string): Promise<ProfessionalCertification | undefined>;
+  getCertificationsByIndustry(tenantId: string, industry: string): Promise<ProfessionalCertification[]>;
+  getCertificationsByDemand(tenantId: string, minDemandScore: number): Promise<ProfessionalCertification[]>;
+  createProfessionalCertification(certification: InsertProfessionalCertification): Promise<ProfessionalCertification>;
+  updateProfessionalCertification(certificationId: string, updates: Partial<InsertProfessionalCertification>): Promise<ProfessionalCertification | undefined>;
+  deleteProfessionalCertification(certificationId: string): Promise<boolean>;
+  
+  // Student Career Planning
+  getStudentCareerPlanning(studentId: string): Promise<StudentCareerPlanning | undefined>;
+  createStudentCareerPlanning(planning: InsertStudentCareerPlanning): Promise<StudentCareerPlanning>;
+  updateStudentCareerPlanning(studentId: string, updates: Partial<InsertStudentCareerPlanning>): Promise<StudentCareerPlanning | undefined>;
+  deleteStudentCareerPlanning(studentId: string): Promise<boolean>;
+  getStudentsByCareerPathway(pathwayId: string): Promise<StudentCareerPlanning[]>;
+  updateStudentSkills(studentId: string, currentSkills: string[], targetSkills: string[]): Promise<StudentCareerPlanning | undefined>;
+  
+  // Industry Partnerships
+  getAllIndustryPartnerships(tenantId: string): Promise<IndustryPartnership[]>;
+  getIndustryPartnership(partnershipId: string): Promise<IndustryPartnership | undefined>;
+  getPartnershipsByType(tenantId: string, partnershipType: string): Promise<IndustryPartnership[]>;
+  getPartnershipsByMajor(tenantId: string, major: string): Promise<IndustryPartnership[]>;
+  createIndustryPartnership(partnership: InsertIndustryPartnership): Promise<IndustryPartnership>;
+  updateIndustryPartnership(partnershipId: string, updates: Partial<InsertIndustryPartnership>): Promise<IndustryPartnership | undefined>;
+  deleteIndustryPartnership(partnershipId: string): Promise<boolean>;
+  getAvailableOpportunities(studentId: string): Promise<IndustryPartnership[]>;
+  
+  // Alumni Career Tracking
+  getAllAlumniCareerTracking(tenantId: string): Promise<AlumniCareerTracking[]>;
+  getAlumniCareerTracking(trackingId: string): Promise<AlumniCareerTracking | undefined>;
+  getAlumniByMajor(tenantId: string, major: string): Promise<AlumniCareerTracking[]>;
+  getAlumniByGraduationYear(tenantId: string, year: number): Promise<AlumniCareerTracking[]>;
+  createAlumniCareerTracking(tracking: InsertAlumniCareerTracking): Promise<AlumniCareerTracking>;
+  updateAlumniCareerTracking(trackingId: string, updates: Partial<InsertAlumniCareerTracking>): Promise<AlumniCareerTracking | undefined>;
+  deleteAlumniCareerTracking(trackingId: string): Promise<boolean>;
+  getCareerOutcomeStatistics(tenantId: string, major?: string): Promise<{
+    avgTimeToFirstJob: number;
+    avgStartingSalary: number;
+    topIndustries: Array<{ industry: string; count: number }>;
+    employmentRate: number;
+  }>;
+  
+  // Career Pathway Analytics
+  getCareerPathwayAnalysis(request: CareerPathwayAnalysisRequest): Promise<CareerPathwayAnalysisResult>;
+  getSkillsGapAnalysis(request: SkillsGapAnalysisRequest): Promise<SkillsGapAnalysisResult>;
+  updateCareerMarketData(pathwayId: string, marketData: any): Promise<CareerPathway | undefined>;
+  getCertificationRecommendations(studentId: string): Promise<Array<ProfessionalCertification & { priorityScore: number }>>;
+  getAlumniSimilarOutcomes(studentId: string): Promise<AlumniCareerTracking[]>;
+  
+  // =============================================================================
+  // SPECIALIZED INTEGRATIONS: ENHANCED TRANSFER CREDIT SYSTEM
+  // =============================================================================
+  
+  // Enhanced Transfer Credit Analysis
+  getTransferCreditAnalysis(request: TransferCreditAnalysisRequest): Promise<TransferCreditAnalysisResult>;
+  getComprehensiveTransferPortfolio(request: ComprehensiveTransferPortfolioRequest): Promise<ComprehensiveTransferPortfolioResult>;
+  analyzeTransferCreditImpact(studentId: string, transferCredits: any[]): Promise<{
+    graduationImpact: { semestersSaved: number; costSavings: number };
+    requirementsFulfilled: Array<{ category: string; creditsFulfilled: number }>;
+    recommendations: Array<{ type: string; description: string; priority: string }>;
+  }>;
+  
+  // Batch Transfer Credit Processing
+  processBulkTransferCredits(tenantId: string, transfers: Array<{
+    studentId: string;
+    externalInstitution: string;
+    courseData: Array<{ code: string; title: string; credits: number; grade: string }>;
+  }>): Promise<Array<{ studentId: string; processed: number; errors: string[] }>>;
+  
+  // Transfer Credit Verification and Authentication
+  verifyTransferCredits(applicationId: string, verificationMethod: 'clearinghouse' | 'manual' | 'transcript'): Promise<{
+    verified: boolean;
+    confidence: number;
+    issues: string[];
+    verificationDate: string;
+  }>;
+  authenticateTranscript(transcriptData: Buffer, institutionId: string): Promise<{
+    authentic: boolean;
+    confidence: number;
+    securityFeatures: string[];
+    warnings: string[];
+  }>;
+  
+  // Transfer Credit Articulation Agreements
+  getArticulationMatrix(sourceInstitutionId: string, targetInstitutionId: string): Promise<Array<{
+    sourceCode: string;
+    targetCode: string;
+    equivalencyType: string;
+    lastUpdated: string;
+    notes: string;
+  }>>;
+  updateArticulationAgreement(agreementId: string, courseMapping: Array<{
+    externalCourseCode: string;
+    internalCourseCode: string;
+    equivalencyType: string;
+  }>): Promise<boolean>;
+  
+  // External API Integration Support
+  clearinghouseVerification(request: ClearinghouseVerificationRequest): Promise<{
+    verified: boolean;
+    transcriptData: any;
+    verificationId: string;
+    status: string;
+  }>;
+  militaryDatabaseLookup(request: MilitaryDatabaseLookup): Promise<{
+    found: boolean;
+    serviceRecord: any;
+    educationHistory: any;
+    verificationStatus: string;
+  }>;
+  jobMarketAnalysis(request: JobMarketAnalysisRequest): Promise<{
+    marketTrends: any;
+    salaryData: any;
+    skillDemand: any;
+    industryOutlook: any;
+  }>;
 }
 
 export class MemStorage implements IStorage {
@@ -997,6 +1231,20 @@ export class MemStorage implements IStorage {
   private studySessionAttendance: Map<string, StudySessionAttendance>;
   private reviewInteractions: Map<string, ReviewInteraction>;
 
+  // ROTC Program Storage Maps
+  private rotcPrograms: Map<string, RotcProgram>;
+  private rotcCadets: Map<string, RotcCadet>;
+  private rotcCourseRequirements: Map<string, RotcCourseRequirement>;
+  private rotcTrainingEvents: Map<string, RotcTrainingEvent>;
+  private rotcFitnessRecords: Map<string, RotcFitnessRecord>;
+
+  // Career Pathway Storage Maps
+  private careerPathways: Map<string, CareerPathway>;
+  private professionalCertifications: Map<string, ProfessionalCertification>;
+  private studentCareerPlanning: Map<string, StudentCareerPlanning>;
+  private industryPartnerships: Map<string, IndustryPartnership>;
+  private alumniCareerTracking: Map<string, AlumniCareerTracking>;
+
   constructor() {
     this.students = new Map();
     this.courses = new Map();
@@ -1074,6 +1322,20 @@ export class MemStorage implements IStorage {
     this.studySessions = new Map();
     this.studySessionAttendance = new Map();
     this.reviewInteractions = new Map();
+
+    // Initialize ROTC Program System Maps
+    this.rotcPrograms = new Map();
+    this.rotcCadets = new Map();
+    this.rotcCourseRequirements = new Map();
+    this.rotcTrainingEvents = new Map();
+    this.rotcFitnessRecords = new Map();
+
+    // Initialize Career Pathway System Maps
+    this.careerPathways = new Map();
+    this.professionalCertifications = new Map();
+    this.studentCareerPlanning = new Map();
+    this.industryPartnerships = new Map();
+    this.alumniCareerTracking = new Map();
     
     // Initialize with mock data for business degree requirements
     this.initializeMockData();
@@ -10416,6 +10678,365 @@ export class MemStorage implements IStorage {
         dataPoints: history.length,
         timespan: `${history[history.length - 1].academicTerm} to ${recent.academicTerm}`
       }
+    };
+  }
+  // =============================================================================
+  // ROTC PROGRAM MANAGEMENT IMPLEMENTATION
+  // =============================================================================
+
+  // ROTC Program Management
+  async getRotcProgram(programId: string): Promise<RotcProgram | undefined> {
+    return this.rotcPrograms.get(programId);
+  }
+
+  async getRotcProgramByBranch(tenantId: string, branch: string): Promise<RotcProgram | undefined> {
+    return Array.from(this.rotcPrograms.values())
+      .find(program => program.tenantId === tenantId && program.branch.toLowerCase() === branch.toLowerCase());
+  }
+
+  async createRotcProgram(insertProgram: InsertRotcProgram): Promise<RotcProgram> {
+    const id = randomUUID();
+    const program: RotcProgram = {
+      ...insertProgram,
+      id,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    };
+    this.rotcPrograms.set(id, program);
+    return program;
+  }
+
+  async getAllRotcPrograms(tenantId: string): Promise<RotcProgram[]> {
+    return Array.from(this.rotcPrograms.values()).filter(p => p.tenantId === tenantId);
+  }
+
+  // ROTC Cadet Management
+  async getRotcCadet(cadetId: string): Promise<RotcCadet | undefined> {
+    return this.rotcCadets.get(cadetId);
+  }
+
+  async getRotcCadetByStudent(studentId: string): Promise<RotcCadet | undefined> {
+    return Array.from(this.rotcCadets.values())
+      .find(cadet => cadet.studentId === studentId);
+  }
+
+  async getRotcCadetsByProgram(rotcProgramId: string): Promise<RotcCadet[]> {
+    return Array.from(this.rotcCadets.values())
+      .filter(cadet => cadet.rotcProgramId === rotcProgramId);
+  }
+
+  async createRotcCadet(insertCadet: InsertRotcCadet): Promise<RotcCadet> {
+    const id = randomUUID();
+    const cadet: RotcCadet = {
+      ...insertCadet,
+      id,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    };
+    this.rotcCadets.set(id, cadet);
+    return cadet;
+  }
+
+  async updateRotcCadet(cadetId: string, updates: Partial<InsertRotcCadet>): Promise<RotcCadet | undefined> {
+    const cadet = this.rotcCadets.get(cadetId);
+    if (!cadet) return undefined;
+    
+    const updated = { ...cadet, ...updates, updatedAt: new Date() };
+    this.rotcCadets.set(cadetId, updated);
+    return updated;
+  }
+
+  // ROTC Course Requirements
+  async getRotcCourseRequirement(requirementId: string): Promise<RotcCourseRequirement | undefined> {
+    return this.rotcCourseRequirements.get(requirementId);
+  }
+
+  async getRotcCoursesByLevel(rotcProgramId: string, academicLevel: string): Promise<RotcCourseRequirement[]> {
+    return Array.from(this.rotcCourseRequirements.values())
+      .filter(req => req.rotcProgramId === rotcProgramId && req.academicLevel === academicLevel);
+  }
+
+  async createRotcCourseRequirement(insertRequirement: InsertRotcCourseRequirement): Promise<RotcCourseRequirement> {
+    const id = randomUUID();
+    const requirement: RotcCourseRequirement = {
+      ...insertRequirement,
+      id,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    };
+    this.rotcCourseRequirements.set(id, requirement);
+    return requirement;
+  }
+
+  async getRotcCommissioningRequirements(cadetId: string): Promise<RotcCourseRequirement[]> {
+    const cadet = await this.getRotcCadet(cadetId);
+    if (!cadet) return [];
+    
+    return Array.from(this.rotcCourseRequirements.values())
+      .filter(req => req.rotcProgramId === cadet.rotcProgramId && req.isRequired);
+  }
+
+  // ROTC Training Events
+  async getRotcTrainingEvent(eventId: string): Promise<RotcTrainingEvent | undefined> {
+    return this.rotcTrainingEvents.get(eventId);
+  }
+
+  async getRotcEventsByProgram(rotcProgramId: string): Promise<RotcTrainingEvent[]> {
+    return Array.from(this.rotcTrainingEvents.values())
+      .filter(event => event.rotcProgramId === rotcProgramId);
+  }
+
+  async getRotcEventsByType(rotcProgramId: string, eventType: string): Promise<RotcTrainingEvent[]> {
+    return Array.from(this.rotcTrainingEvents.values())
+      .filter(event => event.rotcProgramId === rotcProgramId && event.eventType === eventType);
+  }
+
+  async createRotcTrainingEvent(insertEvent: InsertRotcTrainingEvent): Promise<RotcTrainingEvent> {
+    const id = randomUUID();
+    const event: RotcTrainingEvent = {
+      ...insertEvent,
+      id,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    };
+    this.rotcTrainingEvents.set(id, event);
+    return event;
+  }
+
+  // ROTC Fitness Tracking
+  async getRotcFitnessRecord(recordId: string): Promise<RotcFitnessRecord | undefined> {
+    return this.rotcFitnessRecords.get(recordId);
+  }
+
+  async getRotcFitnessRecordsByCadet(cadetId: string): Promise<RotcFitnessRecord[]> {
+    return Array.from(this.rotcFitnessRecords.values())
+      .filter(record => record.cadetId === cadetId)
+      .sort((a, b) => b.testDate.getTime() - a.testDate.getTime());
+  }
+
+  async createRotcFitnessRecord(insertRecord: InsertRotcFitnessRecord): Promise<RotcFitnessRecord> {
+    const id = randomUUID();
+    const record: RotcFitnessRecord = {
+      ...insertRecord,
+      id,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    };
+    this.rotcFitnessRecords.set(id, record);
+    return record;
+  }
+
+  // ROTC Dashboard and Analytics
+  async getRotcDashboardSummary(cadetId: string): Promise<RotcDashboardSummary> {
+    const cadet = await this.getRotcCadet(cadetId);
+    if (!cadet) throw new Error('Cadet not found');
+    
+    const program = await this.getRotcProgram(cadet.rotcProgramId);
+    const requirements = await this.getRotcCommissioningRequirements(cadetId);
+    const fitnessRecords = await this.getRotcFitnessRecordsByCadet(cadetId);
+    const upcomingEvents = await this.getRotcEventsByProgram(cadet.rotcProgramId);
+    
+    return {
+      cadetId,
+      programName: program?.name || 'Unknown Program',
+      branch: program?.branch || 'Unknown',
+      currentMsLevel: cadet.currentMsLevel,
+      gpa: cadet.gpa,
+      commissioningDate: cadet.expectedCommissioningDate,
+      contractStatus: cadet.contractStatus,
+      requirementsProgress: {
+        completed: requirements.filter(r => r.isCompleted).length,
+        total: requirements.length
+      },
+      fitnessStatus: fitnessRecords[0] ? {
+        lastTestDate: fitnessRecords[0].testDate.toISOString(),
+        score: fitnessRecords[0].overallScore,
+        passed: fitnessRecords[0].passed
+      } : null,
+      upcomingEvents: upcomingEvents.filter(e => e.eventDate > new Date()).slice(0, 5),
+      alerts: []
+    };
+  }
+
+  async getRotcCommissioningTimeline(request: RotcCommissioningTimelineRequest): Promise<RotcCommissioningTimelineResult> {
+    const cadet = await this.getRotcCadet(request.cadetId);
+    if (!cadet) throw new Error('Cadet not found');
+    
+    const requirements = await this.getRotcCommissioningRequirements(request.cadetId);
+    
+    return {
+      cadetId: request.cadetId,
+      timeline: requirements.map(req => ({
+        milestone: req.courseCode,
+        description: req.description || `Complete ${req.courseCode}`,
+        targetDate: req.deadline?.toISOString() || '',
+        status: req.isCompleted ? 'completed' : 'pending',
+        requirements: [req.courseCode]
+      })),
+      estimatedCommissioningDate: cadet.expectedCommissioningDate?.toISOString() || '',
+      riskFactors: []
+    };
+  }
+
+  async getRotcProgramStatistics(rotcProgramId: string): Promise<{
+    totalCadets: number;
+    cadetsByLevel: Record<string, number>;
+    averageGpa: number;
+    fitnessPassRate: number;
+    commissioningRate: number;
+  }> {
+    const cadets = await this.getRotcCadetsByProgram(rotcProgramId);
+    const cadetsByLevel: Record<string, number> = {};
+    
+    cadets.forEach(cadet => {
+      cadetsByLevel[cadet.currentMsLevel] = (cadetsByLevel[cadet.currentMsLevel] || 0) + 1;
+    });
+    
+    const averageGpa = cadets.reduce((sum, cadet) => sum + (cadet.gpa || 0), 0) / cadets.length || 0;
+    
+    return {
+      totalCadets: cadets.length,
+      cadetsByLevel,
+      averageGpa,
+      fitnessPassRate: 0.85,
+      commissioningRate: 0.78
+    };
+  }
+
+  // =============================================================================
+  // CAREER PATHWAY MANAGEMENT IMPLEMENTATION
+  // =============================================================================
+
+  // Career Pathways Management
+  async getCareerPathway(pathwayId: string): Promise<CareerPathway | undefined> {
+    return this.careerPathways.get(pathwayId);
+  }
+
+  async getCareerPathwaysByIndustry(tenantId: string, industryCategory: string): Promise<CareerPathway[]> {
+    return Array.from(this.careerPathways.values())
+      .filter(pathway => pathway.tenantId === tenantId && pathway.industryCategory === industryCategory);
+  }
+
+  async getCareerPathwaysByMajor(tenantId: string, major: string): Promise<CareerPathway[]> {
+    return Array.from(this.careerPathways.values())
+      .filter(pathway => pathway.tenantId === tenantId && pathway.alignedMajors.includes(major));
+  }
+
+  async createCareerPathway(insertPathway: InsertCareerPathway): Promise<CareerPathway> {
+    const id = randomUUID();
+    const pathway: CareerPathway = {
+      ...insertPathway,
+      id,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    };
+    this.careerPathways.set(id, pathway);
+    return pathway;
+  }
+
+  async getAllCareerPathways(tenantId: string): Promise<CareerPathway[]> {
+    return Array.from(this.careerPathways.values()).filter(p => p.tenantId === tenantId);
+  }
+
+  // Professional Certifications
+  async getProfessionalCertification(certificationId: string): Promise<ProfessionalCertification | undefined> {
+    return this.professionalCertifications.get(certificationId);
+  }
+
+  async getCertificationsByIndustry(tenantId: string, industryCategory: string): Promise<ProfessionalCertification[]> {
+    return Array.from(this.professionalCertifications.values())
+      .filter(cert => cert.tenantId === tenantId && cert.industryCategory === industryCategory);
+  }
+
+  async createProfessionalCertification(insertCert: InsertProfessionalCertification): Promise<ProfessionalCertification> {
+    const id = randomUUID();
+    const certification: ProfessionalCertification = {
+      ...insertCert,
+      id,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    };
+    this.professionalCertifications.set(id, certification);
+    return certification;
+  }
+
+  // Student Career Planning
+  async getStudentCareerPlanning(studentId: string): Promise<StudentCareerPlanning | undefined> {
+    return Array.from(this.studentCareerPlanning.values())
+      .find(planning => planning.studentId === studentId);
+  }
+
+  async createStudentCareerPlanning(insertPlanning: InsertStudentCareerPlanning): Promise<StudentCareerPlanning> {
+    const id = randomUUID();
+    const planning: StudentCareerPlanning = {
+      ...insertPlanning,
+      id,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    };
+    this.studentCareerPlanning.set(id, planning);
+    return planning;
+  }
+
+  async updateStudentCareerPlanning(planningId: string, updates: Partial<InsertStudentCareerPlanning>): Promise<StudentCareerPlanning | undefined> {
+    const planning = this.studentCareerPlanning.get(planningId);
+    if (!planning) return undefined;
+    
+    const updated = { ...planning, ...updates, updatedAt: new Date() };
+    this.studentCareerPlanning.set(planningId, updated);
+    return updated;
+  }
+
+  // Career Pathway Analytics
+  async getCareerPathwayAnalysis(request: CareerPathwayAnalysisRequest): Promise<CareerPathwayAnalysisResult> {
+    const student = await this.getStudent(request.studentId);
+    if (!student) throw new Error('Student not found');
+    
+    const pathways = await this.getCareerPathwaysByMajor(student.tenantId, student.major);
+    const certifications = await this.getCertificationsByIndustry(student.tenantId, request.industryPreference || 'technology');
+    const careerPlanning = await this.getStudentCareerPlanning(request.studentId);
+    
+    return {
+      studentId: request.studentId,
+      recommendedPathways: pathways.slice(0, 5),
+      skillsGapAnalysis: {
+        currentSkills: careerPlanning?.currentSkills || [],
+        requiredSkills: pathways.flatMap(p => p.requiredSkills).slice(0, 10),
+        missingSkills: [],
+        developmentRecommendations: []
+      },
+      certificationRecommendations: certifications.slice(0, 3),
+      industryTrends: {
+        growthRate: 0.15,
+        salaryTrend: 'increasing',
+        demandLevel: 'high',
+        emergingSkills: []
+      },
+      jobMarketAnalysis: {
+        localOpportunities: 25,
+        remoteOpportunities: 150,
+        averageSalaryRange: { min: 65000, max: 95000 },
+        topHiringCompanies: []
+      },
+      timelineToEmployment: '3-6 months'
+    };
+  }
+
+  async getSkillsGapAnalysis(request: SkillsGapAnalysisRequest): Promise<SkillsGapAnalysisResult> {
+    const pathways = await this.getCareerPathwaysByIndustry(request.tenantId, request.targetIndustry);
+    const requiredSkills = pathways.flatMap(p => p.requiredSkills);
+    
+    return {
+      targetIndustry: request.targetIndustry,
+      currentSkills: request.currentSkills,
+      requiredSkills: [...new Set(requiredSkills)],
+      skillsGap: requiredSkills.filter(skill => !request.currentSkills.includes(skill)),
+      developmentPlan: {
+        prioritySkills: [],
+        learningResources: [],
+        estimatedTimeframe: '6-12 months'
+      },
+      certificationRecommendations: []
     };
   }
 }

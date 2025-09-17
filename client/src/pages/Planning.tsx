@@ -744,31 +744,6 @@ export default function Planning() {
                 <div className="space-y-2">
                   <Label htmlFor="maxCredits">Max Credits/Term</Label>
                   <Input
-          <Card className="mt-4 mb-6">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Settings className="h-5 w-5" />
-                Optimization Preferences
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="scenario">Graduation Target</Label>
-                  <Select value={selectedScenario} onValueChange={(value: PlanningScenario) => setSelectedScenario(value)}>
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="early">Early Graduation</SelectItem>
-                      <SelectItem value="on_time">On-Time Graduation</SelectItem>
-                      <SelectItem value="part_time">Part-Time Track</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="maxCredits">Max Credits/Term</Label>
-                  <Input
                     type="number"
                     min="12"
                     max="21"
@@ -811,7 +786,7 @@ export default function Planning() {
               </div>
             </CardContent>
           </Card>
-        )}
+        </TabsContent>
 
         <TabsContent value="optimized" className="space-y-6">
           {optimizedPlan && (
@@ -1164,7 +1139,7 @@ export default function Planning() {
           ) : null}
         </DragOverlay>
       </DndContext>
-        </TabsContent>
+      </TabsContent>
       </Tabs>
 
       {/* Achievement Toast for celebrations */}

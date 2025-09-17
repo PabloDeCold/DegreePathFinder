@@ -6252,6 +6252,334 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // =================================================================
+  // ROTC PROGRAM API ROUTES
+  // =================================================================
+
+  // GET /api/rotc/programs - Get all ROTC programs for tenant
+  app.get("/api/rotc/programs", requireAuthentication, requireTenantAccess, async (req, res) => {
+    try {
+      const authContext = (req as any).authContext;
+      const programs = await storage.getAllRotcPrograms(authContext.tenantId);
+      res.json(programs);
+    } catch (error) {
+      console.error("Error fetching ROTC programs:", error);
+      res.status(500).json({ error: "Failed to fetch ROTC programs" });
+    }
+  });
+
+  // POST /api/rotc/programs - Create new ROTC program (admin only)
+  app.post("/api/rotc/programs", requireAuthentication, requireTenantAccess, requireRegistrarOrAdmin, async (req, res) => {
+    try {
+      const authContext = (req as any).authContext;
+      const programData = { ...req.body, tenantId: authContext.tenantId };
+      
+      const program = await storage.createRotcProgram(programData);
+      res.status(201).json(program);
+    } catch (error) {
+      console.error("Error creating ROTC program:", error);
+      res.status(500).json({ error: "Failed to create ROTC program" });
+    }
+  });
+
+  // GET /api/rotc/:programId/summary - Get ROTC program overview
+  app.get("/api/rotc/:programId/summary", requireAuthentication, requireTenantAccess, async (req, res) => {
+    try {
+      const { programId } = req.params;
+      
+      const program = await storage.getRotcProgram(programId);
+      if (!program) {
+        return res.status(404).json({ error: "ROTC program not found" });
+      }
+
+      const statistics = await storage.getRotcProgramStatistics(programId);
+      
+      res.json({
+        program,
+        statistics
+      });
+    } catch (error) {
+      console.error("Error fetching ROTC program summary:", error);
+      res.status(500).json({ error: "Failed to fetch ROTC program summary" });
+    }
+  });
+
+  // GET /api/rotc/cadets - Get all cadets for advisor/admin
+  app.get("/api/rotc/cadets", requireAuthentication, requireTenantAccess, requireRegistrarOrAdmin, async (req, res) => {
+    try {
+      const { programId } = req.query;
+      
+      if (!programId) {
+        return res.status(400).json({ error: "Program ID is required" });
+      }
+
+      const cadets = await storage.getRotcCadetsByProgram(programId as string);
+      res.json(cadets);
+    } catch (error) {
+      console.error("Error fetching ROTC cadets:", error);
+      res.status(500).json({ error: "Failed to fetch ROTC cadets" });
+    }
+  });
+
+  // POST /api/rotc/cadets - Create new cadet enrollment
+  app.post("/api/rotc/cadets", requireAuthentication, requireTenantAccess, requireRegistrarOrAdmin, async (req, res) => {
+    try {
+      const cadetData = req.body;
+      const cadet = await storage.createRotcCadet(cadetData);
+      res.status(201).json(cadet);
+    } catch (error) {
+      console.error("Error creating ROTC cadet:", error);
+      res.status(500).json({ error: "Failed to create ROTC cadet" });
+    }
+  });
+
+  // GET /api/rotc/cadets/:cadetId/dashboard - Get cadet dashboard summary
+  app.get("/api/rotc/cadets/:cadetId/dashboard", requireAuthentication, requireTenantAccess, async (req, res) => {
+    try {
+      const { cadetId } = req.params;
+      const authContext = (req as any).authContext;
+      
+      // Check if user can access this cadet's data
+      const cadet = await storage.getRotcCadet(cadetId);
+      if (!cadet) {
+        return res.status(404).json({ error: "Cadet not found" });
+      }
+      
+      // Students can only access their own data
+      if (authContext.role === 'student') {
+        const studentCadet = await storage.getRotcCadetByStudent(authContext.userId);
+        if (!studentCadet || studentCadet.id !== cadetId) {
+          return res.status(403).json({ error: "Access denied" });
+        }
+      }
+
+      const summary = await storage.getRotcDashboardSummary(cadetId);
+      res.json(summary);
+    } catch (error) {
+      console.error("Error fetching ROTC cadet dashboard:", error);
+      res.status(500).json({ error: "Failed to fetch ROTC cadet dashboard" });
+    }
+  });
+
+  // GET /api/rotc/course-requirements/:programId - Get program course requirements
+  app.get("/api/rotc/course-requirements/:programId", requireAuthentication, requireTenantAccess, async (req, res) => {
+    try {
+      const { programId } = req.params;
+      const { level } = req.query;
+      
+      let requirements;
+      if (level) {
+        requirements = await storage.getRotcCoursesByLevel(programId, level as string);
+      } else {
+        // Get all requirements for the program
+        requirements = await storage.getRotcCommissioningRequirements(programId);
+      }
+      
+      res.json(requirements);
+    } catch (error) {
+      console.error("Error fetching ROTC course requirements:", error);
+      res.status(500).json({ error: "Failed to fetch ROTC course requirements" });
+    }
+  });
+
+  // POST /api/rotc/course-requirements - Create new course requirement
+  app.post("/api/rotc/course-requirements", requireAuthentication, requireTenantAccess, requireRegistrarOrAdmin, async (req, res) => {
+    try {
+      const requirementData = req.body;
+      const requirement = await storage.createRotcCourseRequirement(requirementData);
+      res.status(201).json(requirement);
+    } catch (error) {
+      console.error("Error creating ROTC course requirement:", error);
+      res.status(500).json({ error: "Failed to create ROTC course requirement" });
+    }
+  });
+
+  // GET /api/rotc/cadets/:cadetId/commissioning-timeline - Get commissioning timeline
+  app.get("/api/rotc/cadets/:cadetId/commissioning-timeline", requireAuthentication, requireTenantAccess, async (req, res) => {
+    try {
+      const { cadetId } = req.params;
+      const authContext = (req as any).authContext;
+      
+      // Verify access permissions
+      if (authContext.role === 'student') {
+        const studentCadet = await storage.getRotcCadetByStudent(authContext.userId);
+        if (!studentCadet || studentCadet.id !== cadetId) {
+          return res.status(403).json({ error: "Access denied" });
+        }
+      }
+
+      const timeline = await storage.getRotcCommissioningTimeline({ cadetId });
+      res.json(timeline);
+    } catch (error) {
+      console.error("Error fetching ROTC commissioning timeline:", error);
+      res.status(500).json({ error: "Failed to fetch commissioning timeline" });
+    }
+  });
+
+  // =================================================================
+  // CAREER PATHWAY API ROUTES
+  // =================================================================
+
+  // GET /api/career/pathways - Get all career pathways for tenant
+  app.get("/api/career/pathways", requireAuthentication, requireTenantAccess, async (req, res) => {
+    try {
+      const authContext = (req as any).authContext;
+      const { industry, major } = req.query;
+      
+      let pathways;
+      if (industry) {
+        pathways = await storage.getCareerPathwaysByIndustry(authContext.tenantId, industry as string);
+      } else if (major) {
+        pathways = await storage.getCareerPathwaysByMajor(authContext.tenantId, major as string);
+      } else {
+        pathways = await storage.getAllCareerPathways(authContext.tenantId);
+      }
+      
+      res.json(pathways);
+    } catch (error) {
+      console.error("Error fetching career pathways:", error);
+      res.status(500).json({ error: "Failed to fetch career pathways" });
+    }
+  });
+
+  // POST /api/career/pathways - Create new career pathway (admin only)
+  app.post("/api/career/pathways", requireAuthentication, requireTenantAccess, requireRegistrarOrAdmin, async (req, res) => {
+    try {
+      const authContext = (req as any).authContext;
+      const pathwayData = { ...req.body, tenantId: authContext.tenantId };
+      
+      const pathway = await storage.createCareerPathway(pathwayData);
+      res.status(201).json(pathway);
+    } catch (error) {
+      console.error("Error creating career pathway:", error);
+      res.status(500).json({ error: "Failed to create career pathway" });
+    }
+  });
+
+  // GET /api/career/analysis/:studentId - Get career pathway analysis for student
+  app.get("/api/career/analysis/:studentId", requireAuthentication, requireTenantAccess, requireStudentAccess, async (req, res) => {
+    try {
+      const { studentId } = req.params;
+      const { industryPreference } = req.query;
+      
+      const analysisRequest = {
+        studentId,
+        industryPreference: industryPreference as string
+      };
+
+      const analysis = await storage.getCareerPathwayAnalysis(analysisRequest);
+      res.json(analysis);
+    } catch (error) {
+      console.error("Error generating career pathway analysis:", error);
+      res.status(500).json({ error: "Failed to generate career pathway analysis" });
+    }
+  });
+
+  // GET /api/career/certifications - Get professional certifications
+  app.get("/api/career/certifications", requireAuthentication, requireTenantAccess, async (req, res) => {
+    try {
+      const authContext = (req as any).authContext;
+      const { industry } = req.query;
+      
+      if (!industry) {
+        return res.status(400).json({ error: "Industry parameter is required" });
+      }
+
+      const certifications = await storage.getCertificationsByIndustry(authContext.tenantId, industry as string);
+      res.json(certifications);
+    } catch (error) {
+      console.error("Error fetching professional certifications:", error);
+      res.status(500).json({ error: "Failed to fetch professional certifications" });
+    }
+  });
+
+  // POST /api/career/certifications - Create new certification
+  app.post("/api/career/certifications", requireAuthentication, requireTenantAccess, requireRegistrarOrAdmin, async (req, res) => {
+    try {
+      const authContext = (req as any).authContext;
+      const certificationData = { ...req.body, tenantId: authContext.tenantId };
+      
+      const certification = await storage.createProfessionalCertification(certificationData);
+      res.status(201).json(certification);
+    } catch (error) {
+      console.error("Error creating professional certification:", error);
+      res.status(500).json({ error: "Failed to create professional certification" });
+    }
+  });
+
+  // GET /api/career/industry-alignment - Get job market integration data
+  app.get("/api/career/industry-alignment", requireAuthentication, requireTenantAccess, async (req, res) => {
+    try {
+      const authContext = (req as any).authContext;
+      const { major } = req.query;
+      
+      const statistics = await storage.getCareerOutcomeStatistics(authContext.tenantId, major as string);
+      res.json(statistics);
+    } catch (error) {
+      console.error("Error fetching industry alignment data:", error);
+      res.status(500).json({ error: "Failed to fetch industry alignment data" });
+    }
+  });
+
+  // POST /api/career/skills-gap-analysis - Generate skills gap analysis
+  app.post("/api/career/skills-gap-analysis", requireAuthentication, requireTenantAccess, async (req, res) => {
+    try {
+      const authContext = (req as any).authContext;
+      const requestData = { ...req.body, tenantId: authContext.tenantId };
+      
+      const analysis = await storage.getSkillsGapAnalysis(requestData);
+      res.json(analysis);
+    } catch (error) {
+      console.error("Error generating skills gap analysis:", error);
+      res.status(500).json({ error: "Failed to generate skills gap analysis" });
+    }
+  });
+
+  // GET /api/career/planning/:studentId - Get student career planning data
+  app.get("/api/career/planning/:studentId", requireAuthentication, requireTenantAccess, requireStudentAccess, async (req, res) => {
+    try {
+      const { studentId } = req.params;
+      
+      const planning = await storage.getStudentCareerPlanning(studentId);
+      if (!planning) {
+        return res.status(404).json({ error: "Career planning not found for student" });
+      }
+      
+      res.json(planning);
+    } catch (error) {
+      console.error("Error fetching student career planning:", error);
+      res.status(500).json({ error: "Failed to fetch student career planning" });
+    }
+  });
+
+  // POST /api/career/planning - Create or update student career planning
+  app.post("/api/career/planning", requireAuthentication, requireTenantAccess, async (req, res) => {
+    try {
+      const authContext = (req as any).authContext;
+      const planningData = req.body;
+      
+      // Students can only create/update their own career planning
+      if (authContext.role === 'student' && planningData.studentId !== authContext.userId) {
+        return res.status(403).json({ error: "Can only manage your own career planning" });
+      }
+      
+      // Check if planning already exists
+      const existingPlanning = await storage.getStudentCareerPlanning(planningData.studentId);
+      
+      let result;
+      if (existingPlanning) {
+        result = await storage.updateStudentCareerPlanning(existingPlanning.id, planningData);
+      } else {
+        result = await storage.createStudentCareerPlanning(planningData);
+      }
+      
+      res.json(result);
+    } catch (error) {
+      console.error("Error managing student career planning:", error);
+      res.status(500).json({ error: "Failed to manage student career planning" });
+    }
+  });
+
   const httpServer = createServer(app);
 
   return httpServer;

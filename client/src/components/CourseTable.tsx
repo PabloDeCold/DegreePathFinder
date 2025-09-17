@@ -1270,26 +1270,3 @@ export default function CourseTable({
     </>
   );
 }
-
-                </TabsContent>
-                
-                <TabsContent value="instructor" className="mt-0">
-                  {activeTab === 'instructor' && (
-                    <CourseInstructorDetails courseId={selectedCourse.id} />
-                  )}
-                </TabsContent>
-                
-                <TabsContent value="study-groups" className="mt-0">
-                  {activeTab === 'study-groups' && (
-                    <StudyGroupSystem course={selectedCourse} />
-                  )}
-                </TabsContent>
-              </div>
-            </Tabs>
-          </>
-        )}
-        </DialogContent>
-      </Dialog>
-    </>
-  );
-}
