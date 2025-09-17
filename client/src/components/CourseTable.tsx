@@ -90,6 +90,50 @@ import { CourseCommunityDisplay } from "./CourseCommunityDisplay";
 import { CourseInstructorPreview } from "./CourseInstructorPreview";
 import { CourseStatisticsDisplay } from "./CourseStatisticsDisplay";
 
+// Mock data functions to prevent crashes - these should eventually be replaced with real API calls
+const getMockInstructorData = (courseId: string) => ({
+  id: `instructor-${courseId}`,
+  firstName: "John",
+  lastName: "Smith",
+  title: "Professor",
+  department: "Department",
+  email: "instructor@university.edu",
+  profileImageUrl: null,
+  biography: "Experienced instructor with expertise in the subject area.",
+  officeLocation: "Office Building 123",
+  officeHours: [
+    { day: "Mon", time: "2:00-4:00 PM" },
+    { day: "Wed", time: "10:00-12:00 PM" }
+  ],
+  specializations: ["Research Area 1", "Research Area 2"]
+});
+
+const getMockStatisticsData = (courseId: string) => ({
+  averageGpa: "3.2",
+  passRate: "0.85",
+  difficultyRating: "3.5",
+  averageStudyHoursPerWeek: "8.5",
+  averageInstructorRating: "4.2",
+  instructorRatingCount: 24
+});
+
+const getMockReviewsData = (courseId: string) => [
+  {
+    id: `review-${courseId}-1`,
+    rating: 4,
+    comment: "Great course with engaging content.",
+    author: "Student A",
+    date: new Date().toISOString()
+  },
+  {
+    id: `review-${courseId}-2`, 
+    rating: 5,
+    comment: "Excellent instructor and well-structured curriculum.",
+    author: "Student B",
+    date: new Date().toISOString()
+  }
+];
+
 // API Response wrapper types
 interface ApiResponse<T> {
   success: boolean;
