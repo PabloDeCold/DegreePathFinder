@@ -6315,7 +6315,5 @@ export type ClearinghouseVerificationRequest = z.infer<typeof clearinghouseVerif
 export type MilitaryDatabaseLookup = z.infer<typeof militaryDatabaseLookupSchema>;
 export type JobMarketAnalysisRequest = z.infer<typeof jobMarketAnalysisRequestSchema>;
 export type RotcDashboardRequest = z.infer<typeof rotcDashboardRequestSchema>;
-export type CareerPathwayAnalysisRequest = z.infer<typeof careerPathwayAnalysisRequestSchema>;
-export type SkillsGapAnalysisRequest = z.infer<typeof skillsGapAnalysisRequestSchema>;
-export type TransferCreditAnalysisRequest = z.infer<typeof transferCreditAnalysisRequestSchema>;
-export type ComprehensiveTransferPortfolioRequest = z.infer<typeof comprehensiveTransferPortfolioRequestSchema>;
+// Note: CareerPathwayAnalysisRequest, SkillsGapAnalysisRequest, TransferCreditAnalysisRequest,
+// and ComprehensiveTransferPortfolioRequest are defined as interfaces earlier in this file

@@ -61,7 +61,16 @@ import {
   type RateTemplateRequest,
   type TemplateApplicationResult,
   type TemplateCustomizationResult,
-  type TemplateAnalytics
+  type TemplateAnalytics,
+  // Missing schema imports
+  insertCourseReviewSchema,
+  insertInstructorRatingSchema,
+  smartCourseRecommendationsRequestSchema,
+  courseSequenceRequestSchema,
+  courseRiskAssessmentRequestSchema,
+  insertStudyGroupSchema,
+  insertStudyGroupMemberSchema,
+  insertStudySessionSchema
 } from "@shared/schema";
 import { PDFProcessor } from "./pdfProcessor";
 import { WorksheetDetector } from "./worksheetDetector";
@@ -87,6 +96,7 @@ const gamificationEventSchema = z.object({
   data: z.record(z.any()).optional()
 });
 import { ZodError } from "zod";
+import { randomUUID } from "crypto";
 import { JWTService, AuthorizationService, AuthError, SecurityUtils, PasswordService } from "./auth";
 
 // Rate limiting store (in production, use Redis or similar)
