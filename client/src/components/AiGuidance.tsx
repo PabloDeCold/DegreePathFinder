@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
-import { AlertTriangle, Bot, Brain, Send, User, ExternalLink, Lightbulb, MessageCircle, Sparkles } from "lucide-react";
+import { AlertTriangle, Bot, Send, User, Lightbulb, MessageCircle, Sparkles } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import type { AiChatMessage, CourseRecommendation, CareerInsight, AcademicResearchResponse } from "@shared/schema";
 
@@ -217,92 +217,3 @@ export function AiGuidance({
 
 
 
-// Academic Research Component
-export function AcademicResearchCard({ 
-  studentId,
-  major 
-}: { 
-  studentId: string;
-  major: string;
-}) {
-  const [query, setQuery] = useState("");
-  
-  const researchMutation = useMutation({
-    mutationFn: async (searchQuery: string) => {
-      const response = await apiRequest("POST", "/api/ai/research", {
-        query: searchQuery,
-        studentId,
-        context: { major },
-      });
-      return response.json();
-    },
-    onError: (error) => {
-      console.error("Research error:", error);
-      toast({
-        title: "Error", 
-        description: "Failed to perform research",
-        variant: "destructive",
-      });
-    },
-  });
-
-  const handleResearch = () => {
-    if (query.trim()) {
-      researchMutation.mutate(query.trim());
-    }
-  };
-
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Brain className="w-5 h-5 text-primary" />
-          Academic Research
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <div className="flex gap-2">
-          <Input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Research academic topics, theories, or concepts..."
-            className="flex-1"
-            onKeyPress={(e) => e.key === "Enter" && handleResearch()}
-            data-testid="input-research-query"
-          />
-          <Button 
-            onClick={handleResearch}
-            disabled={researchMutation.isPending || !query.trim()}
-            data-testid="button-research"
-          >
-            {researchMutation.isPending ? "Researching..." : "Research"}
-          </Button>
-        </div>
-        
-        {researchMutation.data?.success && (
-          <div className="border rounded-lg p-4 space-y-3">
-            <h4 className="font-semibold text-sm">Research Results</h4>
-            <div className="text-sm space-y-2">
-              {researchMutation.data.summary.split('\n').map((line: string, index: number) => (
-                <p key={index} className="leading-relaxed">{line}</p>
-              ))}
-            </div>
-            {researchMutation.data.sources && researchMutation.data.sources.length > 0 && (
-              <div className="pt-2 border-t">
-                <p className="text-xs font-medium mb-2">Sources:</p>
-                <div className="space-y-1">
-                  {researchMutation.data.sources.slice(0, 3).map((source: any, index: number) => (
-                    <div key={index} className="flex items-center gap-2 text-xs">
-                      <ExternalLink className="w-3 h-3 text-muted-foreground" />
-                      <span className="text-muted-foreground truncate">{source.title}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-      </CardContent>
-    </Card>
-  );
-}
