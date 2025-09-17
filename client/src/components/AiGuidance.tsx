@@ -136,80 +136,15 @@ export function AiGuidance({
     }
   };
 
-  if (variant === "compact") {
-    return (
-      <Card className="w-full">
-        <CardHeader className="pb-3">
-          <CardTitle className="text-lg flex items-center gap-2">
-            <Bot className="w-5 h-5 text-primary" />
-            AI Academic Assistant
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {/* Quick Actions */}
-          <div className="space-y-2">
-            <h4 className="text-sm font-medium text-muted-foreground">Quick Questions</h4>
-            <div className="space-y-2">
-              {quickSuggestions.slice(0, 2).map((suggestion, index) => (
-                <Button
-                  key={index}
-                  variant="outline"
-                  size="sm"
-                  className="w-full justify-start text-left h-auto py-2 px-3"
-                  onClick={() => handleSendMessage(suggestion)}
-                  disabled={isLoading}
-                  data-testid={`button-suggestion-${index}`}
-                >
-                  {suggestion}
-                </Button>
-              ))}
-            </div>
-          </div>
-
-          {/* Recent Messages */}
-          {messages.length > 0 && (
-            <div className="space-y-2">
-              <h4 className="text-sm font-medium text-muted-foreground">Recent Response</h4>
-              <div className="bg-muted rounded-lg p-3 text-sm">
-                {formatContent(messages[messages.length - 1]?.content || "")}
-              </div>
-            </div>
-          )}
-
-          {/* Input */}
-          <div className="flex gap-2">
-            <Input
-              ref={inputRef}
-              value={inputMessage}
-              onChange={(e) => setInputMessage(e.target.value)}
-              onKeyPress={handleKeyPress}
-              placeholder="Ask about your academic path..."
-              className="flex-1"
-              disabled={isLoading}
-              data-testid="input-ai-message"
-            />
-            <Button 
-              onClick={() => handleSendMessage()}
-              disabled={isLoading || !inputMessage.trim()}
-              size="icon"
-              data-testid="button-send-message"
-            >
-              <Send className="w-4 h-4" />
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
-    );
-  }
 
   return (
     <div className="space-y-6">
-      {/* Main Chat Interface */}
+      {/* AI Chat */}
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <MessageCircle className="w-5 h-5 text-primary" />
-            AI Academic Assistant
+            <Bot className="w-5 h-5 text-primary" />
+            AI Assistant
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
