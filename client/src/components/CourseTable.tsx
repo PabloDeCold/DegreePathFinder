@@ -312,7 +312,7 @@ export default function CourseTable({
         setSelectedSuggestionIndex(-1);
         break;
     }
-  }, [showAutocomplete, autocompleteResults, selectedSuggestionIndex, handleAutocompleteSelect]);
+  }, [showAutocomplete, autocompleteQuery.data?.suggestions, selectedSuggestionIndex, handleAutocompleteSelect]);
 
   // Close autocomplete when clicking outside
   useEffect(() => {
@@ -1160,6 +1160,7 @@ export default function CourseTable({
               </div>
             )}
           </div>
+          </>
         )}
         </CardContent>
       </Card>
