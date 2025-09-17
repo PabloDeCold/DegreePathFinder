@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { AiGuidance, CourseRecommendationCard, CareerInsightsCard } from "@/components/AiGuidance";
+import { AiGuidance } from "@/components/AiGuidance";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
@@ -138,16 +138,7 @@ export default function AiGuidancePage() {
 
         {/* Course Recommendations Tab */}
         <TabsContent value="courses" className="space-y-4">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {student && (
-              <CourseRecommendationCard
-                studentId={studentId}
-                major={student.major}
-                completedCourses={completedCourses}
-                remainingRequirements={remainingRequirements}
-              />
-            )}
-            
+          <div className="grid grid-cols-1 gap-6">
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
@@ -216,14 +207,7 @@ export default function AiGuidancePage() {
 
         {/* Career Insights Tab */}
         <TabsContent value="career" className="space-y-4">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {student && (
-              <CareerInsightsCard
-                major={student.major}
-                degreeLevel={student.degreeLevel}
-              />
-            )}
-            
+          <div className="grid grid-cols-1 gap-6">
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">

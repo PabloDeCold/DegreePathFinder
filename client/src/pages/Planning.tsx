@@ -56,7 +56,7 @@ import {
 import type { Course, StudentEnrollment, PlanRequest, PlanResult, PlanningScenario, PlannedTerm } from "@shared/schema";
 import CourseCard from "@/components/CourseCard";
 import SemesterColumn from "@/components/SemesterColumn";
-import { AiGuidance, CourseRecommendationCard } from "@/components/AiGuidance";
+import { AiGuidance } from "@/components/AiGuidance";
 
 // Mock data - will be replaced with real API calls
 const mockCourses: Course[] = [
@@ -648,15 +648,7 @@ export default function Planning() {
 
         {/* AI Planning Assistant Tab */}
         <TabsContent value="ai-assistant" className="space-y-6">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {/* AI Course Recommendations */}
-            <CourseRecommendationCard
-              studentId={mockStudentId}
-              major="Business Administration" // This would come from student context
-              completedCourses={[]} // This would come from student progress
-              remainingRequirements={[]} // This would come from requirements analysis
-            />
-            
+          <div className="grid grid-cols-1 gap-6">
             {/* AI Planning Assistant */}
             <Card>
               <CardHeader>

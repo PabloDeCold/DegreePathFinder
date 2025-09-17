@@ -5,7 +5,7 @@ import XpProgressBar from "@/components/XpProgressBar";
 import BadgeGrid from "@/components/BadgeGrid";
 import AchievementToast from "@/components/AchievementToast";
 import Celebration from "@/components/Celebration";
-import { CareerInsightsCard, AiGuidance } from "@/components/AiGuidance";
+import { AiGuidance } from "@/components/AiGuidance";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -330,15 +330,7 @@ export default function Dashboard() {
       </Card>
 
       {/* AI Academic Assistant Section - Fourth/Last */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
-        {/* Career Insights */}
-        {student && (
-          <CareerInsightsCard
-            major={student.major}
-            degreeLevel={student.degreeLevel}
-          />
-        )}
-
+      <div className="grid grid-cols-1 gap-6 mb-6">
         {/* AI Quick Help */}
         <Card>
           <CardHeader>

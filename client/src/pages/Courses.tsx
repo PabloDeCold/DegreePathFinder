@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import CourseTable from "@/components/CourseTable";
-import { CourseRecommendationCard, AiGuidance } from "@/components/AiGuidance";
+import { AiGuidance } from "@/components/AiGuidance";
 import { Badge } from "@/components/ui/badge";
 import { Bot, BookOpen, Target, Lightbulb } from "lucide-react";
 import type { Course, StudentEnrollment } from "@shared/schema";
@@ -108,17 +108,7 @@ export default function Courses() {
 
         {/* AI Recommendations Tab */}
         <TabsContent value="recommendations" className="space-y-4">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {/* Smart Course Recommendations */}
-            {student && (
-              <CourseRecommendationCard
-                studentId={studentId}
-                major={student.major}
-                completedCourses={completedCourses}
-                remainingRequirements={remainingRequirements}
-              />
-            )}
-
+          <div className="grid grid-cols-1 gap-6">
             {/* Course Planning Help */}
             <Card>
               <CardHeader>
