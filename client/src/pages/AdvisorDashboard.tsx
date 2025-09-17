@@ -1,6 +1,8 @@
 import { useState, useEffect } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { LoadingSkeleton, ErrorState, EmptyState } from "@/components/ui/query-states";
+import { useStandardizedQuery, useStandardizedMutation, QueryKeys, QueryConfigs } from "@/hooks/use-standardized-query";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -111,38 +113,67 @@ export default function AdvisorDashboard() {
   const [sortOrder, setSortOrder] = useState("asc");
   const queryClient = useQueryClient();
 
-  // Fetch dashboard summary
-  const { data: summary, isLoading: summaryLoading } = useQuery<AdvisorDashboardSummary>({
+  // Fetch dashboard summary using standardized query
+  const summaryQuery = useStandardizedQuery<AdvisorDashboardSummary>({
     queryKey: ["/api/advisor/dashboard/summary"],
     refetchInterval: 30000, // Refresh every 30 seconds
+    ...QueryConfigs.dashboard,
+    showToastOnError: true,
+    errorTitle: "Failed to load dashboard summary",
+    emptyDataCheck: (data) => !data
   });
+  const summary = summaryQuery.data;
 
-  // Fetch student list with filters
-  const { data: studentList, isLoading: studentsLoading } = useQuery<AdvisorStudentList>({
+  // Fetch student list with filters using standardized query
+  const studentListQuery = useStandardizedQuery<AdvisorStudentList>({
     queryKey: ["/api/advisor/students", { riskLevel: riskLevelFilter === "all" ? "" : riskLevelFilter, searchQuery, sortBy, sortOrder }],
     refetchInterval: 60000, // Refresh every minute
+    ...QueryConfigs.students,
+    showToastOnError: false, // Handle in UI
+    errorTitle: "Failed to load student list",
+    emptyDataCheck: (data) => !data || !data.students || data.students.length === 0
   });
+  const studentList = studentListQuery.data;
 
-  // Fetch alerts
-  const { data: alerts, isLoading: alertsLoading } = useQuery<AdvisorAlert[]>({
+  // Fetch alerts using standardized query
+  const alertsQuery = useStandardizedQuery<AdvisorAlert[]>({
     queryKey: ["/api/advisor/alerts", { status: "active" }],
     refetchInterval: 30000,
+    ...QueryConfigs.alerts,
+    showToastOnError: false, // Handle in UI
+    errorTitle: "Failed to load alerts",
+    emptyDataCheck: (data) => !data || data.length === 0
   });
+  const alerts = alertsQuery.data;
 
-  // Mutation to acknowledge alerts
-  const acknowledgeAlert = useMutation({
-    mutationFn: (alertId: string) => 
-      apiRequest("PUT", `/api/advisor/alerts/${alertId}/acknowledge`),
+  // Mutation to acknowledge alerts using standardized mutation
+  const acknowledgeAlert = useStandardizedMutation<void, string>({
+    mutationFn: async (alertId: string) => {
+      await apiRequest("PUT", `/api/advisor/alerts/${alertId}/acknowledge`);
+    },
+    showSuccessToast: true,
+    successTitle: "Alert Acknowledged",
+    onSuccessMessage: () => "The alert has been acknowledged successfully.",
+    showErrorToast: true,
+    errorTitle: "Failed to acknowledge alert",
+    onErrorMessage: () => "Unable to acknowledge the alert. Please try again.",
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/advisor/alerts"] });
       queryClient.invalidateQueries({ queryKey: ["/api/advisor/dashboard/summary"] });
     },
   });
 
-  // Mutation to resolve alerts
-  const resolveAlert = useMutation({
-    mutationFn: ({ alertId, resolutionNotes }: { alertId: string; resolutionNotes?: string }) =>
-      apiRequest("PUT", `/api/advisor/alerts/${alertId}/resolve`, { resolutionNotes }),
+  // Mutation to resolve alerts using standardized mutation
+  const resolveAlert = useStandardizedMutation<void, { alertId: string; resolutionNotes?: string }>({
+    mutationFn: async ({ alertId, resolutionNotes }: { alertId: string; resolutionNotes?: string }) => {
+      await apiRequest("PUT", `/api/advisor/alerts/${alertId}/resolve`, { resolutionNotes });
+    },
+    showSuccessToast: true,
+    successTitle: "Alert Resolved",
+    onSuccessMessage: () => "The alert has been resolved successfully.",
+    showErrorToast: true,
+    errorTitle: "Failed to resolve alert",
+    onErrorMessage: () => "Unable to resolve the alert. Please try again.",
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/advisor/alerts"] });
       queryClient.invalidateQueries({ queryKey: ["/api/advisor/dashboard/summary"] });
@@ -179,23 +210,27 @@ export default function AdvisorDashboard() {
     }
   };
 
-  if (summaryLoading || studentsLoading || alertsLoading) {
+  // Show loading state if any critical queries are loading
+  if (summaryQuery.isLoading || studentListQuery.isLoading) {
     return (
       <div className="container mx-auto p-6">
-        <div className="space-y-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            {[...Array(4)].map((_, i) => (
-              <Card key={i} className="animate-pulse">
-                <CardHeader className="pb-2">
-                  <div className="h-4 bg-gray-200 rounded w-3/4"></div>
-                </CardHeader>
-                <CardContent>
-                  <div className="h-8 bg-gray-200 rounded w-1/2"></div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        </div>
+        <LoadingSkeleton variant="dashboard" rows={4} showHeader className="space-y-6" />
+      </div>
+    );
+  }
+
+  // Show error state if critical queries failed
+  if (summaryQuery.hasError) {
+    return (
+      <div className="container mx-auto p-6">
+        <ErrorState
+          error={summaryQuery.error!}
+          onRetry={summaryQuery.retryWithToast}
+          title="Failed to load advisor dashboard"
+          description="We couldn't load your dashboard summary. Please check your connection and try again."
+          variant="card"
+          retryLoading={summaryQuery.isRetrying}
+        />
       </div>
     );
   }
@@ -222,7 +257,7 @@ export default function AdvisorDashboard() {
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold font-mono text-purple-600 dark:text-purple-400">
-                {summary.totalStudents}
+                {summary?.totalStudents}
               </div>
             </CardContent>
           </Card>
@@ -234,10 +269,10 @@ export default function AdvisorDashboard() {
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold font-mono text-orange-600 dark:text-orange-400">
-                {summary.activeAlerts}
+                {summary?.activeAlerts}
               </div>
               <div className="text-xs text-muted-foreground">
-                <span className="font-mono">{summary.highPriorityAlerts}</span> high priority
+                <span className="font-mono">{summary?.highPriorityAlerts}</span> high priority
               </div>
             </CardContent>
           </Card>
@@ -249,7 +284,7 @@ export default function AdvisorDashboard() {
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold font-mono text-red-600 dark:text-red-400">
-                {summary.studentsAtRisk}
+                {summary?.studentsAtRisk}
               </div>
             </CardContent>
           </Card>
@@ -261,10 +296,10 @@ export default function AdvisorDashboard() {
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold font-mono text-blue-600 dark:text-blue-400">
-                {summary.upcomingMeetings}
+                {summary?.upcomingMeetings}
               </div>
               <div className="text-xs text-muted-foreground">
-                <span className="font-mono">{summary.overdueMeetings}</span> overdue
+                <span className="font-mono">{summary?.overdueMeetings}</span> overdue
               </div>
             </CardContent>
           </Card>
@@ -369,7 +404,7 @@ export default function AdvisorDashboard() {
           {/* Students List */}
           {studentList && (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              {studentList.students.map((studentSummary) => (
+              {studentList.students.map((studentSummary: any) => (
                 <Card key={studentSummary.student.id} className="hover-elevate" data-testid={`card-student-${studentSummary.student.id}`}>
                   <CardHeader>
                     <div className="flex items-center justify-between">
@@ -476,7 +511,7 @@ export default function AdvisorDashboard() {
             <CardContent>
               {alerts && alerts.length > 0 ? (
                 <div className="space-y-4">
-                  {alerts.map((alert) => (
+                  {alerts.map((alert: any) => (
                     <Alert key={alert.id} className={getSeverityColor(alert.severity)} data-testid={`alert-${alert.id}`}>
                       <div className="flex items-start justify-between">
                         <div className="flex items-start space-x-3">

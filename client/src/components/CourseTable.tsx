@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { LoadingSkeleton, ErrorState, EmptyState } from "@/components/ui/query-states";
+import { useStandardizedQuery, QueryKeys, QueryConfigs } from "@/hooks/use-standardized-query";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -216,38 +217,52 @@ export default function CourseTable({
     query: debouncedSearchTerm || undefined,
   };
 
-  // Fetch courses using advanced search API when advanced search is enabled
-  const { data: searchResults, isLoading: isSearchLoading } = useQuery<ApiResponse<CourseSearchResult>>({
-    queryKey: ['/api/courses/search', searchFilters],
-    enabled: enableAdvancedSearch && Object.keys(searchFilters).some(key => {
-      const value = searchFilters[key as keyof CourseSearchFilters];
-      return value !== undefined && value !== '' && !(Array.isArray(value) && value.length === 0);
-    }),
-    staleTime: 5 * 60 * 1000, // 5 minutes
+  // Check if advanced search filters are active
+  const hasActiveFilters = Object.keys(searchFilters).some(key => {
+    const value = searchFilters[key as keyof CourseSearchFilters];
+    return value !== undefined && value !== '' && !(Array.isArray(value) && value.length === 0);
   });
 
-  // Fetch autocomplete suggestions
-  const { data: autocompleteResults } = useQuery<AutocompleteApiResponse>({
+  // Fetch courses using advanced search API when advanced search is enabled
+  const searchQuery = useStandardizedQuery<ApiResponse<CourseSearchResult>>({
+    queryKey: ['/api/courses/search', searchFilters],
+    enabled: enableAdvancedSearch && hasActiveFilters,
+    ...QueryConfigs.courses,
+    showToastOnError: false, // Handle errors in UI
+    errorTitle: "Failed to search courses",
+    emptyDataCheck: (data) => !data?.success || !data?.data?.courses || data.data.courses.length === 0
+  });
+
+  // Fetch autocomplete suggestions using standardized query
+  const autocompleteQuery = useStandardizedQuery<AutocompleteApiResponse>({
     queryKey: ['/api/courses/autocomplete', { q: searchTerm, limit: 8 }],
     enabled: enableAdvancedSearch && searchTerm.length > 0 && showAutocomplete,
-    staleTime: 2 * 60 * 1000, // 2 minutes
+    staleTime: 2 * 60 * 1000, // 2 minutes - autocomplete should be relatively fresh
+    showToastOnError: false, // Don't show errors for autocomplete
+    errorTitle: "Autocomplete failed",
+    emptyDataCheck: (data) => !data?.success || !data?.suggestions || data.suggestions.length === 0
   });
 
   // Fallback to basic courses fetch when not using advanced search
-  const { data: basicCourses, isLoading: isBasicLoading } = useQuery<Course[]>({
-    queryKey: ['/api/courses'],
-    enabled: !enableAdvancedSearch || !Object.keys(searchFilters).some(key => {
-      const value = searchFilters[key as keyof CourseSearchFilters];
-      return value !== undefined && value !== '' && !(Array.isArray(value) && value.length === 0);
-    }),
+  const basicCoursesQuery = useStandardizedQuery<Course[]>({
+    queryKey: QueryKeys.courses(),
+    enabled: !enableAdvancedSearch || !hasActiveFilters,
+    ...QueryConfigs.courses,
+    showToastOnError: false, // Handle errors in UI
+    errorTitle: "Failed to load course catalog",
+    emptyDataCheck: (data) => !data || data.length === 0
   });
 
-  // Determine which courses to display
-  const courses = enableAdvancedSearch && searchResults?.success && searchResults.data
-    ? searchResults.data.courses 
-    : propCourses || basicCourses || [];
+  // Determine which courses to display and current loading/error state
+  const courses = enableAdvancedSearch && searchQuery.data?.success && searchQuery.data.data
+    ? searchQuery.data.data.courses 
+    : propCourses || basicCoursesQuery.data || [];
 
-  const isLoading = enableAdvancedSearch ? isSearchLoading : isBasicLoading;
+  const isLoading = enableAdvancedSearch ? searchQuery.isLoading : basicCoursesQuery.isLoading;
+  const hasError = enableAdvancedSearch ? searchQuery.hasError : basicCoursesQuery.hasError;
+  const isEmpty = enableAdvancedSearch ? searchQuery.isEmpty : basicCoursesQuery.isEmpty;
+  const currentError = enableAdvancedSearch ? searchQuery.error : basicCoursesQuery.error;
+  const retryFunction = enableAdvancedSearch ? searchQuery.retryWithToast : basicCoursesQuery.retryWithToast;
 
   // Get departments from API results or fallback
   const departments = Array.from(new Set(courses.map((course: Course) => course.department))).sort();
@@ -271,9 +286,9 @@ export default function CourseTable({
 
   // Handle keyboard navigation in autocomplete
   const handleSearchKeyDown = useCallback((e: React.KeyboardEvent) => {
-    if (!showAutocomplete || !autocompleteResults?.suggestions) return;
+    if (!showAutocomplete || !autocompleteQuery.data?.suggestions) return;
 
-    const suggestions = autocompleteResults.suggestions;
+    const suggestions = autocompleteQuery.data.suggestions;
     
     switch (e.key) {
       case 'ArrowDown':
@@ -443,13 +458,13 @@ export default function CourseTable({
             />
             
             {/* Autocomplete Dropdown */}
-            {enableAdvancedSearch && showAutocomplete && autocompleteResults?.suggestions && (
+            {enableAdvancedSearch && showAutocomplete && autocompleteQuery.data?.suggestions && (
               <div 
                 ref={autocompleteRef}
                 className="absolute top-full left-0 right-0 z-50 mt-1 bg-background border rounded-md shadow-lg max-h-60 overflow-auto"
                 data-testid="autocomplete-dropdown"
               >
-                {autocompleteResults.suggestions.map((suggestion: Course, index: number) => (
+                {autocompleteQuery.data.suggestions.map((suggestion: Course, index: number) => (
                   <div
                     key={suggestion.id}
                     className={`px-3 py-2 cursor-pointer hover:bg-muted ${
@@ -689,29 +704,46 @@ export default function CourseTable({
 
       <CardContent>
         {/* Loading State */}
-        {isLoading && (
-          <div className="flex items-center justify-center py-8" data-testid="loading-courses">
-            <Loader2 className="h-6 w-6 animate-spin mr-2" />
-            <span className="text-muted-foreground">Loading courses...</span>
-          </div>
-        )}
-        
-        {/* Results Summary */}
-        {!isLoading && enableAdvancedSearch && searchResults?.success && searchResults.data && (
+        {isLoading ? (
+          <LoadingSkeleton variant="table" rows={8} showHeader className="mt-4" />
+        ) : hasError ? (
+          <ErrorState
+            error={currentError!}
+            onRetry={retryFunction}
+            title="Failed to load courses"
+            description="We couldn't load the course catalog. Please check your connection and try again."
+            variant="card"
+          />
+        ) : isEmpty ? (
+          <EmptyState
+            icon={<BookOpen className="w-16 h-16" />}
+            title="No Courses Found"
+            description={enableAdvancedSearch && hasActiveFilters 
+              ? "No courses match your current search criteria. Try adjusting your filters or search terms."
+              : "The course catalog appears to be empty. Please contact your institution for assistance."
+            }
+            variant="default"
+            actionLabel="Clear Filters"
+            onAction={enableAdvancedSearch && hasActiveFilters ? clearAllFilters : undefined}
+          />
+        ) : (
+          <>
+            {/* Results Summary */}
+            {enableAdvancedSearch && searchQuery.data?.success && searchQuery.data.data && (
           <div className="flex items-center justify-between mb-4 text-sm text-muted-foreground">
-            <span data-testid="results-summary">
-              {searchResults.data.totalCount} course{searchResults.data.totalCount !== 1 ? 's' : ''} found
-              {debouncedSearchTerm && ` for "${debouncedSearchTerm}"`}
-            </span>
-            {searchResults.data.facets && (
-              <span className="text-xs">
-                Results displayed
+              <span data-testid="results-summary">
+                {searchQuery.data.data.totalCount} course{searchQuery.data.data.totalCount !== 1 ? 's' : ''} found
+                {debouncedSearchTerm && ` for "${debouncedSearchTerm}"`}
               </span>
+              {searchQuery.data.data.facets && (
+                <span className="text-xs">
+                  Results displayed
+                </span>
+              )}
+            </div>
             )}
-          </div>
-        )}
-        
-        {!isLoading && (
+            
+            {/* Course Table */}
           <div className="rounded-md border">
             <Table>
               <TableHeader>

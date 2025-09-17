@@ -12,9 +12,11 @@ import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Progress } from "@/components/ui/progress";
 import { useGamification } from "@/hooks/use-gamification";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { useStandardizedQuery, useStandardizedMutation, QueryKeys, QueryConfigs } from "@/hooks/use-standardized-query";
+import { LoadingSkeleton, ErrorState, EmptyState } from "@/components/ui/query-states";
 import AchievementToast from "@/components/AchievementToast";
 import Celebration from "@/components/Celebration";
 import ScheduleOptimizer from "@/components/ScheduleOptimizer";
@@ -107,15 +109,22 @@ export default function Planning() {
   const [selectedCoursesForPlanning, setSelectedCoursesForPlanning] = useState<string[]>([]);
   const [currentAcademicTerm, setCurrentAcademicTerm] = useState("Fall 2024");
 
-  // Fetch course catalog from API
-  const coursesQuery = useQuery({
-    queryKey: ['/api/courses'],
-    staleTime: 300000, // 5 minutes - courses don't change frequently
+  // Fetch course catalog from API using standardized query
+  const coursesQuery = useStandardizedQuery<Course[]>({
+    queryKey: QueryKeys.courses(),
+    ...QueryConfigs.courses,
+    showToastOnError: false, // Handle error in UI instead of toast
+    errorTitle: "Failed to load course catalog",
+    emptyDataCheck: (data) => !data || data.length === 0
   });
 
-  // Fetch student enrollments from API
-  const enrollmentsQuery = useQuery({
-    queryKey: ['/api/students', studentId, 'enrollments'],
+  // Fetch student enrollments from API using standardized query
+  const enrollmentsQuery = useStandardizedQuery<StudentEnrollment[]>({
+    queryKey: QueryKeys.studentEnrollments(studentId),
+    ...QueryConfigs.student,
+    showToastOnError: true,
+    errorTitle: "Failed to load enrollment data",
+    emptyDataCheck: (data) => !data || data.length === 0
   });
 
   // Use centralized gamification hook
@@ -130,31 +139,25 @@ export default function Planning() {
     }
   });
 
-  // Planning optimization mutation
-  const optimizePlanMutation = useMutation({
+  // Planning optimization mutation using standardized mutation
+  const optimizePlanMutation = useStandardizedMutation<PlanResult, PlanRequest>({
     mutationFn: async (request: PlanRequest) => {
       const response = await apiRequest('POST', '/api/planning/optimize', request);
       return response.json() as Promise<PlanResult>;
     },
+    showSuccessToast: true,
+    successTitle: "Plan Optimized!",
+    onSuccessMessage: (result) => `Generated ${Object.keys(result.scenarios).length} graduation scenarios. Best option: ${result.recommendations.bestScenario} graduation.`,
+    showErrorToast: true,
+    errorTitle: "Optimization Failed",
+    onErrorMessage: () => "Failed to generate optimized graduation plan. Please try again.",
     onSuccess: (result) => {
       setOptimizedPlan(result);
       setActiveTab("optimized");
-      toast({
-        title: "Plan Optimized!",
-        description: `Generated ${Object.keys(result.scenarios).length} graduation scenarios. Best option: ${result.recommendations.bestScenario} graduation.`,
-      });
       // Trigger gamification event
       triggerPlanCreated({
         totalCredits: result.currentProgress.creditsRemaining,
         semestersPlanned: result.scenarios[result.recommendations.bestScenario].totalTerms
-      });
-    },
-    onError: (error) => {
-      console.error('Plan optimization failed:', error);
-      toast({
-        title: "Optimization Failed",
-        description: "Failed to generate optimized graduation plan. Please try again.",
-        variant: "destructive",
       });
     }
   });
@@ -199,36 +202,50 @@ export default function Planning() {
   if (coursesQuery.isLoading) {
     return (
       <div className="container mx-auto p-6">
-        <div className="flex items-center justify-center h-64">
-          <div className="text-center">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
-            <p className="text-muted-foreground">Loading course catalog...</p>
-          </div>
-        </div>
+        <LoadingSkeleton 
+          variant="fullscreen"
+          rows={6}
+          showHeader
+          className="h-64"
+        />
       </div>
     );
   }
 
   // Show error state if courses failed to load
-  if (coursesQuery.error) {
+  if (coursesQuery.hasError) {
     return (
       <div className="container mx-auto p-6">
-        <div className="flex items-center justify-center h-64">
-          <div className="text-center">
-            <AlertTriangle className="h-12 w-12 text-destructive mx-auto mb-4" />
-            <p className="text-lg font-semibold mb-2">Failed to load course catalog</p>
-            <p className="text-muted-foreground mb-4">Please check your connection and try again.</p>
-            <Button onClick={() => coursesQuery.refetch()} data-testid="button-retry">
-              Try Again
-            </Button>
-          </div>
-        </div>
+        <ErrorState
+          error={coursesQuery.error!}
+          onRetry={coursesQuery.retryWithToast}
+          title="Failed to load course catalog"
+          description="We couldn't load the course catalog needed for planning. Please check your connection and try again."
+          variant="card"
+          retryLoading={coursesQuery.isRetrying}
+        />
       </div>
     );
   }
 
   // Get available courses from API data or fallback to empty array
-  const availableCourses: Course[] = coursesQuery.data as Course[] || [];
+  const availableCourses: Course[] = coursesQuery.data || [];
+
+  // Show empty state if no courses are available
+  if (coursesQuery.isEmpty) {
+    return (
+      <div className="container mx-auto p-6">
+        <EmptyState
+          icon={<BookOpen className="w-16 h-16" />}
+          title="No Courses Available"
+          description="The course catalog appears to be empty. Please contact your institution's registrar for assistance."
+          variant="card"
+          actionLabel="Contact Support"
+          onAction={() => window.location.href = '/support'}
+        />
+      </div>
+    );
+  }
 
   // Enhanced sensors for mobile touch interaction
   const sensors = useSensors(

@@ -1,5 +1,7 @@
 import { useState } from "react";
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
+import { LoadingSkeleton, ErrorState, EmptyState } from "@/components/ui/query-states";
+import { useStandardizedQuery, useStandardizedMutation, QueryKeys, QueryConfigs } from "@/hooks/use-standardized-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -49,17 +51,31 @@ export default function ProgramTemplates() {
     ...(filters.degreeLevel && { degreeLevel: filters.degreeLevel })
   };
 
-  // Fetch templates based on current filters
-  const { data: searchResult, isLoading, isError, refetch } = useQuery<TemplateSearchResult>({
+  // Fetch templates based on current filters using standardized query
+  const templatesQuery = useStandardizedQuery<TemplateSearchResult>({
     queryKey: ["/api/templates", queryParams],
-    enabled: !!authContext
+    enabled: !!authContext,
+    ...QueryConfigs.templates,
+    showToastOnError: false, // Handle in UI
+    errorTitle: "Failed to load templates",
+    emptyDataCheck: (data) => !data || !data.templates || data.templates.length === 0
   });
+  const searchResult = templatesQuery.data;
+  const isLoading = templatesQuery.isLoading;
+  const isError = templatesQuery.error;
+  const refetch = templatesQuery.refetch;
 
-  // Fetch popular templates
-  const { data: popularTemplates, isLoading: isLoadingPopular } = useQuery<TemplatePreview[]>({
+  // Fetch popular templates using standardized query
+  const popularQuery = useStandardizedQuery<TemplatePreview[]>({
     queryKey: ["/api/templates/popular", { limit: 6 }],
-    enabled: !!authContext
+    enabled: !!authContext,
+    ...QueryConfigs.templates,
+    showToastOnError: false, // Handle in UI
+    errorTitle: "Failed to load popular templates",
+    emptyDataCheck: (data) => !data || data.length === 0
   });
+  const popularTemplates = popularQuery.data;
+  const isLoadingPopular = popularQuery.isLoading;
 
   const handleSearch = (query: string) => {
     setSearchQuery(query);
@@ -83,8 +99,8 @@ export default function ProgramTemplates() {
     handleFilterChange("degreeLevel", degreeLevel === "all" ? undefined : degreeLevel);
   };
 
-  // Template application mutation
-  const applyTemplateMutation = useMutation({
+  // Template application mutation using standardized mutation
+  const applyTemplateMutation = useStandardizedMutation<any, string>({
     mutationFn: async (templateId: string) => {
       const authContext = getAuthContext();
       if (!authContext) {
@@ -97,34 +113,26 @@ export default function ProgramTemplates() {
       });
       return await response.json();
     },
-    onSuccess: (result: any) => {
-      toast({
-        title: "Template Applied Successfully",
-        description: `Degree program created successfully. Program ID: ${result.createdProgramId || 'N/A'}`,
-      });
+    showSuccessToast: true,
+    successTitle: "Template Applied Successfully",
+    onSuccessMessage: (result) => `Degree program created successfully. Program ID: ${result.createdProgramId || 'N/A'}`,
+    showErrorToast: true,
+    errorTitle: "Application Failed",
+    onErrorMessage: (error) => {
+      if (error.message?.includes('Authentication required')) {
+        return "Please log in to apply templates";
+      } else if (error.message?.includes('401')) {
+        return "Authentication expired. Please log in again.";
+      } else if (error.message?.includes('403')) {
+        return "You don't have permission to apply templates";
+      } else if (error.message) {
+        return error.message;
+      }
+      return "Failed to apply template";
+    },
+    onSuccess: () => {
       // Invalidate relevant queries
       queryClient.invalidateQueries({ queryKey: ["/api/templates"] });
-    },
-    onError: (error: any) => {
-      console.error('Template application error:', error);
-      
-      let errorMessage = "Failed to apply template";
-      
-      if (error.message?.includes('Authentication required')) {
-        errorMessage = "Please log in to apply templates";
-      } else if (error.message?.includes('401')) {
-        errorMessage = "Authentication expired. Please log in again.";
-      } else if (error.message?.includes('403')) {
-        errorMessage = "You don't have permission to apply templates";
-      } else if (error.message) {
-        errorMessage = error.message;
-      }
-      
-      toast({
-        title: "Application Failed",
-        description: errorMessage,
-        variant: "destructive"
-      });
     }
   });
 
@@ -274,7 +282,7 @@ export default function ProgramTemplates() {
 
           {/* Quick Filter Tags */}
           <div className="flex flex-wrap gap-2">
-            {searchResult?.filters?.availableCategories?.slice(0, 6).map((category) => (
+            {searchResult?.filters?.availableCategories?.slice(0, 6).map((category: string) => (
               <Badge
                 key={category}
                 variant="outline"
@@ -327,7 +335,7 @@ export default function ProgramTemplates() {
               {/* Template Grid */}
               {searchResult && searchResult.templates && searchResult.templates.length > 0 ? (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                  {searchResult.templates.map((template) => (
+                  {searchResult.templates.map((template: any) => (
                     <TemplateCard 
                       key={template.template.id} 
                       template={template} 
@@ -380,7 +388,7 @@ export default function ProgramTemplates() {
             </div>
           ) : popularTemplates && popularTemplates.length > 0 ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {popularTemplates.map((template) => (
+              {popularTemplates.map((template: any) => (
                 <TemplateCard 
                   key={template.template.id} 
                   template={template} 

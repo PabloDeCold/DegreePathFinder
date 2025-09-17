@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import StudentDashboard from "@/components/StudentDashboard";
 import XpProgressBar from "@/components/XpProgressBar";
 import BadgeGrid from "@/components/BadgeGrid";
@@ -9,6 +8,8 @@ import { AiGuidance } from "@/components/AiGuidance";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { LoadingSkeleton, ErrorState, EmptyState } from "@/components/ui/query-states";
+import { useStandardizedQuery, QueryKeys, QueryConfigs } from "@/hooks/use-standardized-query";
 import { Trophy, Star, Bot, TrendingUp, Target, Lightbulb } from "lucide-react";
 import type { Student, StudentProgress, StudentGamificationSummary, AchievementWithStatus, Achievement } from "@shared/schema";
 
@@ -20,24 +21,38 @@ export default function Dashboard() {
   // Mock student ID for API calls
   const mockStudentId = "fc376996-defd-419b-8260-1e7bc3db4749";
 
-  // Fetch student data for AI context
-  const { data: student } = useQuery({
-    queryKey: ["/api/students", mockStudentId],
+  // Fetch student data for AI context using standardized query
+  const studentQuery = useStandardizedQuery<Student>({
+    queryKey: QueryKeys.students(mockStudentId),
+    ...QueryConfigs.student,
+    showToastOnError: false, // Don't show toast for student data as it's handled by StudentDashboard
+    errorTitle: "Failed to load student information"
   });
 
-  // Fetch student progress data
-  const { data: studentProgress, isLoading: isLoadingProgress, error: progressError } = useQuery<StudentProgress>({
-    queryKey: ['/api/students', mockStudentId, 'progress'],
+  // Fetch student progress data using standardized query
+  const progressQuery = useStandardizedQuery<StudentProgress>({
+    queryKey: QueryKeys.studentProgress(mockStudentId),
+    ...QueryConfigs.progress,
+    showToastOnError: false, // Handled by StudentDashboard component
+    errorTitle: "Failed to load academic progress"
   });
 
-  // Fetch gamification data
-  const { data: gamificationData, isLoading: isLoadingGamification } = useQuery<StudentGamificationSummary>({
-    queryKey: ['/api/gamification', mockStudentId],
+  // Fetch gamification data using standardized query
+  const gamificationQuery = useStandardizedQuery<StudentGamificationSummary>({
+    queryKey: QueryKeys.gamification(mockStudentId),
+    ...QueryConfigs.progress,
+    showToastOnError: true,
+    errorTitle: "Failed to load gamification data",
+    emptyDataCheck: (data) => !data || data.totalXp === 0
   });
 
-  // Fetch achievements for the student
-  const { data: achievements, isLoading: isLoadingAchievements } = useQuery<AchievementWithStatus[]>({
-    queryKey: ['/api/achievements', mockStudentId],
+  // Fetch achievements for the student using standardized query
+  const achievementsQuery = useStandardizedQuery<AchievementWithStatus[]>({
+    queryKey: QueryKeys.achievements(mockStudentId),
+    ...QueryConfigs.progress,
+    showToastOnError: true,
+    errorTitle: "Failed to load achievements",
+    emptyDataCheck: (data) => !data || data.length === 0
   });
 
 
@@ -68,35 +83,34 @@ export default function Dashboard() {
   return (
     <div className="p-6 space-y-6">
       {/* Student Section - First */}
-      {student ? (
+      {studentQuery.isLoading ? (
+        <LoadingSkeleton variant="dashboard" showHeader />
+      ) : studentQuery.hasError ? (
+        <ErrorState 
+          error={studentQuery.error!}
+          onRetry={studentQuery.retryWithToast}
+          title="Unable to load student dashboard"
+          description="We couldn't load your student information. Please try again."
+          variant="card"
+        />
+      ) : studentQuery.data ? (
         <StudentDashboard 
-          student={student as Student}
-          progress={studentProgress}
+          student={studentQuery.data}
+          progress={progressQuery.data}
           onViewRequirements={handleViewRequirements}
           onViewTranscript={handleViewTranscript}
           onGenerateAudit={handleGenerateAudit}
-          isLoading={isLoadingProgress}
-          error={progressError as Error | null}
+          isLoading={progressQuery.isLoading}
+          error={progressQuery.error}
         />
       ) : (
-        <div className="space-y-6">
-          <div className="flex items-center justify-between">
-            <div className="space-y-2">
-              <div className="h-8 w-64 bg-muted animate-pulse rounded" />
-              <div className="h-4 w-48 bg-muted animate-pulse rounded" />
-            </div>
-            <div className="h-6 w-16 bg-muted animate-pulse rounded" />
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-            {Array.from({ length: 4 }).map((_, i) => (
-              <div key={i} className="p-6 border rounded-lg">
-                <div className="h-4 w-24 bg-muted animate-pulse rounded mb-2" />
-                <div className="h-8 w-16 bg-muted animate-pulse rounded mb-3" />
-                <div className="h-2 w-full bg-muted animate-pulse rounded" />
-              </div>
-            ))}
-          </div>
-        </div>
+        <EmptyState
+          title="Student Information Not Found"
+          description="We couldn't find your student profile. Please contact support if this problem persists."
+          variant="card"
+          actionLabel="Contact Support"
+          onAction={() => window.location.href = '/support'}
+        />
       )}
 
       {/* Academic Progress Section - Second */}
@@ -108,22 +122,29 @@ export default function Dashboard() {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          {isLoadingGamification ? (
-            <div className="space-y-2">
-              <div className="h-4 bg-muted animate-pulse rounded" />
-              <div className="h-6 bg-muted animate-pulse rounded" />
-            </div>
-          ) : gamificationData ? (
+          {gamificationQuery.isLoading ? (
+            <LoadingSkeleton variant="default" rows={2} />
+          ) : gamificationQuery.hasError ? (
+            <ErrorState 
+              error={gamificationQuery.error!}
+              onRetry={gamificationQuery.retryWithToast}
+              variant="minimal"
+              showRetry={true}
+            />
+          ) : gamificationQuery.isEmpty ? (
+            <EmptyState
+              icon={<Trophy className="w-8 h-8" />}
+              title="No Progress Yet"
+              description="Complete courses and achieve milestones to start earning XP and badges!"
+              variant="minimal"
+            />
+          ) : gamificationQuery.data ? (
             <XpProgressBar 
-              gamificationData={gamificationData}
+              gamificationData={gamificationQuery.data}
               size="lg"
               className="mb-4"
             />
-          ) : (
-            <div className="text-center text-muted-foreground py-4">
-              <p className="text-sm">Gamification data not available</p>
-            </div>
-          )}
+          ) : null}
         </CardContent>
       </Card>
 
@@ -136,15 +157,29 @@ export default function Dashboard() {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          {isLoadingAchievements ? (
+          {achievementsQuery.isLoading ? (
             <div className="grid grid-cols-4 gap-3">
               {Array.from({ length: 8 }).map((_, i) => (
                 <div key={i} className="w-20 h-20 bg-muted animate-pulse rounded-md" />
               ))}
             </div>
+          ) : achievementsQuery.hasError ? (
+            <ErrorState 
+              error={achievementsQuery.error!}
+              onRetry={achievementsQuery.retryWithToast}
+              variant="minimal"
+              showRetry={true}
+            />
+          ) : achievementsQuery.isEmpty ? (
+            <EmptyState
+              icon={<Star className="w-8 h-8" />}
+              title="No Achievements Yet"
+              description="Start completing courses and reaching milestones to unlock achievements!"
+              variant="minimal"
+            />
           ) : (
             <BadgeGrid 
-              achievements={achievements || []}
+              achievements={achievementsQuery.data || []}
               maxDisplay={8}
               size="md"
               onBadgeClick={(achievement) => {
@@ -178,9 +213,9 @@ export default function Dashboard() {
               <AiGuidance
                 studentId={mockStudentId}
                 variant="compact"
-                context={student && typeof student === 'object' && 'major' in student && 'degreeLevel' in student ? {
-                  major: student.major as string,
-                  degreeLevel: student.degreeLevel as string,
+                context={studentQuery.data && typeof studentQuery.data === 'object' && 'major' in studentQuery.data && 'degreeLevel' in studentQuery.data ? {
+                  major: studentQuery.data.major as string,
+                  degreeLevel: studentQuery.data.degreeLevel as string,
                   currentCourses: []
                 } : undefined}
               />
