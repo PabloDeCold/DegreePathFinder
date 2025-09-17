@@ -8,7 +8,15 @@ async function throwIfResNotOk(res: Response) {
 }
 
 function getAuthToken(): string | null {
-  return localStorage.getItem('token');
+  // In development, provide a mock token if no real token exists
+  const realToken = localStorage.getItem('token');
+  
+  if (import.meta.env.DEV && !realToken) {
+    console.log('Development mode: Using mock authentication token');
+    return 'dev-mock-token';
+  }
+  
+  return realToken;
 }
 
 // JWT decoding utility (basic base64 decode - no validation)
@@ -29,8 +37,24 @@ function decodeJWTPayload(token: string): any {
   }
 }
 
+// Create mock auth context for development
+function createMockAuthContext(): { userId: string; tenantId: string; role: string } {
+  return {
+    userId: 'dev-user-001',
+    tenantId: 'dev-tenant-001', 
+    role: 'student'
+  };
+}
+
 export function getAuthContext(): { userId: string; tenantId: string; role: string } | null {
   const token = getAuthToken();
+  
+  // Handle development mock token
+  if (import.meta.env.DEV && token === 'dev-mock-token') {
+    console.log('Development mode: Using mock authentication context');
+    return createMockAuthContext();
+  }
+  
   if (!token) return null;
   
   const payload = decodeJWTPayload(token);
