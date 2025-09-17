@@ -26,7 +26,7 @@ export default function Dashboard() {
   });
 
   // Fetch student progress data
-  const { data: studentProgress } = useQuery<StudentProgress>({
+  const { data: studentProgress, isLoading: isLoadingProgress, error: progressError } = useQuery<StudentProgress>({
     queryKey: ['/api/students', mockStudentId, 'progress'],
   });
 
@@ -317,6 +317,8 @@ export default function Dashboard() {
         onViewRequirements={handleViewRequirements}
         onViewTranscript={handleViewTranscript}
         onGenerateAudit={handleGenerateAudit}
+        isLoading={isLoadingProgress}
+        error={progressError as Error | null}
       />
 
       {/* Academic Progress Section - Second */}

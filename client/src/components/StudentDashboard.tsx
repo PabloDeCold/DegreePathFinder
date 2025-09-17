@@ -2,7 +2,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { GraduationCap, BookOpen, Clock, TrendingUp } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { GraduationCap, BookOpen, Clock, TrendingUp, AlertCircle } from "lucide-react";
 import type { Student, StudentProgress } from "@shared/schema";
 
 interface StudentDashboardProps {
@@ -11,6 +13,8 @@ interface StudentDashboardProps {
   onViewRequirements: () => void;
   onViewTranscript: () => void;
   onGenerateAudit: () => void;
+  isLoading?: boolean;
+  error?: Error | null;
 }
 
 export default function StudentDashboard({ 
@@ -18,10 +22,134 @@ export default function StudentDashboard({
   progress, 
   onViewRequirements, 
   onViewTranscript, 
-  onGenerateAudit 
+  onGenerateAudit,
+  isLoading = false,
+  error = null
 }: StudentDashboardProps) {
-  const completionPercentage = Math.round((progress.totalCreditsEarned / progress.totalCreditsRequired) * 100);
-  const remainingCredits = progress.totalCreditsRequired - progress.totalCreditsEarned;
+  // Comprehensive data validation and safe calculations
+  const validateProgress = (data: any): StudentProgress | null => {
+    if (!data || typeof data !== 'object') return null;
+    
+    // Validate required numeric fields
+    const creditsEarned = Number(data.totalCreditsEarned);
+    const creditsRequired = Number(data.totalCreditsRequired);
+    
+    if (isNaN(creditsEarned) || isNaN(creditsRequired) || creditsRequired <= 0) {
+      console.warn('Invalid credit data in student progress:', { creditsEarned, creditsRequired });
+    }
+    
+    return {
+      ...data,
+      totalCreditsEarned: isNaN(creditsEarned) ? 0 : creditsEarned,
+      totalCreditsRequired: isNaN(creditsRequired) || creditsRequired <= 0 ? 120 : creditsRequired,
+      gpa: Number(data.gpa) || 0,
+      requirementProgress: data.requirementProgress || {},
+      estimatedGraduation: data.estimatedGraduation || "Not calculated"
+    };
+  };
+
+  const safeProgress = validateProgress(progress);
+  const totalCreditsEarned = safeProgress?.totalCreditsEarned ?? 0;
+  const totalCreditsRequired = safeProgress?.totalCreditsRequired ?? 120;
+  const gpa = safeProgress?.gpa ?? 0;
+  const estimatedGraduation = safeProgress?.estimatedGraduation || "Not calculated";
+  const requirementProgress = safeProgress?.requirementProgress || {};
+
+  const completionPercentage = totalCreditsRequired > 0 
+    ? Math.round((totalCreditsEarned / totalCreditsRequired) * 100) 
+    : 0;
+  const remainingCredits = Math.max(0, totalCreditsRequired - totalCreditsEarned);
+
+  // Loading state
+  if (isLoading) {
+    return <StudentDashboardSkeleton />;
+  }
+
+  // Error state
+  if (error) {
+    return (
+      <div className="space-y-6">
+        <Alert variant="destructive">
+          <AlertCircle className="h-4 w-4" />
+          <AlertDescription>
+            Unable to load student progress data: {error.message}
+          </AlertDescription>
+        </Alert>
+        <div className="flex justify-center">
+          <Button onClick={() => window.location.reload()}>
+            Try Again
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  // Data validation warnings
+  if (!student) {
+    return (
+      <div className="space-y-6">
+        <Alert>
+          <AlertCircle className="h-4 w-4" />
+          <AlertDescription>
+            Student information is not available. Please check your authentication or contact support.
+          </AlertDescription>
+        </Alert>
+        <div className="flex justify-center">
+          <Button onClick={() => window.location.reload()}>
+            Reload Page
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  if (!safeProgress && !isLoading) {
+    return (
+      <div className="space-y-6">
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-3xl font-bold" data-testid="text-student-name">
+              {student.firstName} {student.lastName}
+            </h1>
+            <p className="text-muted-foreground font-medium" data-testid="text-degree-info">
+              {student.degreeLevel} in {student.major} • ID: {student.studentId}
+            </p>
+          </div>
+          <Badge variant={student.academicStatus === "active" ? "default" : "secondary"} className="font-semibold" data-testid="badge-status">
+            {student.academicStatus.charAt(0).toUpperCase() + student.academicStatus.slice(1)}
+          </Badge>
+        </div>
+        
+        <Alert>
+          <AlertCircle className="h-4 w-4" />
+          <AlertDescription>
+            Academic progress data is not yet available. This typically happens for new students or when transcripts are being processed.
+          </AlertDescription>
+        </Alert>
+        
+        <Card className="card-hover">
+          <CardHeader>
+            <CardTitle>Get Started</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-3">
+              <p className="text-sm text-muted-foreground">
+                To see your academic progress, please complete one of the following actions:
+              </p>
+              <div className="flex flex-wrap gap-3">
+                <Button onClick={onViewTranscript} data-testid="button-upload-transcript">
+                  Upload Transcript
+                </Button>
+                <Button variant="outline" onClick={onViewRequirements} data-testid="button-view-requirements">
+                  View Degree Requirements
+                </Button>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6 slide-up">
@@ -53,7 +181,7 @@ export default function StudentDashboard({
             </div>
             <Progress value={completionPercentage} className="mt-3 progress-glow" />
             <p className="text-xs text-white/80 mt-2 font-medium">
-              <span className="font-mono">{progress.totalCreditsEarned}</span> of <span className="font-mono">{progress.totalCreditsRequired}</span> credits
+              <span className="font-mono">{totalCreditsEarned}</span> of <span className="font-mono">{totalCreditsRequired}</span> credits
             </p>
           </CardContent>
         </Card>
@@ -80,10 +208,10 @@ export default function StudentDashboard({
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-bold font-mono text-chart-2 bounce-gentle" data-testid="text-gpa">
-              {progress.gpa.toFixed(2)}
+              {gpa > 0 ? gpa.toFixed(2) : "N/A"}
             </div>
             <p className="text-xs text-muted-foreground font-medium">
-              Academic standing
+              {gpa > 0 ? "Cumulative GPA" : "GPA not calculated"}
             </p>
           </CardContent>
         </Card>
@@ -95,7 +223,7 @@ export default function StudentDashboard({
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-chart-3 bounce-gentle" data-testid="text-graduation-date">
-              {progress.estimatedGraduation}
+              {estimatedGraduation}
             </div>
             <p className="text-xs text-muted-foreground font-medium">
               Estimated completion
@@ -111,22 +239,40 @@ export default function StudentDashboard({
         </CardHeader>
         <CardContent>
           <div className="space-y-4">
-            {Object.entries(progress.requirementProgress).map(([key, req], index) => {
-              const progressPercent = req.required > 0 ? Math.round((req.completed / req.required) * 100) : 0;
-              const categoryName = key.split('-')[1] || key;
-              
-              return (
-                <div key={key} className="space-y-2 slide-up hover-elevate p-3 rounded-lg" style={{animationDelay: `${index * 100}ms`}} data-testid={`requirement-${key}`}>
-                  <div className="flex justify-between text-sm">
-                    <span className="font-bold">{categoryName}</span>
-                    <span className="text-muted-foreground font-medium font-mono">
-                      {req.completed}/{req.required} credits
-                    </span>
+            {Object.keys(requirementProgress).length > 0 ? (
+              Object.entries(requirementProgress).map(([key, req], index) => {
+                const safeReq = req || { required: 0, completed: 0 };
+                const progressPercent = safeReq.required > 0 ? Math.round((safeReq.completed / safeReq.required) * 100) : 0;
+                const categoryName = key.split('-')[1] || key;
+                
+                return (
+                  <div key={key} className="space-y-2 slide-up hover-elevate p-3 rounded-lg" style={{animationDelay: `${index * 100}ms`}} data-testid={`requirement-${key}`}>
+                    <div className="flex justify-between text-sm">
+                      <span className="font-bold">{categoryName}</span>
+                      <span className="text-muted-foreground font-medium font-mono">
+                        {safeReq.completed || 0}/{safeReq.required || 0} credits
+                      </span>
+                    </div>
+                    <Progress value={progressPercent} className="progress-glow" />
                   </div>
-                  <Progress value={progressPercent} className="progress-glow" />
+                );
+              })
+            ) : (
+              <div className="text-center text-muted-foreground py-8">
+                <div className="space-y-3">
+                  <div className="w-16 h-16 mx-auto rounded-full bg-muted flex items-center justify-center">
+                    <BookOpen className="w-8 h-8" />
+                  </div>
+                  <div>
+                    <p className="font-medium">No requirement progress available</p>
+                    <p className="text-sm mt-1">Progress will appear once courses are completed and processed.</p>
+                  </div>
+                  <Button variant="outline" size="sm" onClick={onViewRequirements} className="mt-4">
+                    View Requirements
+                  </Button>
                 </div>
-              );
-            })}
+              </div>
+            )}
           </div>
         </CardContent>
       </Card>
@@ -160,6 +306,73 @@ export default function StudentDashboard({
             >
               Generate Audit Report
             </Button>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+// Loading skeleton component
+function StudentDashboardSkeleton() {
+  return (
+    <div className="space-y-6">
+      {/* Header Skeleton */}
+      <div className="flex items-center justify-between">
+        <div className="space-y-2">
+          <Skeleton className="h-8 w-64" />
+          <Skeleton className="h-4 w-48" />
+        </div>
+        <Skeleton className="h-6 w-16" />
+      </div>
+
+      {/* Progress Cards Skeleton */}
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <Card key={i} className="card-hover">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <Skeleton className="h-4 w-24" />
+              <Skeleton className="h-5 w-5" />
+            </CardHeader>
+            <CardContent>
+              <Skeleton className="h-8 w-16 mb-3" />
+              <Skeleton className="h-2 w-full mb-2" />
+              <Skeleton className="h-3 w-20" />
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+
+      {/* Requirements Skeleton */}
+      <Card className="card-hover">
+        <CardHeader>
+          <Skeleton className="h-6 w-48" />
+        </CardHeader>
+        <CardContent>
+          <div className="space-y-4">
+            {Array.from({ length: 3 }).map((_, i) => (
+              <div key={i} className="space-y-2 p-3">
+                <div className="flex justify-between">
+                  <Skeleton className="h-4 w-32" />
+                  <Skeleton className="h-4 w-16" />
+                </div>
+                <Skeleton className="h-2 w-full" />
+              </div>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Quick Actions Skeleton */}
+      <Card className="card-hover">
+        <CardHeader>
+          <Skeleton className="h-6 w-32" />
+        </CardHeader>
+        <CardContent>
+          <div className="flex flex-wrap gap-3">
+            <Skeleton className="h-10 w-48" />
+            <Skeleton className="h-10 w-32" />
+            <Skeleton className="h-10 w-40" />
           </div>
         </CardContent>
       </Card>
