@@ -212,8 +212,7 @@ export function AiGuidance({
       </Card>
 
       {/* AI Tools Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <CourseRecommendationCard studentId={studentId} context={context} />
+      <div className="grid grid-cols-1 gap-6">
         <CareerInsightsCard 
           major={context?.major || ""} 
           degreeLevel={context?.degreeLevel || ""} 
@@ -223,83 +222,6 @@ export function AiGuidance({
   );
 }
 
-// Simplified Course Recommendations Component
-export function CourseRecommendationCard({ 
-  studentId, 
-  context 
-}: { 
-  studentId: string; 
-  context?: AiGuidanceProps["context"] 
-}) {
-  const recommendationsMutation = useMutation({
-    mutationFn: async () => {
-      const response = await apiRequest("POST", "/api/ai/course-recommendations", {
-        studentId,
-        context,
-      });
-      return response.json();
-    },
-    onError: (error) => {
-      console.error("Course recommendations error:", error);
-      toast({
-        title: "Error",
-        description: "Failed to get course recommendations",
-        variant: "destructive",
-      });
-    },
-  });
-
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Target className="w-5 h-5 text-primary" />
-          Course Recommendations
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <Button
-          onClick={() => recommendationsMutation.mutate()}
-          disabled={recommendationsMutation.isPending}
-          className="w-full"
-          data-testid="button-get-recommendations"
-        >
-          {recommendationsMutation.isPending ? "Getting Recommendations..." : "Get AI Recommendations"}
-        </Button>
-        
-        {recommendationsMutation.data?.success && (
-          <div className="space-y-3">
-            {recommendationsMutation.data.recommendations.map((rec: CourseRecommendation, index: number) => (
-              <div key={index} className="border rounded-lg p-4 space-y-3 overflow-hidden">
-                <div className="space-y-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h4 className="font-semibold text-sm break-words [overflow-wrap:anywhere] min-w-0 flex-1">{rec.courseCode}: {rec.courseName}</h4>
-                    <Badge variant={rec.priority === "high" ? "default" : "secondary"} className="text-xs whitespace-nowrap shrink-0">
-                      {rec.priority}
-                    </Badge>
-                  </div>
-                  <p className="text-sm text-muted-foreground break-words [overflow-wrap:anywhere] min-w-0 max-w-full">{rec.reason}</p>
-                </div>
-                {rec.prerequisites.length > 0 && (
-                  <div className="pt-2 border-t">
-                    <p className="text-xs font-medium mb-2">Prerequisites:</p>
-                    <div className="flex flex-wrap gap-1">
-                      {rec.prerequisites.map((prereq: string, idx: number) => (
-                        <Badge key={idx} variant="outline" className="text-xs break-words [overflow-wrap:anywhere] max-w-full">
-                          {prereq}
-                        </Badge>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
-      </CardContent>
-    </Card>
-  );
-}
 
 // Simplified Career Insights Component  
 export function CareerInsightsCard({ 
