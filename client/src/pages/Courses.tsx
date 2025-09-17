@@ -101,6 +101,8 @@ export default function Courses() {
                 studentId={studentId}
                 student={student}
                 progress={progress}
+                requirements={requirements}
+                completedCourses={completedCourses}
               />
             </CardContent>
           </Card>

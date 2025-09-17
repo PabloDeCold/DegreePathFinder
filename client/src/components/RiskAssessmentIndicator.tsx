@@ -32,7 +32,7 @@ export function RiskAssessmentIndicator({
         ? (progress.completedCourses as any[])?.map((c: any) => c.courseCode) || []
         : [];
 
-      return apiRequest("/api/ai/risk-assessment", "POST", {
+      return apiRequest("POST", "/api/ai/risk-assessment", {
         studentId,
         courseId: course.id,
         context: {

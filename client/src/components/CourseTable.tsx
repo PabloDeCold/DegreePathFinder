@@ -43,6 +43,8 @@ import {
   HoverCardTrigger,
 } from "@/components/ui/hover-card";
 import { RiskAssessmentIndicator } from "./RiskAssessmentIndicator";
+import PrerequisiteGraphVisualization from "./PrerequisiteGraphVisualization";
+import CoursePathwayMapping from "./CoursePathwayMapping";
 import {
   Collapsible,
   CollapsibleContent,
@@ -119,6 +121,8 @@ interface CourseTableProps {
   studentId?: string; // For AI risk assessment
   student?: any; // Student data for AI context
   progress?: any; // Student progress for AI context
+  requirements?: any; // Student requirements for AI context
+  completedCourses?: string[]; // Completed course codes
 }
 
 export default function CourseTable({ 
@@ -129,7 +133,9 @@ export default function CourseTable({
   enableAdvancedSearch = true,
   studentId,
   student,
-  progress
+  progress,
+  requirements,
+  completedCourses = []
 }: CourseTableProps) {
   const [searchTerm, setSearchTerm] = useState("");
   const [debouncedSearchTerm, setDebouncedSearchTerm] = useState("");
@@ -140,6 +146,7 @@ export default function CourseTable({
   const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set());
   const [selectedCourse, setSelectedCourse] = useState<Course | null>(null);
   const [courseDetailsOpen, setCourseDetailsOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState<string>('overview');
   const searchInputRef = useRef<HTMLInputElement>(null);
   const autocompleteRef = useRef<HTMLDivElement>(null);
 
@@ -754,23 +761,22 @@ export default function CourseTable({
                   const reviews = getMockReviewsData(course.id);
                   
                   return (
-                    <Collapsible key={course.id} open={isExpanded} onOpenChange={() => toggleRowExpansion(course.id)}>
+                    <React.Fragment key={course.id}>
                       <TableRow className="hover-elevate" data-testid={`row-course-${course.courseCode}`}>
                         <TableCell className="w-8">
-                          <CollapsibleTrigger asChild>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="h-6 w-6 p-0"
-                              data-testid={`button-expand-${course.courseCode}`}
-                            >
-                              {isExpanded ? (
-                                <ChevronUp className="h-4 w-4" />
-                              ) : (
-                                <ChevronRight className="h-4 w-4" />
-                              )}
-                            </Button>
-                          </CollapsibleTrigger>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-6 w-6 p-0"
+                            onClick={() => toggleRowExpansion(course.id)}
+                            data-testid={`button-expand-${course.courseCode}`}
+                          >
+                            {isExpanded ? (
+                              <ChevronUp className="h-4 w-4" />
+                            ) : (
+                              <ChevronRight className="h-4 w-4" />
+                            )}
+                          </Button>
                         </TableCell>
                         <TableCell className="font-mono font-medium" data-testid={`text-course-code-${course.courseCode}`}>
                           {course.courseCode}
@@ -861,7 +867,7 @@ export default function CourseTable({
                       </TableRow>
                       
                       {/* Expanded Content Row */}
-                      <CollapsibleContent asChild>
+                      {isExpanded && (
                         <TableRow>
                           <TableCell colSpan={showActions && enableAdvancedSearch && studentId ? 10 : (showActions && enableAdvancedSearch ? 9 : (showActions || enableAdvancedSearch ? 8 : 7))} className="p-0">
                             <div className="bg-muted/30 border-t">
@@ -1099,8 +1105,8 @@ export default function CourseTable({
                             </div>
                           </TableCell>
                         </TableRow>
-                      </CollapsibleContent>
-                    </Collapsible>
+                      )}
+                    </React.Fragment>
                   );
                 })}
               </TableBody>
@@ -1152,9 +1158,11 @@ export default function CourseTable({
               </DialogDescription>
             </DialogHeader>
             
-            <Tabs defaultValue="overview" className="mt-4">
-              <TabsList className="grid w-full grid-cols-4">
+            <Tabs value={activeTab} onValueChange={setActiveTab} className="mt-4">
+              <TabsList className="grid w-full grid-cols-6">
                 <TabsTrigger value="overview">Overview</TabsTrigger>
+                <TabsTrigger value="prerequisites" data-testid="tab-prerequisites">Prerequisites</TabsTrigger>
+                <TabsTrigger value="pathways" data-testid="tab-pathways">Pathways</TabsTrigger>
                 <TabsTrigger value="syllabus">Syllabus</TabsTrigger>
                 <TabsTrigger value="statistics">Statistics</TabsTrigger>
                 <TabsTrigger value="reviews">Reviews</TabsTrigger>
@@ -1287,6 +1295,34 @@ export default function CourseTable({
                       </Card>
                     </div>
                   </div>
+                </TabsContent>
+                
+                <TabsContent value="prerequisites" className="mt-0">
+                  {activeTab === 'prerequisites' && (
+                    <PrerequisiteGraphVisualization
+                      courseId={selectedCourse.id}
+                      student={student}
+                      enrollments={enrollments}
+                      completedCourses={completedCourses}
+                      onCourseClick={(course) => {
+                        console.log('Course clicked in prerequisite graph:', course);
+                      }}
+                      className="h-[50vh]"
+                    />
+                  )}
+                </TabsContent>
+                
+                <TabsContent value="pathways" className="mt-0">
+                  {activeTab === 'pathways' && (
+                    <CoursePathwayMapping
+                      studentId={studentId || ""}
+                      student={student}
+                      progress={progress}
+                      requirements={requirements}
+                      completedCourses={completedCourses}
+                      className="h-[50vh]"
+                    />
+                  )}
                 </TabsContent>
                 
                 <TabsContent value="syllabus" className="space-y-4">
