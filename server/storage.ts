@@ -2162,11 +2162,57 @@ export class MemStorage implements IStorage {
 
   // Progress calculation
   async calculateStudentProgress(studentId: string): Promise<StudentProgress | undefined> {
-    const student = this.students.get(studentId);
-    if (!student) return undefined;
+    // Debug logging for development
+    if (process.env.NODE_ENV === 'development') {
+      console.log('calculateStudentProgress debug:', {
+        studentId,
+        studentsMapSize: this.students.size,
+        studentsKeys: Array.from(this.students.keys()).slice(0, 5),
+        hasDirectMatch: this.students.has(studentId)
+      });
+    }
+    
+    // Try to get student by UUID first, then by studentId
+    let student = this.students.get(studentId);
+    if (!student) {
+      student = await this.getStudentByStudentId(studentId);
+      if (process.env.NODE_ENV === 'development') {
+        console.log('calculateStudentProgress fallback lookup:', {
+          foundViaStudentId: !!student,
+          studentData: student ? {
+            id: student.id,
+            studentId: student.studentId,
+            firstName: student.firstName,
+            lastName: student.lastName
+          } : null
+        });
+      }
+    }
+    if (!student) {
+      if (process.env.NODE_ENV === 'development') {
+        console.log('calculateStudentProgress: No student found');
+      }
+      return undefined;
+    }
 
     const enrollments = await this.getStudentEnrollments(studentId);
     const requirements = await this.getDegreeRequirements(student.degreeLevel, student.major, student.concentration || undefined);
+    
+    // Debug logging for development
+    if (process.env.NODE_ENV === 'development') {
+      console.log('calculateStudentProgress data lookup:', {
+        studentFound: !!student,
+        studentData: {
+          id: student.id,
+          studentId: student.studentId,
+          degreeLevel: student.degreeLevel,
+          major: student.major,
+          concentration: student.concentration
+        },
+        enrollmentsCount: enrollments.length,
+        requirementsCount: requirements.length
+      });
+    }
     
     let totalCreditsEarned = 0;
     let totalCreditsInProgress = 0;
@@ -2244,7 +2290,7 @@ export class MemStorage implements IStorage {
 
     const totalCreditsRequired = requirements.reduce((sum, req) => sum + (req.creditHoursRequired || 0), 0);
 
-    return {
+    const result = {
       studentId: studentId,
       tenantId: student.tenantId || "default-tenant",
       lastUpdated: new Date().toISOString(),
@@ -2257,6 +2303,19 @@ export class MemStorage implements IStorage {
       requirementProgress,
       estimatedGraduation: student.expectedGraduation || "TBD"
     };
+
+    // Debug logging for development
+    if (process.env.NODE_ENV === 'development') {
+      console.log('calculateStudentProgress result:', {
+        totalCreditsRequired,
+        totalCreditsEarned,
+        totalCreditsInProgress,
+        requirementProgressKeys: Object.keys(requirementProgress),
+        resultValid: !!result
+      });
+    }
+
+    return result;
   }
 
   // Initialize mock data

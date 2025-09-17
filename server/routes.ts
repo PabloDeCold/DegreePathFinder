@@ -265,7 +265,16 @@ async function requireStudentAccess(req: any, res: any, next: any) {
     
     // Additional validation: ensure student belongs to same tenant
     try {
-      const student = await storage.getStudentByStudentId(studentId);
+      // Handle both UUID format (storage.getStudent) and human-readable format (storage.getStudentByStudentId)
+      let student: any = null;
+      
+      // Try UUID format first (e.g., "fc376996-defd-419b-8260-1e7bc3db4749")
+      if (studentId.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i)) {
+        student = await storage.getStudent(studentId);
+      } else {
+        // Try human-readable studentId format (e.g., "STU001", "12345")
+        student = await storage.getStudentByStudentId(studentId);
+      }
       
       if (!student) {
         return res.status(404).json({ 
@@ -524,6 +533,23 @@ function enhancedRateLimit(options: {
 }
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  // =============================================================================
+  // DEBUG MIDDLEWARE FOR STUDENT ROUTES - DEVELOPMENT ONLY
+  // =============================================================================
+  
+  // Add debug middleware to log all student requests
+  if (process.env.NODE_ENV === 'development') {
+    app.use('/api/students*', (req, res, next) => {
+      console.log('=== STUDENT ROUTE DEBUG ===');
+      console.log('Method:', req.method);
+      console.log('URL:', req.url);
+      console.log('OriginalUrl:', req.originalUrl);
+      console.log('Params:', req.params);
+      console.log('Route path being matched...');
+      next();
+    });
+  }
+  
   // =============================================================================
   // AUTHENTICATION & SESSION MANAGEMENT ROUTES
   // =============================================================================
@@ -2422,20 +2448,60 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Get student progress for current program
+  // Get student progress for current program - SECURE IMPLEMENTATION  
   app.get("/api/students/:studentId/progress", requireAuthentication, requireStudentAccess, async (req, res) => {
     try {
       const { studentId } = req.params;
-      const progress = await storage.calculateStudentProgress(studentId);
       
-      if (!progress) {
-        return res.status(404).json({ error: "Student not found" });
+      // Validate student ID format
+      if (!validateStudentId(studentId)) {
+        return res.status(400).json({ error: "Invalid student ID format" });
       }
       
+      // Rate limiting protection
+      if (!checkRateLimit(`progress-${studentId}`, 50, 900000)) {
+        return res.status(429).json({ error: "Too many progress requests. Please try again later." });
+      }
+      
+      // Debug logging for development only
+      if (process.env.NODE_ENV === 'development') {
+        console.log('=== PROGRESS ROUTE EXECUTING ===');
+        console.log('StudentId:', studentId);
+      }
+      
+      // Call the storage method that we know works from debug logs
+      const progress = await storage.calculateStudentProgress(studentId);
+      
+      // Debug logging for development only
+      if (process.env.NODE_ENV === 'development') {
+        console.log('=== PROGRESS RESULT ===');
+        console.log('Progress:', progress);
+        console.log('Type:', typeof progress);
+      }
+      
+      if (!progress) {
+        if (process.env.NODE_ENV === 'development') {
+          console.log('No progress data found, returning 404');
+        }
+        return res.status(404).json({ error: "Student progress not found" });
+      }
+      
+      // Ensure GPA is always a valid number
+      if (progress && typeof progress === 'object' && typeof progress.gpa !== 'number') {
+        progress.gpa = 0;
+      }
+      
+      if (process.env.NODE_ENV === 'development') {
+        console.log('Returning progress data with 200 status');
+      }
       res.json(progress);
+      
     } catch (error) {
-      console.error("Error fetching student progress:", error);
-      res.status(500).json({ error: "Failed to fetch student progress" });
+      console.error("Progress route error:", error);
+      res.status(500).json({ 
+        error: "Failed to fetch student progress",
+        message: error instanceof Error ? error.message : 'Unknown error'
+      });
     }
   });
 
@@ -2685,6 +2751,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(500).json({ error: "Failed to generate academic terms" });
     }
   });
+
 
   // GET /api/students/:id/progress-with-conversions - Enhanced progress calculation
   app.get("/api/students/:id/progress-with-conversions", requireAuthentication, requireStudentAccess, async (req, res) => {
