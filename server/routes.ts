@@ -122,7 +122,8 @@ async function requireAuthentication(req: any, res: any, next: any) {
       // Create mock auth context for development
       const mockAuthContext = {
         userId: 'dev-user-001',
-        tenantId: 'default-tenant',
+        // SECURITY: Development mock should use non-production tenant
+        tenantId: 'dev-mock-tenant',
         role: 'student' as const,
         studentId: 'fc376996-defd-419b-8260-1e7bc3db4749', // Required for student role to access own data
         permissions: ['read:own_data', 'read:academic_records', 'write:academic_planning'],
@@ -270,10 +271,10 @@ async function requireStudentAccess(req: any, res: any, next: any) {
       
       // Try UUID format first (e.g., "fc376996-defd-419b-8260-1e7bc3db4749")
       if (studentId.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i)) {
-        student = await storage.getStudent(studentId);
+        student = await storage.getStudent(studentId, authContext);
       } else {
         // Try human-readable studentId format (e.g., "STU001", "12345")
-        student = await storage.getStudentByStudentId(studentId);
+        student = await storage.getStudentByStudentId(studentId, authContext);
       }
       
       if (!student) {
@@ -943,7 +944,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // Tenant-aware security: ensure student belongs to current tenant
-      const student = await storage.getStudentById(validatedRequest.studentId);
+      const authContext = (req as any).authContext;
+      const student = await storage.getStudentByStudentId(validatedRequest.studentId, authContext);
       if (!student) {
         return res.status(404).json({ error: "Student not found or access denied" });
       }
@@ -1580,10 +1582,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const level = req.query.level as string;
       
       let courses;
+      const authContext = (req as any).authContext;
       if (department) {
-        courses = await storage.getCoursesByDepartment(department);
+        courses = await storage.getCoursesByDepartment(department, authContext);
       } else {
-        courses = await storage.getAllCourses();
+        courses = await storage.getAllCourses(authContext);
       }
       
       // Filter by level if specified
@@ -1732,7 +1735,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: "Invalid course ID format" });
       }
       
-      const courseDetails = await storage.getCourseDetails(id);
+      const authContext = (req as any).authContext;
+      const courseDetails = await storage.getCourseDetails(id, authContext);
       
       if (!courseDetails) {
         return res.status(404).json({ error: "Course not found" });
@@ -1776,15 +1780,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: "Invalid course ID format" });
       }
       
-      // Verify course exists and user has access
-      const course = await storage.getCourse(id);
+      // Verify course exists and user has access (with tenant filtering)
+      const course = await storage.getCourse(id, authContext);
       if (!course) {
         return res.status(404).json({ error: "Course not found" });
-      }
-      
-      // Verify tenant access - course should belong to same tenant
-      if (course.tenantId !== authContext.tenantId) {
-        return res.status(403).json({ error: "Access denied - course belongs to different institution" });
       }
       
       const aggregates = await storage.getCourseAggregates(id);
@@ -1822,14 +1821,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: "Invalid course ID format" });
       }
       
-      // Verify course exists and belongs to tenant
-      const course = await storage.getCourse(id);
+      // Verify course exists and belongs to tenant (with tenant filtering)
+      const course = await storage.getCourse(id, authContext);
       if (!course) {
         return res.status(404).json({ error: "Course not found" });
-      }
-      
-      if (course.tenantId !== authContext.tenantId) {
-        return res.status(403).json({ error: "Access denied - course belongs to different institution" });
       }
       
       const analytics = await storage.getCourseAnalytics(id);
@@ -1873,14 +1868,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: "Invalid course ID format" });
       }
       
-      // Verify course exists and belongs to tenant
-      const course = await storage.getCourse(id);
+      // Verify course exists and belongs to tenant (with tenant filtering)
+      const course = await storage.getCourse(id, authContext);
       if (!course) {
         return res.status(404).json({ error: "Course not found" });
-      }
-      
-      if (course.tenantId !== authContext.tenantId) {
-        return res.status(403).json({ error: "Access denied - course belongs to different institution" });
       }
       
       const prerequisiteGraph = await storage.getPrerequisiteGraph(id);
@@ -2469,8 +2460,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         console.log('StudentId:', studentId);
       }
       
-      // Call the storage method that we know works from debug logs
-      const progress = await storage.calculateStudentProgress(studentId);
+      // Call the storage method with AuthContext for tenant filtering
+      const progress = await storage.calculateStudentProgress(studentId, (req as any).authContext);
       
       // Debug logging for development only
       if (process.env.NODE_ENV === 'development') {

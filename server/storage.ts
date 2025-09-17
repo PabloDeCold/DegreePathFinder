@@ -292,20 +292,30 @@ import {
   generateTemplateCourses 
 } from "@shared/templateData";
 
+// AuthContext type for tenant filtering
+export interface AuthContext {
+  userId: string;
+  tenantId: string;
+  role: string;
+  permissions: string[];
+  studentId?: string;
+  assignedStudents?: string[];
+}
+
 export interface IStorage {
-  // Students
-  getStudent(id: string): Promise<Student | undefined>;
-  getStudentByStudentId(studentId: string): Promise<Student | undefined>;
-  createStudent(student: InsertStudent): Promise<Student>;
-  updateStudent(id: string, student: Partial<InsertStudent>): Promise<Student | undefined>;
+  // Students - SECURITY: All methods now require AuthContext for tenant filtering
+  getStudent(id: string, authContext: AuthContext): Promise<Student | undefined>;
+  getStudentByStudentId(studentId: string, authContext: AuthContext): Promise<Student | undefined>;
+  createStudent(student: InsertStudent, authContext: AuthContext): Promise<Student>;
+  updateStudent(id: string, student: Partial<InsertStudent>, authContext: AuthContext): Promise<Student | undefined>;
   
-  // Courses - Enhanced with new methods
-  getCourse(id: string): Promise<Course | undefined>;
-  getCourseByCode(courseCode: string): Promise<Course | undefined>;
-  getAllCourses(): Promise<Course[]>;
-  getCoursesByDepartment(department: string): Promise<Course[]>;
-  createCourse(course: InsertCourse): Promise<Course>;
-  updateCourse(id: string, course: Partial<InsertCourse>): Promise<Course | undefined>;
+  // Courses - SECURITY: All methods now require AuthContext for tenant filtering
+  getCourse(id: string, authContext: AuthContext): Promise<Course | undefined>;
+  getCourseByCode(courseCode: string, authContext: AuthContext): Promise<Course | undefined>;
+  getAllCourses(authContext: AuthContext): Promise<Course[]>;
+  getCoursesByDepartment(department: string, authContext: AuthContext): Promise<Course[]>;
+  createCourse(course: InsertCourse, authContext: AuthContext): Promise<Course>;
+  updateCourse(id: string, course: Partial<InsertCourse>, authContext: AuthContext): Promise<Course | undefined>;
   
   // Enhanced Course Queries
   searchCourses(filters: CourseSearchFilters): Promise<CourseSearchResult>;
@@ -1614,22 +1624,28 @@ export class MemStorage implements IStorage {
     return logEntry;
   }
 
-  async getStudentProgress(studentId: string): Promise<StudentProgress | undefined> {
-    return await this.calculateStudentProgress(studentId);
+  async getStudentProgress(studentId: string, authContext?: AuthContext): Promise<StudentProgress | undefined> {
+    return await this.calculateStudentProgress(studentId, authContext);
   }
 
-  // Students
-  async getStudent(id: string): Promise<Student | undefined> {
-    return this.students.get(id);
+  // Students - SECURITY: Now with proper tenant filtering
+  async getStudent(id: string, authContext: AuthContext): Promise<Student | undefined> {
+    const student = this.students.get(id);
+    // SECURITY: Only return student if they belong to the authenticated user's tenant
+    if (student && student.tenantId === authContext.tenantId) {
+      return student;
+    }
+    return undefined;
   }
 
-  async getStudentByStudentId(studentId: string): Promise<Student | undefined> {
-    return Array.from(this.students.values()).find(
-      (student) => student.studentId === studentId,
+  async getStudentByStudentId(studentId: string, authContext: AuthContext): Promise<Student | undefined> {
+    const student = Array.from(this.students.values()).find(
+      (student) => student.studentId === studentId && student.tenantId === authContext.tenantId
     );
+    return student;
   }
 
-  async createStudent(insertStudent: InsertStudent): Promise<Student> {
+  async createStudent(insertStudent: InsertStudent, authContext: AuthContext): Promise<Student> {
     const id = randomUUID();
     const student: Student = { 
       ...insertStudent, 
@@ -1642,8 +1658,8 @@ export class MemStorage implements IStorage {
       gpa: insertStudent.gpa || null,
       createdAt: new Date(),
       updatedAt: new Date(),
-      // Required multi-tenant fields with defaults
-      tenantId: insertStudent.tenantId || "default-tenant",
+      // SECURITY: Use authenticated tenant ID - NEVER allow tenant bypass
+      tenantId: authContext.tenantId,
       userId: insertStudent.userId || id, // Default to same as student ID
       catalogYear: insertStudent.catalogYear || "2024-2025",
       currentProgramId: insertStudent.currentProgramId || null,
@@ -1653,37 +1669,54 @@ export class MemStorage implements IStorage {
     return student;
   }
 
-  async updateStudent(id: string, updateData: Partial<InsertStudent>): Promise<Student | undefined> {
+  async updateStudent(id: string, updateData: Partial<InsertStudent>, authContext: AuthContext): Promise<Student | undefined> {
     const student = this.students.get(id);
-    if (!student) return undefined;
+    // SECURITY: Only update student if they belong to the authenticated user's tenant
+    if (!student || student.tenantId !== authContext.tenantId) return undefined;
     
-    const updated = { ...student, ...updateData };
+    const updated = { 
+      ...student, 
+      ...updateData, 
+      updatedAt: new Date(),
+      // SECURITY: Prevent tenant bypass - tenantId can never be changed
+      tenantId: authContext.tenantId 
+    };
     this.students.set(id, updated);
     return updated;
   }
 
-  // Courses
-  async getCourse(id: string): Promise<Course | undefined> {
-    return this.courses.get(id);
+  // Courses - SECURITY: Now with proper tenant filtering
+  async getCourse(id: string, authContext: AuthContext): Promise<Course | undefined> {
+    const course = this.courses.get(id);
+    // SECURITY: Only return course if it belongs to the authenticated user's tenant
+    if (course && course.tenantId === authContext.tenantId) {
+      return course;
+    }
+    return undefined;
   }
 
-  async getCourseByCode(courseCode: string): Promise<Course | undefined> {
-    return Array.from(this.courses.values()).find(
-      (course) => course.courseCode === courseCode,
+  async getCourseByCode(courseCode: string, authContext: AuthContext): Promise<Course | undefined> {
+    const course = Array.from(this.courses.values()).find(
+      (course) => course.courseCode === courseCode && course.tenantId === authContext.tenantId
     );
+    return course;
   }
 
-  async getAllCourses(): Promise<Course[]> {
-    return Array.from(this.courses.values());
-  }
-
-  async getCoursesByDepartment(department: string): Promise<Course[]> {
+  async getAllCourses(authContext: AuthContext): Promise<Course[]> {
+    // SECURITY: Only return courses from the authenticated user's tenant
     return Array.from(this.courses.values()).filter(
-      (course) => course.department === department,
+      (course) => course.tenantId === authContext.tenantId
     );
   }
 
-  async createCourse(insertCourse: InsertCourse): Promise<Course> {
+  async getCoursesByDepartment(department: string, authContext: AuthContext): Promise<Course[]> {
+    // SECURITY: Only return courses from the authenticated user's tenant
+    return Array.from(this.courses.values()).filter(
+      (course) => course.department === department && course.tenantId === authContext.tenantId
+    );
+  }
+
+  async createCourse(insertCourse: InsertCourse, authContext: AuthContext): Promise<Course> {
     const id = randomUUID();
     const course: Course = { 
       ...insertCourse, 
@@ -1701,7 +1734,8 @@ export class MemStorage implements IStorage {
       isActive: insertCourse.isActive ?? true,
       createdAt: new Date(),
       updatedAt: new Date(),
-      tenantId: insertCourse.tenantId || "default-tenant",
+      // SECURITY: Use authenticated tenant ID - NEVER allow tenant bypass
+      tenantId: authContext.tenantId,
       catalogYear: insertCourse.catalogYear || "2024-2025",
       effectiveDate: insertCourse.effectiveDate || new Date(),
       expirationDate: insertCourse.expirationDate || null
@@ -1710,9 +1744,10 @@ export class MemStorage implements IStorage {
     return course;
   }
 
-  async updateCourse(id: string, course: Partial<InsertCourse>): Promise<Course | undefined> {
+  async updateCourse(id: string, course: Partial<InsertCourse>, authContext: AuthContext): Promise<Course | undefined> {
     const existingCourse = this.courses.get(id);
-    if (!existingCourse) {
+    // SECURITY: Only update course if it belongs to the authenticated user's tenant
+    if (!existingCourse || existingCourse.tenantId !== authContext.tenantId) {
       return undefined;
     }
     
@@ -1721,6 +1756,8 @@ export class MemStorage implements IStorage {
       ...course,
       id,
       updatedAt: new Date(),
+      // SECURITY: Prevent tenant bypass - tenantId can never be changed
+      tenantId: authContext.tenantId,
     };
     this.courses.set(id, updatedCourse);
     return updatedCourse;
@@ -2082,7 +2119,7 @@ export class MemStorage implements IStorage {
     );
   }
 
-  async createDegreeRequirement(insertRequirement: InsertDegreeRequirement): Promise<DegreeRequirement> {
+  async createDegreeRequirement(insertRequirement: InsertDegreeRequirement, authContext: AuthContext): Promise<DegreeRequirement> {
     const id = randomUUID();
     const requirement: DegreeRequirement = { 
       ...insertRequirement, 
@@ -2100,8 +2137,8 @@ export class MemStorage implements IStorage {
       sequenceOrder: insertRequirement.sequenceOrder || null,
       minGradeRequired: insertRequirement.minGradeRequired || null,
       specialNotes: insertRequirement.specialNotes || null,
-      // Required multi-tenant fields
-      tenantId: insertRequirement.tenantId || "default-tenant",
+      // SECURITY: Use authenticated tenant ID - NEVER allow tenant bypass
+      tenantId: authContext.tenantId,
       catalogYear: insertRequirement.catalogYear || "2024-2025",
       isActive: insertRequirement.isActive ?? true,
       createdAt: new Date(),
@@ -2119,7 +2156,7 @@ export class MemStorage implements IStorage {
     );
   }
 
-  async createStudentEnrollment(insertEnrollment: InsertStudentEnrollment): Promise<StudentEnrollment> {
+  async createStudentEnrollment(insertEnrollment: InsertStudentEnrollment, authContext: AuthContext): Promise<StudentEnrollment> {
     const id = randomUUID();
     const enrollment: StudentEnrollment = { 
       ...insertEnrollment, 
@@ -2138,7 +2175,8 @@ export class MemStorage implements IStorage {
       practiceHours: insertEnrollment.practiceHours || 0,
       createdAt: new Date(),
       updatedAt: new Date(),
-      tenantId: insertEnrollment.tenantId || "default-tenant",
+      // SECURITY: Use authenticated tenant ID - NEVER allow tenant bypass
+      tenantId: authContext.tenantId,
       transferInstitution: insertEnrollment.transferInstitution || null,
       enrolledBy: insertEnrollment.enrolledBy || null,
       instructorId: insertEnrollment.instructorId || null
@@ -2161,7 +2199,7 @@ export class MemStorage implements IStorage {
   }
 
   // Progress calculation
-  async calculateStudentProgress(studentId: string): Promise<StudentProgress | undefined> {
+  async calculateStudentProgress(studentId: string, authContext?: AuthContext): Promise<StudentProgress | undefined> {
     // Debug logging for development
     if (process.env.NODE_ENV === 'development') {
       console.log('calculateStudentProgress debug:', {
@@ -2292,7 +2330,8 @@ export class MemStorage implements IStorage {
 
     const result = {
       studentId: studentId,
-      tenantId: student.tenantId || "default-tenant",
+      // SECURITY: Never use fallback to default-tenant - student.tenantId must be set
+      tenantId: student.tenantId,
       lastUpdated: new Date().toISOString(),
       totalCreditsRequired,
       totalCreditsEarned,
@@ -5063,7 +5102,8 @@ export class MemStorage implements IStorage {
       gpa: "3.85", // President's List candidate!
       createdAt: new Date(),
       updatedAt: new Date(),
-      tenantId: "default-tenant",
+      // SECURITY: Mock data should use a non-production tenant ID
+      tenantId: "mock-university-tenant",
       userId: expectedStudentId,
       catalogYear: "2024-2025",
       currentProgramId: null,
@@ -5088,7 +5128,8 @@ export class MemStorage implements IStorage {
       gpa: "3.65",
       createdAt: new Date(),
       updatedAt: new Date(),
-      tenantId: "default-tenant",
+      // SECURITY: Mock data should use a non-production tenant ID
+      tenantId: "mock-university-tenant",
       userId: sampleStudentId,
       catalogYear: "2024-2025",
       currentProgramId: null,
@@ -5114,7 +5155,8 @@ export class MemStorage implements IStorage {
       gpa: "4.0", // Perfect Scholar!
       createdAt: new Date(),
       updatedAt: new Date(),
-      tenantId: "default-tenant",
+      // SECURITY: Mock data should use a non-production tenant ID
+      tenantId: "mock-university-tenant",
       userId: excellentStudentId,
       catalogYear: "2024-2025",
       currentProgramId: null,
@@ -5139,7 +5181,8 @@ export class MemStorage implements IStorage {
       gpa: "3.75", // Magna Cum Laude level
       createdAt: new Date(),
       updatedAt: new Date(),
-      tenantId: "default-tenant",
+      // SECURITY: Mock data should use a non-production tenant ID
+      tenantId: "mock-university-tenant",
       userId: achieverStudentId,
       catalogYear: "2024-2025",
       currentProgramId: null,
@@ -5165,7 +5208,8 @@ export class MemStorage implements IStorage {
       gpa: "3.45", // Strong nursing student
       createdAt: new Date(),
       updatedAt: new Date(),
-      tenantId: "default-tenant",
+      // SECURITY: Mock data should use a non-production tenant ID
+      tenantId: "mock-university-tenant",
       userId: nursingStudentId,
       catalogYear: "2024-2025",
       currentProgramId: null,
@@ -5191,7 +5235,8 @@ export class MemStorage implements IStorage {
       gpa: "3.60", // Accelerated program student
       createdAt: new Date(),
       updatedAt: new Date(),
-      tenantId: "default-tenant",
+      // SECURITY: Mock data should use a non-production tenant ID
+      tenantId: "mock-university-tenant",
       userId: acceleratedStudentId,
       catalogYear: "2024-2025",
       currentProgramId: null,
@@ -5217,7 +5262,8 @@ export class MemStorage implements IStorage {
       gpa: "3.85", // Experienced RN returning for BSN
       createdAt: new Date(),
       updatedAt: new Date(),
-      tenantId: "default-tenant",
+      // SECURITY: Mock data should use a non-production tenant ID
+      tenantId: "mock-university-tenant",
       userId: rnToBsnStudentId,
       catalogYear: "2024-2025",
       currentProgramId: null,
@@ -5245,7 +5291,8 @@ export class MemStorage implements IStorage {
       gpa: "3.72", // Strong pre-professional student
       createdAt: new Date(),
       updatedAt: new Date(),
-      tenantId: "default-tenant",
+      // SECURITY: Mock data should use a non-production tenant ID
+      tenantId: "mock-university-tenant",
       userId: healthSciencesAthTrainingId,
       catalogYear: "2024-2025",
       currentProgramId: null,
@@ -5271,7 +5318,8 @@ export class MemStorage implements IStorage {
       gpa: "3.89", // High-achieving DPT candidate
       createdAt: new Date(),
       updatedAt: new Date(),
-      tenantId: "default-tenant",
+      // SECURITY: Mock data should use a non-production tenant ID
+      tenantId: "mock-university-tenant",
       userId: healthSciencesPhysTherapyId,
       catalogYear: "2024-2025",
       currentProgramId: null,
@@ -5297,7 +5345,8 @@ export class MemStorage implements IStorage {
       gpa: "3.68", // Strong OT program candidate
       createdAt: new Date(),
       updatedAt: new Date(),
-      tenantId: "default-tenant",
+      // SECURITY: Mock data should use a non-production tenant ID
+      tenantId: "mock-university-tenant",
       userId: healthSciencesOccTherapyId,
       catalogYear: "2024-2025",
       currentProgramId: null,
@@ -5323,7 +5372,8 @@ export class MemStorage implements IStorage {
       gpa: "3.81", // Excellent SLP program candidate
       createdAt: new Date(),
       updatedAt: new Date(),
-      tenantId: "default-tenant",
+      // SECURITY: Mock data should use a non-production tenant ID
+      tenantId: "mock-university-tenant",
       userId: healthSciencesCommunicationId,
       catalogYear: "2024-2025",
       currentProgramId: null,
@@ -5351,7 +5401,8 @@ export class MemStorage implements IStorage {
       gpa: "2.85", // Working toward 3.0 GPA for Step 1 admission
       createdAt: new Date(),
       updatedAt: new Date(),
-      tenantId: "default-tenant",
+      // SECURITY: Mock data should use a non-production tenant ID
+      tenantId: "mock-university-tenant",
       userId: preAdmissionEarlyChildhoodId,
       catalogYear: "2024-2025",
       currentProgramId: null,
@@ -5377,7 +5428,8 @@ export class MemStorage implements IStorage {
       gpa: "3.42", // Strong student admitted to program
       createdAt: new Date(),
       updatedAt: new Date(),
-      tenantId: "default-tenant",
+      // SECURITY: Mock data should use a non-production tenant ID
+      tenantId: "mock-university-tenant",
       userId: postAdmissionMiddleLevelId,
       catalogYear: "2024-2025",
       currentProgramId: null,
@@ -5403,7 +5455,8 @@ export class MemStorage implements IStorage {
       gpa: "3.67", // Excellent student teacher
       createdAt: new Date(),
       updatedAt: new Date(),
-      tenantId: "default-tenant",
+      // SECURITY: Mock data should use a non-production tenant ID
+      tenantId: "mock-university-tenant",
       userId: studentTeachingMathId,
       catalogYear: "2024-2025",
       currentProgramId: null,
@@ -5429,7 +5482,8 @@ export class MemStorage implements IStorage {
       gpa: "3.55", // Strong visual arts and education student
       createdAt: new Date(),
       updatedAt: new Date(),
-      tenantId: "default-tenant",
+      // SECURITY: Mock data should use a non-production tenant ID
+      tenantId: "mock-university-tenant",
       userId: artEducationStudentId,
       catalogYear: "2024-2025",
       currentProgramId: null,
@@ -5455,7 +5509,8 @@ export class MemStorage implements IStorage {
       gpa: "3.73", // Talented musician and educator
       createdAt: new Date(),
       updatedAt: new Date(),
-      tenantId: "default-tenant",
+      // SECURITY: Mock data should use a non-production tenant ID
+      tenantId: "mock-university-tenant",
       userId: musicEducationStudentId,
       catalogYear: "2024-2025",
       currentProgramId: null,
@@ -5481,7 +5536,8 @@ export class MemStorage implements IStorage {
       gpa: "3.61", // Strong special education candidate
       createdAt: new Date(),
       updatedAt: new Date(),
-      tenantId: "default-tenant",
+      // SECURITY: Mock data should use a non-production tenant ID
+      tenantId: "mock-university-tenant",
       userId: specialEducationStudentId,
       catalogYear: "2024-2025",
       currentProgramId: null,
@@ -5527,7 +5583,8 @@ export class MemStorage implements IStorage {
       gpa: "3.48", // Strong science background with education passion
       createdAt: new Date(),
       updatedAt: new Date(),
-      tenantId: "default-tenant",
+      // SECURITY: Mock data should use a non-production tenant ID
+      tenantId: "mock-university-tenant",
       userId: "math-science-edu-001",
       catalogYear: "2024-2025",
       currentProgramId: null,
@@ -5553,7 +5610,8 @@ export class MemStorage implements IStorage {
       gpa: "3.82", // Exceptional writer and future English teacher
       createdAt: new Date(),
       updatedAt: new Date(),
-      tenantId: "default-tenant",
+      // SECURITY: Mock data should use a non-production tenant ID
+      tenantId: "mock-university-tenant",
       userId: englishEducationStudentId,
       catalogYear: "2024-2025",
       currentProgramId: null,
@@ -5579,7 +5637,8 @@ export class MemStorage implements IStorage {
       gpa: "3.56", // Passionate about history and civic engagement
       createdAt: new Date(),
       updatedAt: new Date(),
-      tenantId: "default-tenant",
+      // SECURITY: Mock data should use a non-production tenant ID
+      tenantId: "mock-university-tenant",
       userId: socialStudiesEducationStudentId,
       catalogYear: "2024-2025",
       currentProgramId: null,
@@ -5605,7 +5664,8 @@ export class MemStorage implements IStorage {
       gpa: "3.91", // Experienced teacher pursuing advanced degree
       createdAt: new Date(),
       updatedAt: new Date(),
-      tenantId: "default-tenant",
+      // SECURITY: Mock data should use a non-production tenant ID
+      tenantId: "mock-university-tenant",
       userId: medStudentId,
       catalogYear: "2024-2025",
       currentProgramId: null,
@@ -5631,7 +5691,8 @@ export class MemStorage implements IStorage {
       gpa: "3.71", // Career changer from business to teaching
       createdAt: new Date(),
       updatedAt: new Date(),
-      tenantId: "default-tenant",
+      // SECURITY: Mock data should use a non-production tenant ID
+      tenantId: "mock-university-tenant",
       userId: matStudentId,
       catalogYear: "2024-2025",
       currentProgramId: null,
@@ -5677,7 +5738,8 @@ export class MemStorage implements IStorage {
           practiceHours: 0,
           createdAt: new Date(),
           updatedAt: new Date(),
-          tenantId: "default-tenant",
+          // SECURITY: Mock data should use a non-production tenant ID
+      tenantId: "mock-university-tenant",
           transferInstitution: null,
           enrolledBy: null,
           instructorId: null
@@ -5711,7 +5773,8 @@ export class MemStorage implements IStorage {
           practiceHours: 0,
           createdAt: new Date(),
           updatedAt: new Date(),
-          tenantId: "default-tenant",
+          // SECURITY: Mock data should use a non-production tenant ID
+      tenantId: "mock-university-tenant",
           transferInstitution: null,
           enrolledBy: null,
           instructorId: null
@@ -5756,7 +5819,8 @@ export class MemStorage implements IStorage {
           practiceHours: 0,
           createdAt: new Date(),
           updatedAt: new Date(),
-          tenantId: "default-tenant",
+          // SECURITY: Mock data should use a non-production tenant ID
+      tenantId: "mock-university-tenant",
           transferInstitution: null,
           enrolledBy: null,
           instructorId: null
@@ -10366,7 +10430,8 @@ export class MemStorage implements IStorage {
     const id = randomUUID();
     const auditEntry: TransferCreditAuditTrail = {
       id,
-      tenantId: "default-tenant", // Would be derived from context
+      // SECURITY: Mock data should use a non-production tenant ID
+      tenantId: "mock-university-tenant", // Would be derived from context
       entityType,
       entityId,
       action,

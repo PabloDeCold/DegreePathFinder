@@ -30,6 +30,7 @@ import { useGamification } from "@/hooks/use-gamification";
 import AchievementToast from "@/components/AchievementToast";
 import Celebration from "@/components/Celebration";
 import type { WorksheetAnalysisResult, Achievement } from "@shared/schema";
+import { getAuthContext } from "@/lib/queryClient";
 
 interface WorksheetUploadRequest {
   studentId: string;
@@ -51,12 +52,13 @@ export default function WorksheetUpload() {
   const [celebrationActive, setCelebrationActive] = useState(false);
   const [newAchievements, setNewAchievements] = useState<Achievement[]>([]);
   
-  // Mock student ID for API calls
-  const mockStudentId = "fc376996-defd-419b-8260-1e7bc3db4749";
+  // SECURITY: Use authenticated student ID instead of hardcoded value
+  const authContext = getAuthContext();
+  const studentId = authContext?.studentId || "";
   
   // Use centralized gamification hook
   const { triggerTranscriptUploaded } = useGamification({
-    studentId: mockStudentId,
+    studentId: studentId,
     onAchievementUnlocked: (achievements) => {
       setNewAchievements(achievements);
       setCelebrationActive(true);

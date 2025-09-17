@@ -8,10 +8,12 @@ import { CourseSequencingSection } from "@/components/CourseSequencingSection";
 import { Badge } from "@/components/ui/badge";
 import { Bot, BookOpen, Target, Lightbulb } from "lucide-react";
 import type { Course, StudentEnrollment } from "@shared/schema";
+import { getAuthContext } from "@/lib/queryClient";
 
 export default function Courses() {
-  // Use the same student ID as other pages for consistency
-  const studentId = "fc376996-defd-419b-8260-1e7bc3db4749";
+  // SECURITY: Use authenticated student ID instead of hardcoded value
+  const authContext = getAuthContext();
+  const studentId = authContext?.studentId || "";
 
   // Remove basic courses fetch - CourseTable now handles its own data fetching with advanced search
 

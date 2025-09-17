@@ -183,8 +183,9 @@ export default function Timeline() {
   const [celebrationActive, setCelebrationActive] = useState(false);
   const [newAchievements, setNewAchievements] = useState<Achievement[]>([]);
   
-  // Student ID for API calls
-  const studentId = "fc376996-defd-419b-8260-1e7bc3db4749";
+  // SECURITY: Use authenticated user ID instead of hardcoded value
+  const authContext = getAuthContext();
+  const studentId = authContext?.userId || "";
   
   // Use centralized gamification hook
   const { triggerCourseCompleted, triggerCreditsmilestone, triggerPerfectTerm } = useGamification({

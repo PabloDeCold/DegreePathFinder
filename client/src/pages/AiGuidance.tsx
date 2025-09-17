@@ -5,11 +5,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Bot, Brain, Target, Lightbulb, BookOpen, GraduationCap, TrendingUp, Users, Briefcase, MapPin, DollarSign } from "lucide-react";
-import { queryClient } from "@/lib/queryClient";
+import { queryClient, getAuthContext } from "@/lib/queryClient";
 
 export default function AiGuidancePage() {
-  // Mock student data - in real app this would come from auth context
-  const studentId = "fc376996-defd-419b-8260-1e7bc3db4749";
+  // SECURITY: Use authenticated student ID instead of hardcoded value
+  const authContext = getAuthContext();
+  const studentId = authContext?.studentId || "";
 
   // Fetch student data
   const { data: student } = useQuery({

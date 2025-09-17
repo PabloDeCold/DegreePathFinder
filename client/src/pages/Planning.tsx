@@ -13,7 +13,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Progress } from "@/components/ui/progress";
 import { useGamification } from "@/hooks/use-gamification";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { apiRequest } from "@/lib/queryClient";
+import { apiRequest, getAuthContext } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useStandardizedQuery, useStandardizedMutation, QueryKeys, QueryConfigs } from "@/hooks/use-standardized-query";
 import { LoadingSkeleton, ErrorState, EmptyState } from "@/components/ui/query-states";
@@ -100,8 +100,9 @@ export default function Planning() {
   });
   const [optimizedPlan, setOptimizedPlan] = useState<PlanResult | null>(null);
 
-  // Student ID for API calls
-  const studentId = "fc376996-defd-419b-8260-1e7bc3db4749";
+  // SECURITY: Use authenticated student ID instead of hardcoded value
+  const authContext = getAuthContext();
+  const studentId = authContext?.studentId || "";
   const { toast } = useToast();
   const queryClient = useQueryClient();
 

@@ -38,15 +38,16 @@ function decodeJWTPayload(token: string): any {
 }
 
 // Create mock auth context for development
-function createMockAuthContext(): { userId: string; tenantId: string; role: string } {
+function createMockAuthContext(): { userId: string; tenantId: string; role: string; studentId?: string } {
   return {
     userId: 'dev-user-001',
-    tenantId: 'dev-tenant-001', 
-    role: 'student'
+    tenantId: 'dev-mock-tenant', // Match server mock tenant
+    role: 'student',
+    studentId: 'fc376996-defd-419b-8260-1e7bc3db4749' // Match server mock studentId
   };
 }
 
-export function getAuthContext(): { userId: string; tenantId: string; role: string } | null {
+export function getAuthContext(): { userId: string; tenantId: string; role: string; studentId?: string } | null {
   const token = getAuthToken();
   
   // Handle development mock token
@@ -63,7 +64,8 @@ export function getAuthContext(): { userId: string; tenantId: string; role: stri
   return {
     userId: payload.userId,
     tenantId: payload.tenantId,
-    role: payload.role
+    role: payload.role,
+    studentId: payload.studentId // Include studentId from JWT payload
   };
 }
 

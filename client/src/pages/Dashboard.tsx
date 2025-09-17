@@ -12,18 +12,20 @@ import { LoadingSkeleton, ErrorState, EmptyState } from "@/components/ui/query-s
 import { useStandardizedQuery, QueryKeys, QueryConfigs } from "@/hooks/use-standardized-query";
 import { Trophy, Star, Bot, TrendingUp, Target, Lightbulb } from "lucide-react";
 import type { Student, StudentProgress, StudentGamificationSummary, AchievementWithStatus, Achievement } from "@shared/schema";
+import { getAuthContext } from "@/lib/queryClient";
 
 export default function Dashboard() {
   const [currentView, setCurrentView] = useState<string>("dashboard");
   const [celebrationActive, setCelebrationActive] = useState(false);
   const [newAchievements, setNewAchievements] = useState<Achievement[]>([]);
 
-  // Mock student ID for API calls
-  const mockStudentId = "fc376996-defd-419b-8260-1e7bc3db4749";
+  // SECURITY: Use authenticated student ID instead of hardcoded value
+  const authContext = getAuthContext();
+  const studentId = authContext?.studentId || "";
 
   // Fetch student data for AI context using standardized query
   const studentQuery = useStandardizedQuery<Student>({
-    queryKey: QueryKeys.students(mockStudentId),
+    queryKey: QueryKeys.students(studentId),
     ...QueryConfigs.student,
     showToastOnError: false, // Don't show toast for student data as it's handled by StudentDashboard
     errorTitle: "Failed to load student information"
@@ -31,7 +33,7 @@ export default function Dashboard() {
 
   // Fetch student progress data using standardized query
   const progressQuery = useStandardizedQuery<StudentProgress>({
-    queryKey: QueryKeys.studentProgress(mockStudentId),
+    queryKey: QueryKeys.studentProgress(studentId),
     ...QueryConfigs.progress,
     showToastOnError: false, // Handled by StudentDashboard component
     errorTitle: "Failed to load academic progress"
@@ -39,7 +41,7 @@ export default function Dashboard() {
 
   // Fetch gamification data using standardized query
   const gamificationQuery = useStandardizedQuery<StudentGamificationSummary>({
-    queryKey: QueryKeys.gamification(mockStudentId),
+    queryKey: QueryKeys.gamification(studentId),
     ...QueryConfigs.progress,
     showToastOnError: true,
     errorTitle: "Failed to load gamification data",
@@ -48,7 +50,7 @@ export default function Dashboard() {
 
   // Fetch achievements for the student using standardized query
   const achievementsQuery = useStandardizedQuery<AchievementWithStatus[]>({
-    queryKey: QueryKeys.achievements(mockStudentId),
+    queryKey: QueryKeys.achievements(studentId),
     ...QueryConfigs.progress,
     showToastOnError: true,
     errorTitle: "Failed to load achievements",

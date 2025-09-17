@@ -19,7 +19,7 @@ export interface NavigationProgress {
 // Hook to fetch and calculate student progress
 export function useStudentProgress() {
   const authContext = getAuthContext();
-  const studentId = authContext?.userId;
+  const studentId = authContext?.studentId;
 
   // Fetch student progress data
   const { data: studentProgress, isLoading, error } = useQuery<StudentProgress>({
