@@ -114,6 +114,7 @@ async function requireAuthentication(req: any, res: any, next: any) {
         userId: 'dev-user-001',
         tenantId: 'dev-tenant-001',
         role: 'student' as const,
+        studentId: 'fc376996-defd-419b-8260-1e7bc3db4749', // Required for student role to access own data
         permissions: ['read:own_data', 'read:academic_records', 'write:academic_planning'],
         assignedStudents: ['fc376996-defd-419b-8260-1e7bc3db4749'], // Mock student ID from logs
         isAuthenticated: true,
@@ -194,8 +195,24 @@ async function requireAuthentication(req: any, res: any, next: any) {
 // Enhanced student access authorization middleware
 async function requireStudentAccess(req: any, res: any, next: any) {
   try {
-    const { studentId } = req.params;
+    // Handle both :studentId and :id parameter patterns
+    const studentId = req.params.studentId || req.params.id;
     const authContext = (req as any).authContext;
+    
+    // Debug logging for development
+    if (process.env.NODE_ENV === 'development') {
+      console.log('requireStudentAccess debug:', {
+        url: req.originalUrl,
+        method: req.method,
+        studentId,
+        authContext: authContext ? {
+          userId: authContext.userId,
+          role: authContext.role,
+          tenantId: authContext.tenantId,
+          studentId: authContext.studentId
+        } : null
+      });
+    }
     
     if (!authContext) {
       return res.status(401).json({ 
@@ -214,6 +231,17 @@ async function requireStudentAccess(req: any, res: any, next: any) {
     
     // Check if user can access this student's data
     const canAccess = AuthorizationService.canAccessStudentData(authContext, studentId);
+    
+    // Debug logging for development
+    if (process.env.NODE_ENV === 'development') {
+      console.log('requireStudentAccess canAccess result:', {
+        canAccess,
+        authContextRole: authContext.role,
+        authContextStudentId: authContext.studentId,
+        requestedStudentId: studentId,
+        assignedStudents: authContext.assignedStudents
+      });
+    }
     
     if (!canAccess) {
       return res.status(403).json({ 
