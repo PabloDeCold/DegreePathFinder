@@ -64,97 +64,6 @@ import CourseCard from "@/components/CourseCard";
 import SemesterColumn from "@/components/SemesterColumn";
 import { AiGuidance } from "@/components/AiGuidance";
 
-// Mock data - will be replaced with real API calls
-const mockCourses: Course[] = [
-  {
-    id: "1",
-    tenantId: "default-tenant",
-    courseCode: "BUS101",
-    title: "Introduction to Business",
-    description: "Fundamental concepts of business operations",
-    creditHours: 3,
-    creditValue: "3",
-    creditSystem: "credit_hours",
-    prerequisites: null,
-    corequisites: null,
-    department: "Business",
-    level: "undergraduate",
-    catalogYear: "2024-2025",
-    maxEnrollment: 30,
-    currentEnrollment: 0,
-    waitlistCapacity: 10,
-    currentWaitlist: 0,
-    instructorId: null,
-    scheduleId: null,
-    syllabusUrl: null,
-    isActive: true,
-    effectiveDate: new Date(),
-    expirationDate: null,
-    createdAt: new Date(),
-    updatedAt: new Date()
-  },
-  {
-    id: "2",
-    tenantId: "default-tenant", 
-    courseCode: "ACCT201",
-    title: "Financial Accounting",
-    description: "Basic principles of financial accounting",
-    creditHours: 3,
-    creditValue: "3",
-    creditSystem: "credit_hours",
-    prerequisites: null,
-    corequisites: null,
-    department: "Accounting",
-    level: "undergraduate",
-    catalogYear: "2024-2025",
-    maxEnrollment: 30,
-    currentEnrollment: 0,
-    waitlistCapacity: 10,
-    currentWaitlist: 0,
-    instructorId: null,
-    scheduleId: null,
-    syllabusUrl: null,
-    isActive: true,
-    effectiveDate: new Date(),
-    expirationDate: null,
-    createdAt: new Date(),
-    updatedAt: new Date()
-  },
-  // Create a helper function to generate complete course objects
-  ...[
-    { id: "3", courseCode: "FIN301", title: "Corporate Finance", description: "Financial management and investment decisions", creditHours: 3, prerequisites: ["ACCT201"], department: "Finance" },
-    { id: "4", courseCode: "MKT301", title: "Marketing Principles", description: "Fundamentals of marketing strategy", creditHours: 3, prerequisites: null, department: "Marketing" },
-    { id: "5", courseCode: "MGT401", title: "Strategic Management", description: "Business strategy and competitive analysis", creditHours: 3, prerequisites: ["BUS101", "FIN301"], department: "Management" },
-    { id: "6", courseCode: "ENG101", title: "College Writing", description: "Academic writing and communication skills", creditHours: 3, prerequisites: null, department: "English" },
-    { id: "7", courseCode: "MATH201", title: "Business Statistics", description: "Statistical analysis for business decisions", creditHours: 3, prerequisites: null, department: "Mathematics" },
-    { id: "8", courseCode: "ECON201", title: "Microeconomics", description: "Individual and firm economic behavior", creditHours: 3, prerequisites: null, department: "Economics" }
-  ].map(course => ({
-    ...course,
-    tenantId: "default-tenant",
-    creditValue: course.creditHours.toString(),
-    creditSystem: "credit_hours" as const,
-    corequisites: null,
-    level: "undergraduate" as const,
-    catalogYear: "2024-2025",
-    maxEnrollment: 30,
-    currentEnrollment: 0,
-    waitlistCapacity: 10,
-    currentWaitlist: 0,
-    instructorId: null,
-    scheduleId: null,
-    syllabusUrl: null,
-    clinicalHours: null,
-    labHours: null,
-    practicum: null,
-    courseType: "lecture",
-    specialRequirements: null,
-    isActive: true,
-    effectiveDate: new Date(),
-    expirationDate: null,
-    createdAt: new Date(),
-    updatedAt: new Date()
-  }))
-];
 
 interface PlannedCourse {
   course: Course;
@@ -174,7 +83,6 @@ interface SemesterPlan {
 export default function Planning() {
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedDepartment, setSelectedDepartment] = useState("all");
-  const [availableCourses] = useState<Course[]>(mockCourses);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [celebrationActive, setCelebrationActive] = useState(false);
   const [newAchievements, setNewAchievements] = useState<any[]>([]);
@@ -190,8 +98,8 @@ export default function Planning() {
   });
   const [optimizedPlan, setOptimizedPlan] = useState<PlanResult | null>(null);
 
-  // Mock student ID for API calls
-  const mockStudentId = "fc376996-defd-419b-8260-1e7bc3db4749";
+  // Student ID for API calls
+  const studentId = "fc376996-defd-419b-8260-1e7bc3db4749";
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -199,9 +107,20 @@ export default function Planning() {
   const [selectedCoursesForPlanning, setSelectedCoursesForPlanning] = useState<string[]>([]);
   const [currentAcademicTerm, setCurrentAcademicTerm] = useState("Fall 2024");
 
+  // Fetch course catalog from API
+  const coursesQuery = useQuery({
+    queryKey: ['/api/courses'],
+    staleTime: 300000, // 5 minutes - courses don't change frequently
+  });
+
+  // Fetch student enrollments from API
+  const enrollmentsQuery = useQuery({
+    queryKey: ['/api/students', studentId, 'enrollments'],
+  });
+
   // Use centralized gamification hook
   const { triggerPlanCreated, isPending } = useGamification({
-    studentId: mockStudentId,
+    studentId,
     onAchievementUnlocked: (achievements) => {
       setNewAchievements(achievements);
       setCelebrationActive(true);
@@ -243,7 +162,7 @@ export default function Planning() {
   // Generate optimized plan
   const handleOptimizePlan = () => {
     const request: PlanRequest = {
-      studentId: mockStudentId,
+      studentId,
       scenario: selectedScenario,
       preferences: planningPreferences,
       constraints: {
@@ -275,6 +194,41 @@ export default function Planning() {
     { id: "fall-2027", title: "Fall 2027", year: 2027, season: "Fall", courses: [], maxCredits: 18 },
     { id: "spring-2028", title: "Spring 2028", year: 2028, season: "Spring", courses: [], maxCredits: 18 },
   ]);
+
+  // Show loading state while courses are being fetched
+  if (coursesQuery.isLoading) {
+    return (
+      <div className="container mx-auto p-6">
+        <div className="flex items-center justify-center h-64">
+          <div className="text-center">
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
+            <p className="text-muted-foreground">Loading course catalog...</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Show error state if courses failed to load
+  if (coursesQuery.error) {
+    return (
+      <div className="container mx-auto p-6">
+        <div className="flex items-center justify-center h-64">
+          <div className="text-center">
+            <AlertTriangle className="h-12 w-12 text-destructive mx-auto mb-4" />
+            <p className="text-lg font-semibold mb-2">Failed to load course catalog</p>
+            <p className="text-muted-foreground mb-4">Please check your connection and try again.</p>
+            <Button onClick={() => coursesQuery.refetch()} data-testid="button-retry">
+              Try Again
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Get available courses from API data or fallback to empty array
+  const availableCourses: Course[] = coursesQuery.data as Course[] || [];
 
   // Enhanced sensors for mobile touch interaction
   const sensors = useSensors(
@@ -674,14 +628,13 @@ export default function Planning() {
             </CardHeader>
             <CardContent>
               <AiGuidance
-                studentId={mockStudentId}
+                studentId={studentId}
                 variant="full"
                 initialQuestion="Help me create an optimal academic plan that balances my course load, maintains a strong GPA, and fits my schedule preferences."
                 context={{
                   major: "Business Administration",
                   degreeLevel: "BA",
-                  currentCourses: selectedCoursesForPlanning,
-                  academicTerm: currentAcademicTerm
+                  currentCourses: selectedCoursesForPlanning
                 }}
               />
             </CardContent>
@@ -691,7 +644,7 @@ export default function Planning() {
         {/* Schedule Optimizer Tab */}
         <TabsContent value="schedule" className="space-y-0">
           <ScheduleOptimizer
-            studentId={mockStudentId}
+            studentId={studentId}
             academicTerm={currentAcademicTerm}
             courseIds={selectedCoursesForPlanning}
             onScheduleSelected={(schedule) => {
@@ -705,13 +658,13 @@ export default function Planning() {
 
         {/* GPA Calculator Tab */}
         <TabsContent value="gpa" className="space-y-0">
-          <GpaCalculator studentId={mockStudentId} />
+          <GpaCalculator studentId={studentId} />
         </TabsContent>
 
         {/* Workload Predictor Tab */}
         <TabsContent value="workload" className="space-y-0">
           <WorkloadPredictor
-            studentId={mockStudentId}
+            studentId={studentId}
             courseIds={selectedCoursesForPlanning}
             academicTerm={currentAcademicTerm}
           />
@@ -912,7 +865,7 @@ export default function Planning() {
                   </p>
                   
                   <AiGuidance
-                    studentId={mockStudentId}
+                    studentId={studentId}
                     variant="embedded"
                     initialQuestion="Help me create an optimal course sequence to graduate on time while managing my workload effectively."
                     context={{
@@ -983,7 +936,7 @@ export default function Planning() {
                   </p>
                   
                   <AiGuidance
-                    studentId={mockStudentId}
+                    studentId={studentId}
                     variant="compact"
                     initialQuestion="Analyze my prerequisite requirements and suggest the most efficient path through my degree program."
                     context={{
