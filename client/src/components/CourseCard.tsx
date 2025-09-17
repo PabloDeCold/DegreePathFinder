@@ -122,7 +122,7 @@ export default function CourseCard({
                   <Clock className="h-3 w-3" />
                   {course.creditSystem && course.creditValue ? (
                     <span data-testid={`text-credit-value-${course.courseCode}`}>
-                      {formatCredits(course.creditValue, course.creditSystem)}
+                      {formatCredits(Number(course.creditValue), course.creditSystem)}
                     </span>
                   ) : (
                     <span data-testid={`text-credit-hours-${course.courseCode}`}>
