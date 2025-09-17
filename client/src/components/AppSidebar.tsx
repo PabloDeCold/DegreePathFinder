@@ -98,7 +98,6 @@ const toolsItems = [
     title: "AI Assistant",
     url: "/ai-guidance",
     icon: Bot,
-    badge: "New",
     description: "Get AI-powered guidance",
   },
   {
