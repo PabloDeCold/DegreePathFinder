@@ -2528,9 +2528,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // GET /api/achievements/:studentId - Get student achievements with status
-  app.get("/api/achievements/:studentId", async (req, res) => {
+  app.get("/api/achievements/:studentId", requireAuthentication, async (req, res) => {
     try {
       const { studentId } = req.params;
+      const authContext = (req as any).authContext;
       
       // Security checks
       if (!validateStudentId(studentId)) {
@@ -2541,7 +2542,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(429).json({ error: "Rate limit exceeded. Please try again later." });
       }
       
-      const achievementsWithStatus = await storage.getStudentAchievementsWithStatus(studentId);
+      const achievementsWithStatus = await storage.getStudentAchievementsWithStatus(studentId, authContext);
       res.json(achievementsWithStatus);
     } catch (error) {
       console.error("Error fetching student achievements:", error);

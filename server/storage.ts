@@ -547,7 +547,7 @@ export interface IStorage {
   
   // Student Achievements
   getStudentAchievements(studentId: string): Promise<StudentAchievement[]>;
-  getStudentAchievementsWithStatus(studentId: string): Promise<AchievementWithStatus[]>;
+  getStudentAchievementsWithStatus(studentId: string, authContext: AuthContext): Promise<AchievementWithStatus[]>;
   createStudentAchievement(studentAchievement: InsertStudentAchievement): Promise<StudentAchievement>;
   hasStudentUnlockedAchievement(studentId: string, achievementId: string): Promise<boolean>;
   
@@ -6467,10 +6467,10 @@ export class MemStorage implements IStorage {
     );
   }
 
-  async getStudentAchievementsWithStatus(studentId: string): Promise<AchievementWithStatus[]> {
+  async getStudentAchievementsWithStatus(studentId: string, authContext: AuthContext): Promise<AchievementWithStatus[]> {
     const allAchievements = await this.getAllAchievements();
     const studentAchievements = await this.getStudentAchievements(studentId);
-    const progress = await this.calculateStudentProgress(studentId);
+    const progress = await this.calculateStudentProgress(studentId, authContext);
     
     return allAchievements.map(achievement => {
       const unlocked = studentAchievements.find(sa => sa.achievementId === achievement.id);
