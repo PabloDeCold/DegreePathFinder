@@ -4,7 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Bot, Brain, Target, TrendingUp, Lightbulb, BookOpen, GraduationCap, Users } from "lucide-react";
+import { Bot, Brain, Target, Lightbulb, BookOpen, GraduationCap } from "lucide-react";
 import { queryClient } from "@/lib/queryClient";
 
 export default function AiGuidancePage() {
@@ -100,7 +100,7 @@ export default function AiGuidancePage() {
 
       {/* Main Content */}
       <Tabs defaultValue="chat" className="space-y-6">
-        <TabsList className="grid w-full grid-cols-4">
+        <TabsList className="grid w-full grid-cols-3">
           <TabsTrigger value="chat" className="gap-2" data-testid="tab-chat">
             <Bot className="w-4 h-4" />
             AI Chat
@@ -108,10 +108,6 @@ export default function AiGuidancePage() {
           <TabsTrigger value="courses" className="gap-2" data-testid="tab-courses">
             <Target className="w-4 h-4" />
             Course Recommendations
-          </TabsTrigger>
-          <TabsTrigger value="career" className="gap-2" data-testid="tab-career">
-            <TrendingUp className="w-4 h-4" />
-            Career Insights
           </TabsTrigger>
           <TabsTrigger value="resources" className="gap-2" data-testid="tab-resources">
             <Lightbulb className="w-4 h-4" />
@@ -209,74 +205,6 @@ export default function AiGuidancePage() {
           </Card>
         </TabsContent>
 
-        {/* Career Insights Tab */}
-        <TabsContent value="career" className="space-y-4">
-          <div className="grid grid-cols-1 gap-6">
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Users className="w-5 h-5 text-primary" />
-                  Industry Connections
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-4">
-                  <p className="text-sm text-muted-foreground">
-                    Learn about networking opportunities and industry connections in your field.
-                  </p>
-                  
-                  <AiGuidance 
-                    studentId={studentId}
-                    variant="embedded"
-                    initialQuestion="What professional networks and industry connections should I build for my career?"
-                    context={studentContext}
-                  />
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-
-          {/* Career Planning Help */}
-          <Card>
-            <CardHeader>
-              <CardTitle>Career Development Questions</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                {[
-                  "What skills are most in-demand in my field?",
-                  "How can I build a competitive portfolio?",
-                  "What internships align with my career goals?",
-                  "Which certifications boost my marketability?",
-                  "What's the job outlook for my major?",
-                  "How do I transition between related career paths?"
-                ].map((question, index) => (
-                  <Button
-                    key={index}
-                    variant="outline"
-                    size="sm"
-                    className="h-auto p-3 text-left justify-start text-wrap"
-                    onClick={() => {
-                      // Switch to chat tab and populate question
-                      const chatTab = document.querySelector('[data-testid="tab-chat"]') as HTMLElement;
-                      chatTab?.click();
-                      setTimeout(() => {
-                        const input = document.querySelector('[data-testid="input-ai-chat"]') as HTMLInputElement;
-                        if (input) {
-                          input.value = question;
-                          input.focus();
-                        }
-                      }, 100);
-                    }}
-                    data-testid={`button-career-question-${index}`}
-                  >
-                    {question}
-                  </Button>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-        </TabsContent>
 
         {/* Study Resources Tab */}
         <TabsContent value="resources" className="space-y-4">

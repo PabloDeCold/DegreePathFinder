@@ -427,7 +427,7 @@ export default function Dashboard() {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <Button
               variant="outline"
               size="sm"
@@ -439,20 +439,6 @@ export default function Dashboard() {
               <div>
                 <div className="font-medium text-sm">Course Recommendations</div>
                 <div className="text-xs text-muted-foreground">AI-powered course suggestions</div>
-              </div>
-            </Button>
-            
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => window.location.href = '/ai-guidance?tab=career'}
-              className="h-auto p-4 text-left justify-start gap-3 hover-elevate"
-              data-testid="button-career-insights"
-            >
-              <TrendingUp className="w-5 h-5 text-primary shrink-0" />
-              <div>
-                <div className="font-medium text-sm">Career Insights</div>
-                <div className="text-xs text-muted-foreground">Job market and salary analysis</div>
               </div>
             </Button>
             
