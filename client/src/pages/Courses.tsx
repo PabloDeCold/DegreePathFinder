@@ -3,6 +3,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import CourseTable from "@/components/CourseTable";
 import { AiGuidance } from "@/components/AiGuidance";
+import { SmartRecommendationsSection } from "@/components/SmartRecommendationsSection";
+import { CourseSequencingSection } from "@/components/CourseSequencingSection";
 import { Badge } from "@/components/ui/badge";
 import { Bot, BookOpen, Target, Lightbulb } from "lucide-react";
 import type { Course, StudentEnrollment } from "@shared/schema";
@@ -96,6 +98,9 @@ export default function Courses() {
                 onAddCourse={handleAddCourse}
                 showActions={true}
                 enableAdvancedSearch={true}
+                studentId={studentId}
+                student={student}
+                progress={progress}
               />
             </CardContent>
           </Card>
@@ -104,6 +109,22 @@ export default function Courses() {
         {/* AI Recommendations Tab */}
         <TabsContent value="recommendations" className="space-y-4">
           <div className="grid grid-cols-1 gap-6">
+            {/* Smart Course Recommendations */}
+            <SmartRecommendationsSection 
+              studentId={studentId}
+              student={student}
+              progress={progress}
+              requirements={requirements}
+            />
+            
+            {/* Course Sequencing Intelligence */}
+            <CourseSequencingSection
+              studentId={studentId}
+              student={student}
+              progress={progress}
+              requirements={requirements}
+            />
+            
             {/* Course Planning Help */}
             <Card>
               <CardHeader>

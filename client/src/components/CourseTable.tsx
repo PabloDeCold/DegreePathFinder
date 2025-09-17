@@ -42,6 +42,7 @@ import {
   HoverCardContent,
   HoverCardTrigger,
 } from "@/components/ui/hover-card";
+import { RiskAssessmentIndicator } from "./RiskAssessmentIndicator";
 import {
   Collapsible,
   CollapsibleContent,
@@ -115,6 +116,9 @@ interface CourseTableProps {
   onAddCourse?: (course: Course) => void;
   showActions?: boolean;
   enableAdvancedSearch?: boolean; // New prop to enable/disable advanced features
+  studentId?: string; // For AI risk assessment
+  student?: any; // Student data for AI context
+  progress?: any; // Student progress for AI context
 }
 
 export default function CourseTable({ 
@@ -122,7 +126,10 @@ export default function CourseTable({
   enrollments = [], 
   onAddCourse, 
   showActions = true,
-  enableAdvancedSearch = true
+  enableAdvancedSearch = true,
+  studentId,
+  student,
+  progress
 }: CourseTableProps) {
   const [searchTerm, setSearchTerm] = useState("");
   const [debouncedSearchTerm, setDebouncedSearchTerm] = useState("");
@@ -733,6 +740,7 @@ export default function CourseTable({
                   <TableHead>Level</TableHead>
                   <TableHead>Status</TableHead>
                   {enableAdvancedSearch && <TableHead>Details</TableHead>}
+                  {enableAdvancedSearch && studentId && <TableHead>AI Risk</TableHead>}
                   {showActions && <TableHead>Actions</TableHead>}
                 </TableRow>
               </TableHeader>
@@ -827,6 +835,16 @@ export default function CourseTable({
                           </div>
                         </TableCell>
                       )}
+                      {enableAdvancedSearch && studentId && (
+                        <TableCell>
+                          <RiskAssessmentIndicator
+                            course={course}
+                            studentId={studentId}
+                            student={student}
+                            progress={progress}
+                          />
+                        </TableCell>
+                      )}
                       {showActions && (
                         <TableCell>
                           {!status && onAddCourse && (
@@ -845,7 +863,7 @@ export default function CourseTable({
                       {/* Expanded Content Row */}
                       <CollapsibleContent asChild>
                         <TableRow>
-                          <TableCell colSpan={showActions && enableAdvancedSearch ? 9 : (showActions || enableAdvancedSearch ? 8 : 7)} className="p-0">
+                          <TableCell colSpan={showActions && enableAdvancedSearch && studentId ? 10 : (showActions && enableAdvancedSearch ? 9 : (showActions || enableAdvancedSearch ? 8 : 7))} className="p-0">
                             <div className="bg-muted/30 border-t">
                               <div className="p-6 space-y-6">
                                 {/* Course Details Grid */}

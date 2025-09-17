@@ -524,6 +524,488 @@ Focus on providing accurate, current information from authoritative academic and
     const eduMatch = content.match(/education.*?requirements?.*?:([^.]+)/i);
     return eduMatch ? eduMatch[1].trim() : "Education requirement information not available";
   }
+
+  // =============================================================================
+  // ENHANCED AI COURSE RECOMMENDATION SERVICES
+  // =============================================================================
+
+  // Enhanced course recommendations with risk assessment
+  async getSmartCourseRecommendations(
+    request: SmartCourseRecommendationsRequest,
+    context: {
+      tenantId: string;
+      userId: string;
+      userRole: string;
+      userEmail: string;
+      ipAddress: string;
+      sessionId?: string;
+    }
+  ): Promise<SmartCourseRecommendation[]> {
+    const requestId = randomUUID();
+    const startTime = Date.now();
+    
+    try {
+      // 1. FERPA Consent Verification
+      const consentCheck = await StudentConsentService.checkConsent(
+        context.tenantId,
+        request.studentId,
+        'ai_processing',
+        'smart_course_recommendations',
+        ['perplexity']
+      );
+      
+      if (!consentCheck.hasConsent) {
+        throw new Error(`AI processing consent required: ${consentCheck.reason}`);
+      }
+      
+      // 2. Data Minimization and PII Redaction
+      const { sanitizedData } = await StudentConsentService.prepareDataForAiProcessing(
+        request.context,
+        {
+          consentType: 'ai_processing',
+          purpose: 'smart_course_recommendations',
+          allowedServices: ['perplexity']
+        }
+      );
+
+      const systemPrompt = `You are an advanced academic advisor with AI-powered analytics capabilities. Analyze student data to provide intelligent course recommendations with risk assessment and success prediction.
+
+Your recommendations should include:
+1. Course suggestions based on degree requirements and academic progress
+2. Success probability analysis (0-100%)
+3. Risk level assessment (low/medium/high)
+4. Difficulty scoring (1-10 scale) 
+5. Workload estimates and study time requirements
+6. Preparation advice and prerequisites analysis
+7. Optimal semester timing for each course
+
+Use data-driven insights, prerequisite mapping, and academic performance patterns to make recommendations.`;
+
+      const userPrompt = `Analyze this student profile and provide intelligent course recommendations:
+
+Student Context:
+- Major: ${sanitizedData.major}
+- Degree Level: ${sanitizedData.degreeLevel}
+- Completed Courses: ${sanitizedData.completedCourses?.length || 0} courses
+- Current GPA: ${sanitizedData.gpa || 'Not provided'}
+- Remaining Requirements: ${sanitizedData.remainingRequirements?.length || 0} courses needed
+- Preferred Semester: ${sanitizedData.preferredSemester || 'Next available'}
+- Max Recommendations: ${sanitizedData.maxCourses || 6}
+
+Please provide ${sanitizedData.maxCourses || 6} intelligent course recommendations in JSON format:
+{
+  "recommendations": [
+    {
+      "courseCode": "Course code (e.g., BUS301)",
+      "courseName": "Full course title",
+      "reason": "Detailed explanation for recommendation",
+      "priority": "high/medium/low",
+      "prerequisites": ["List of prerequisite courses"],
+      "careerRelevance": "How this course advances career goals",
+      "difficulty": "Overall difficulty description",
+      "citations": ["Source references"],
+      "successProbability": 85,
+      "riskLevel": "low/medium/high",
+      "difficultyScore": 6,
+      "workloadEstimate": "light/moderate/heavy",
+      "preparationAdvice": ["Study tips and preparation suggestions"],
+      "studyTimeEstimate": 8,
+      "optimalSemester": "Fall 2024",
+      "alternativeCourses": ["Alternative course codes"]
+    }
+  ]
+}
+
+Focus on courses that:
+- Fulfill remaining degree requirements
+- Build on completed coursework progressively
+- Balance academic challenge with success probability
+- Consider prerequisite completion and academic readiness
+- Optimize for career goals and skill development`;
+
+      const requestData: PerplexityRequest = {
+        model: "sonar-pro",
+        messages: [
+          { role: "system", content: systemPrompt },
+          { role: "user", content: userPrompt }
+        ],
+        temperature: 0.3,
+        top_p: 0.9,
+        search_recency_filter: "month",
+        return_related_questions: false,
+        max_tokens: 3000
+      };
+
+      const response = await this.makeRequest(requestData);
+      const content = response.choices[0]?.message?.content || "";
+      
+      // Parse JSON response
+      let parsed;
+      try {
+        parsed = JSON.parse(content);
+      } catch (error) {
+        // Fallback: extract JSON from response if wrapped in text
+        const jsonMatch = content.match(/\{[\s\S]*\}/);
+        if (jsonMatch) {
+          parsed = JSON.parse(jsonMatch[0]);
+        } else {
+          throw new Error("Failed to parse AI response as JSON");
+        }
+      }
+
+      const recommendations = parsed.recommendations || [];
+      
+      const endTime = Date.now();
+      const processingDuration = endTime - startTime;
+      
+      // 3. Log AI Data Processing
+      await FerpaAuditService.logAiDataProcessing({
+        tenantId: context.tenantId,
+        studentId: request.studentId,
+        userId: context.userId,
+        aiService: 'perplexity',
+        processingPurpose: 'smart_course_recommendations',
+        dataTypes: ['academic_progress', 'course_requirements', 'gpa'],
+        requestId,
+        ipAddress: context.ipAddress,
+        processingDurationMs: processingDuration,
+        success: true,
+        serviceEndpoint: PERPLEXITY_API_URL,
+        piiRedacted: true
+      });
+
+      return recommendations;
+      
+    } catch (error) {
+      const endTime = Date.now();
+      const processingDuration = endTime - startTime;
+      
+      // Log failed AI processing
+      await FerpaAuditService.logAiDataProcessing({
+        tenantId: context.tenantId,
+        studentId: request.studentId,
+        userId: context.userId,
+        aiService: 'perplexity',
+        processingPurpose: 'smart_course_recommendations',
+        dataTypes: ['academic_progress'],
+        requestId,
+        ipAddress: context.ipAddress,
+        processingDurationMs: processingDuration,
+        success: false,
+        errorMessage: error instanceof Error ? error.message : 'Unknown error',
+        serviceEndpoint: PERPLEXITY_API_URL,
+        piiRedacted: true
+      }).catch(console.error);
+      
+      console.error("Error getting smart course recommendations:", error);
+      throw new Error(`Failed to get smart course recommendations: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    }
+  }
+
+  // Generate optimal course sequence plan
+  async generateCourseSequence(
+    request: CourseSequenceRequest,
+    context: {
+      tenantId: string;
+      userId: string;
+      userRole: string;
+      userEmail: string;
+      ipAddress: string;
+      sessionId?: string;
+    }
+  ): Promise<CourseSequencePlan> {
+    const requestId = randomUUID();
+    const startTime = Date.now();
+    
+    try {
+      // FERPA Consent Verification
+      const consentCheck = await StudentConsentService.checkConsent(
+        context.tenantId,
+        request.studentId,
+        'ai_processing',
+        'course_sequence_planning',
+        ['perplexity']
+      );
+      
+      if (!consentCheck.hasConsent) {
+        throw new Error(`AI processing consent required: ${consentCheck.reason}`);
+      }
+
+      // Data sanitization
+      const { sanitizedData } = await StudentConsentService.prepareDataForAiProcessing(
+        request.context,
+        {
+          consentType: 'ai_processing',
+          purpose: 'course_sequence_planning',
+          allowedServices: ['perplexity']
+        }
+      );
+
+      const systemPrompt = `You are an AI academic advisor specializing in optimal course sequencing and degree path planning. Create intelligent semester-by-semester course plans that optimize for:
+
+1. Prerequisite dependencies and logical progression
+2. Balanced workloads and difficulty distribution
+3. Credit hour optimization per semester
+4. Career preparation and skill building
+5. Graduation timeline efficiency
+
+Provide detailed semester planning with rationale for course placement and timing.`;
+
+      const userPrompt = `Create an optimal course sequence plan for this student:
+
+Student Profile:
+- Major: ${sanitizedData.major}
+- Degree Level: ${sanitizedData.degreeLevel}
+- Completed Courses: ${sanitizedData.completedCourses?.join(', ') || 'None specified'}
+- Remaining Courses: ${sanitizedData.remainingCourses?.join(', ') || 'To be determined'}
+- Target Graduation: ${sanitizedData.targetGraduation || 'ASAP'}
+- Max Credits per Semester: ${sanitizedData.maxCreditsPerSemester || 18}
+- Min Credits per Semester: ${sanitizedData.minCreditsPerSemester || 12}
+- Preferred Schedule: ${sanitizedData.preferredSchedule || 'standard'}
+
+Provide a comprehensive course sequence plan in JSON format:
+{
+  "studentId": "${request.studentId}",
+  "totalSemesters": 6,
+  "estimatedGraduation": "Spring 2026",
+  "semesters": [
+    {
+      "id": "fall-2024",
+      "term": "Fall 2024", 
+      "year": 2024,
+      "season": "fall",
+      "courses": [
+        {
+          "courseCode": "BUS301",
+          "courseName": "Business Management",
+          "credits": 3,
+          "difficultyScore": 6,
+          "isRequired": true,
+          "requirementCategory": "Core",
+          "prerequisites": ["BUS101"],
+          "reason": "Essential foundation course for business concentration"
+        }
+      ],
+      "totalCredits": 15,
+      "difficultyScore": 6.5,
+      "workloadBalance": "balanced",
+      "notes": ["Good mix of core and elective courses"]
+    }
+  ],
+  "recommendations": ["Strategic planning suggestions"],
+  "warnings": ["Potential issues to watch"],
+  "totalCredits": 120,
+  "averageCreditLoad": 15
+}
+
+Focus on creating a realistic, achievable plan that balances academic rigor with student success.`;
+
+      const requestData: PerplexityRequest = {
+        model: "sonar-pro",
+        messages: [
+          { role: "system", content: systemPrompt },
+          { role: "user", content: userPrompt }
+        ],
+        temperature: 0.2,
+        top_p: 0.8,
+        max_tokens: 4000
+      };
+
+      const response = await this.makeRequest(requestData);
+      const content = response.choices[0]?.message?.content || "";
+      
+      // Parse JSON response
+      let sequencePlan;
+      try {
+        sequencePlan = JSON.parse(content);
+      } catch (error) {
+        const jsonMatch = content.match(/\{[\s\S]*\}/);
+        if (jsonMatch) {
+          sequencePlan = JSON.parse(jsonMatch[0]);
+        } else {
+          throw new Error("Failed to parse course sequence response as JSON");
+        }
+      }
+
+      const endTime = Date.now();
+      const processingDuration = endTime - startTime;
+      
+      await FerpaAuditService.logAiDataProcessing({
+        tenantId: context.tenantId,
+        studentId: request.studentId,
+        userId: context.userId,
+        aiService: 'perplexity',
+        processingPurpose: 'course_sequence_planning',
+        dataTypes: ['academic_progress', 'degree_requirements'],
+        requestId,
+        ipAddress: context.ipAddress,
+        processingDurationMs: processingDuration,
+        success: true,
+        serviceEndpoint: PERPLEXITY_API_URL,
+        piiRedacted: true
+      });
+
+      return sequencePlan as CourseSequencePlan;
+      
+    } catch (error) {
+      console.error("Error generating course sequence:", error);
+      throw new Error(`Failed to generate course sequence: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    }
+  }
+
+  // Course risk assessment for individual courses
+  async getCourseRiskAssessment(
+    request: CourseRiskAssessmentRequest,
+    context: {
+      tenantId: string;
+      userId: string;
+      userRole: string;
+      userEmail: string;
+      ipAddress: string;
+      sessionId?: string;
+    }
+  ): Promise<CourseRiskAssessment> {
+    const requestId = randomUUID();
+    const startTime = Date.now();
+    
+    try {
+      // FERPA Consent Verification
+      const consentCheck = await StudentConsentService.checkConsent(
+        context.tenantId,
+        request.studentId,
+        'ai_processing',
+        'course_risk_assessment',
+        ['perplexity']
+      );
+      
+      if (!consentCheck.hasConsent) {
+        throw new Error(`AI processing consent required: ${consentCheck.reason}`);
+      }
+
+      const { sanitizedData } = await StudentConsentService.prepareDataForAiProcessing(
+        {
+          ...request.context,
+          courseId: request.courseId
+        },
+        {
+          consentType: 'ai_processing',
+          purpose: 'course_risk_assessment',
+          allowedServices: ['perplexity']
+        }
+      );
+
+      const systemPrompt = `You are an AI academic success analyst specializing in predictive course performance assessment. Analyze student readiness and predict success probability for specific courses based on:
+
+1. Academic preparation and prerequisite completion
+2. GPA trends and academic performance patterns
+3. Course difficulty and historical success rates
+4. Study habits and time commitment capabilities
+5. Prerequisite knowledge strength and gaps
+
+Provide detailed risk assessment with specific, actionable recommendations.`;
+
+      const userPrompt = `Assess the academic risk for this student taking a specific course:
+
+Student Profile:
+- Current GPA: ${sanitizedData.gpa || 'Not provided'}
+- Completed Courses: ${sanitizedData.completedCourses?.join(', ') || 'None specified'}
+- Major: ${sanitizedData.major || 'Not specified'}
+- Study Hours per Week: ${sanitizedData.studyHoursPerWeek || 'Not specified'}
+
+Course Assessment Request:
+- Course ID: ${request.courseId}
+- Target Course: [To be analyzed]
+
+Provide a comprehensive risk assessment in JSON format:
+{
+  "courseCode": "Course code",
+  "studentId": "${request.studentId}",
+  "successProbability": 78,
+  "riskLevel": "medium",
+  "riskFactors": [
+    {
+      "factor": "Insufficient prerequisite knowledge",
+      "impact": "high",
+      "description": "Missing key foundational concepts",
+      "weight": 0.4
+    }
+  ],
+  "mitigationStrategies": [
+    "Complete prerequisite review in calculus",
+    "Attend office hours regularly",
+    "Form study groups with classmates"
+  ],
+  "studyRecommendations": [
+    "Allocate 10-12 hours per week for coursework",
+    "Use active learning techniques for complex topics",
+    "Seek tutoring support for challenging areas"
+  ],
+  "timeCommitment": 10,
+  "similarCoursesPerformance": {
+    "averageGrade": "B+",
+    "completionRate": 0.87
+  },
+  "prerequisites": {
+    "completed": ["MATH101", "PHYS201"],
+    "missing": ["CHEM301"],
+    "weak": ["MATH201"]
+  }
+}
+
+Focus on actionable insights and specific preparation strategies to maximize student success.`;
+
+      const requestData: PerplexityRequest = {
+        model: "sonar-pro",
+        messages: [
+          { role: "system", content: systemPrompt },
+          { role: "user", content: userPrompt }
+        ],
+        temperature: 0.1,
+        top_p: 0.8,
+        max_tokens: 2000
+      };
+
+      const response = await this.makeRequest(requestData);
+      const content = response.choices[0]?.message?.content || "";
+      
+      // Parse JSON response
+      let riskAssessment;
+      try {
+        riskAssessment = JSON.parse(content);
+      } catch (error) {
+        const jsonMatch = content.match(/\{[\s\S]*\}/);
+        if (jsonMatch) {
+          riskAssessment = JSON.parse(jsonMatch[0]);
+        } else {
+          throw new Error("Failed to parse risk assessment response as JSON");
+        }
+      }
+
+      const endTime = Date.now();
+      const processingDuration = endTime - startTime;
+      
+      await FerpaAuditService.logAiDataProcessing({
+        tenantId: context.tenantId,
+        studentId: request.studentId,
+        userId: context.userId,
+        aiService: 'perplexity',
+        processingPurpose: 'course_risk_assessment',
+        dataTypes: ['academic_performance', 'course_history'],
+        requestId,
+        ipAddress: context.ipAddress,
+        processingDurationMs: processingDuration,
+        success: true,
+        serviceEndpoint: PERPLEXITY_API_URL,
+        piiRedacted: true
+      });
+
+      return riskAssessment as CourseRiskAssessment;
+      
+    } catch (error) {
+      console.error("Error getting course risk assessment:", error);
+      throw new Error(`Failed to get course risk assessment: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    }
+  }
 }
 
 // Export singleton instance

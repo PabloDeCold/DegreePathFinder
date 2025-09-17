@@ -1956,6 +1956,54 @@ export const academicResearchRequestSchema = z.object({
 
 export type AcademicResearchRequest = z.infer<typeof academicResearchRequestSchema>;
 
+// Smart course recommendations request schema
+export const smartCourseRecommendationsRequestSchema = z.object({
+  studentId: z.string(),
+  context: z.object({
+    major: z.string(),
+    degreeLevel: z.string(),
+    completedCourses: z.array(z.string()).optional(),
+    currentCourses: z.array(z.string()).optional(),
+    gpa: z.number().optional(),
+    remainingRequirements: z.array(z.string()).optional(),
+    preferredSemester: z.string().optional(), // "Fall 2024", "Spring 2025"
+    maxCourses: z.number().default(6), // limit recommendations
+  }),
+});
+
+export type SmartCourseRecommendationsRequest = z.infer<typeof smartCourseRecommendationsRequestSchema>;
+
+// Course sequence plan request schema
+export const courseSequenceRequestSchema = z.object({
+  studentId: z.string(),
+  context: z.object({
+    major: z.string(),
+    degreeLevel: z.string(),
+    completedCourses: z.array(z.string()).optional(),
+    remainingCourses: z.array(z.string()).optional(),
+    targetGraduation: z.string().optional(), // "Spring 2028"
+    maxCreditsPerSemester: z.number().default(18),
+    minCreditsPerSemester: z.number().default(12),
+    preferredSchedule: z.enum(["accelerated", "standard", "relaxed"]).default("standard"),
+  }),
+});
+
+export type CourseSequenceRequest = z.infer<typeof courseSequenceRequestSchema>;
+
+// Course risk assessment request schema
+export const courseRiskAssessmentRequestSchema = z.object({
+  studentId: z.string(),
+  courseId: z.string(),
+  context: z.object({
+    gpa: z.number().optional(),
+    completedCourses: z.array(z.string()).optional(),
+    major: z.string().optional(),
+    studyHoursPerWeek: z.number().optional(),
+  }),
+});
+
+export type CourseRiskAssessmentRequest = z.infer<typeof courseRiskAssessmentRequestSchema>;
+
 // AI guidance session schema
 export const aiGuidanceSessionSchema = z.object({
   studentId: z.string(),
@@ -1981,6 +2029,81 @@ export interface CourseRecommendation {
   careerRelevance: string;
   difficulty: string;
   citations: string[];
+}
+
+// Enhanced AI course recommendation with risk assessment
+export interface SmartCourseRecommendation extends CourseRecommendation {
+  successProbability: number; // 0-100 percentage
+  riskLevel: "low" | "medium" | "high";
+  difficultyScore: number; // 1-10 scale
+  workloadEstimate: "light" | "moderate" | "heavy";
+  preparationAdvice: string[];
+  studyTimeEstimate: number; // hours per week
+  optimalSemester: string; // "Fall 2024", "Spring 2025", etc.
+  alternativeCourses: string[]; // course codes for alternatives
+}
+
+// Course sequencing plan
+export interface CourseSequencePlan {
+  studentId: string;
+  totalSemesters: number;
+  estimatedGraduation: string;
+  semesters: SequencedSemester[];
+  recommendations: string[];
+  warnings: string[];
+  totalCredits: number;
+  averageCreditLoad: number;
+}
+
+export interface SequencedSemester {
+  id: string;
+  term: string; // "Fall 2024", "Spring 2025"
+  year: number;
+  season: "fall" | "spring" | "summer";
+  courses: SequencedCourse[];
+  totalCredits: number;
+  difficultyScore: number; // 1-10 weighted average
+  workloadBalance: "light" | "balanced" | "heavy";
+  notes: string[];
+}
+
+export interface SequencedCourse {
+  courseCode: string;
+  courseName: string;
+  credits: number;
+  difficultyScore: number;
+  isRequired: boolean;
+  requirementCategory: string; // "Core", "Major", "Elective", etc.
+  prerequisites: string[];
+  reason: string; // why this course is placed in this semester
+}
+
+// Risk assessment for individual courses
+export interface CourseRiskAssessment {
+  courseCode: string;
+  studentId: string;
+  successProbability: number; // 0-100
+  riskLevel: "low" | "medium" | "high";
+  riskFactors: RiskFactor[];
+  mitigationStrategies: string[];
+  studyRecommendations: string[];
+  timeCommitment: number; // estimated hours per week
+  similarCoursesPerformance: {
+    averageGrade: string;
+    completionRate: number;
+  };
+  prerequisites: {
+    completed: string[];
+    missing: string[];
+    weak: string[]; // completed but with low grades
+  };
+}
+
+export interface RiskFactor {
+  factor: string;
+  impact: "low" | "medium" | "high";
+  description: string;
+  weight: number; // 0-1 contribution to overall risk
 }
 
 // Career insight response types

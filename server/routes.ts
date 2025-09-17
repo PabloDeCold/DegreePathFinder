@@ -2537,6 +2537,165 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // POST /api/ai/smart-recommendations - Enhanced course recommendations with risk assessment
+  app.post("/api/ai/smart-recommendations", requireAuthentication, requireStudentAccess, async (req, res) => {
+    try {
+      const authContext = (req as any).authContext;
+      
+      // Validate request
+      const validatedRequest = smartCourseRecommendationsRequestSchema.parse(req.body);
+      
+      // Rate limiting
+      if (!checkRateLimit(`ai-smart-recommendations-${authContext.userId}`, 10, 900000)) {
+        return res.status(429).json({ 
+          error: "Rate limit exceeded", 
+          message: "Too many requests. Please try again in 15 minutes." 
+        });
+      }
+
+      // Get smart recommendations using enhanced AI
+      const recommendations = await perplexityService.getSmartCourseRecommendations(
+        validatedRequest,
+        {
+          tenantId: authContext.tenantId,
+          userId: authContext.userId,
+          userRole: authContext.role,
+          userEmail: authContext.userEmail,
+          ipAddress: req.ip || 'unknown',
+          sessionId: req.sessionID
+        }
+      );
+
+      res.json({
+        success: true,
+        recommendations,
+        requestId: randomUUID()
+      });
+    } catch (error) {
+      if (error instanceof ZodError) {
+        return res.status(400).json({
+          error: "Validation failed",
+          details: error.errors.map(e => ({ 
+            field: e.path.join('.'), 
+            message: e.message 
+          }))
+        });
+      }
+      
+      console.error("Error getting smart course recommendations:", error);
+      res.status(500).json({ 
+        error: "AI service error", 
+        message: error instanceof Error ? error.message : 'Unknown error' 
+      });
+    }
+  });
+
+  // POST /api/ai/course-sequence - Generate optimal course sequencing plan
+  app.post("/api/ai/course-sequence", requireAuthentication, requireStudentAccess, async (req, res) => {
+    try {
+      const authContext = (req as any).authContext;
+      
+      // Validate request
+      const validatedRequest = courseSequenceRequestSchema.parse(req.body);
+      
+      // Rate limiting for sequence planning
+      if (!checkRateLimit(`ai-course-sequence-${authContext.userId}`, 5, 900000)) {
+        return res.status(429).json({ 
+          error: "Rate limit exceeded", 
+          message: "Course sequencing is computationally intensive. Please try again in 15 minutes." 
+        });
+      }
+
+      // Generate course sequence using AI planning
+      const sequencePlan = await perplexityService.generateCourseSequence(
+        validatedRequest,
+        {
+          tenantId: authContext.tenantId,
+          userId: authContext.userId,
+          userRole: authContext.role,
+          userEmail: authContext.userEmail,
+          ipAddress: req.ip || 'unknown',
+          sessionId: req.sessionID
+        }
+      );
+
+      res.json({
+        success: true,
+        sequencePlan,
+        requestId: randomUUID()
+      });
+    } catch (error) {
+      if (error instanceof ZodError) {
+        return res.status(400).json({
+          error: "Validation failed",
+          details: error.errors.map(e => ({ 
+            field: e.path.join('.'), 
+            message: e.message 
+          }))
+        });
+      }
+      
+      console.error("Error generating course sequence:", error);
+      res.status(500).json({ 
+        error: "AI service error", 
+        message: error instanceof Error ? error.message : 'Unknown error' 
+      });
+    }
+  });
+
+  // POST /api/ai/risk-assessment - Assess student's risk for specific courses
+  app.post("/api/ai/risk-assessment", requireAuthentication, requireStudentAccess, async (req, res) => {
+    try {
+      const authContext = (req as any).authContext;
+      
+      // Validate request
+      const validatedRequest = courseRiskAssessmentRequestSchema.parse(req.body);
+      
+      // Rate limiting for risk assessment
+      if (!checkRateLimit(`ai-risk-assessment-${authContext.userId}`, 15, 900000)) {
+        return res.status(429).json({ 
+          error: "Rate limit exceeded", 
+          message: "Too many risk assessment requests. Please try again in 15 minutes." 
+        });
+      }
+
+      // Get risk assessment using AI analysis
+      const riskAssessment = await perplexityService.getCourseRiskAssessment(
+        validatedRequest,
+        {
+          tenantId: authContext.tenantId,
+          userId: authContext.userId,
+          userRole: authContext.role,
+          userEmail: authContext.userEmail,
+          ipAddress: req.ip || 'unknown',
+          sessionId: req.sessionID
+        }
+      );
+
+      res.json({
+        success: true,
+        riskAssessment,
+        requestId: randomUUID()
+      });
+    } catch (error) {
+      if (error instanceof ZodError) {
+        return res.status(400).json({
+          error: "Validation failed",
+          details: error.errors.map(e => ({ 
+            field: e.path.join('.'), 
+            message: e.message 
+          }))
+        });
+      }
+      
+      console.error("Error getting course risk assessment:", error);
+      res.status(500).json({ 
+        error: "AI service error", 
+        message: error instanceof Error ? error.message : 'Unknown error' 
+      });
+    }
+  });
+
   // ===================================
   // FERPA STUDENT RIGHTS API ROUTES
   // ===================================
