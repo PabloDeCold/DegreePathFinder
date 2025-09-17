@@ -182,7 +182,20 @@ import {
   type WhatIfScenarioResult,
   type WorkloadPredictionRequest,
   type WorkloadPredictionResult,
-  type PlanningDashboardSummary
+  type PlanningDashboardSummary,
+  // Collaborative Learning types
+  type InstructorRating,
+  type InsertInstructorRating,
+  type StudyGroup,
+  type InsertStudyGroup,
+  type StudyGroupMember,
+  type InsertStudyGroupMember,
+  type StudySession,
+  type InsertStudySession,
+  type StudySessionAttendance,
+  type InsertStudySessionAttendance,
+  type ReviewInteraction,
+  type InsertReviewInteraction
 } from "@shared/schema";
 import type { ParsedWorksheetData } from "./worksheetParsers";
 import { 
@@ -271,6 +284,133 @@ export interface IStorage {
     recommendationRating: number;
     totalReviews: number;
   }>;
+  
+  // Course Aggregates - Unified data for collaborative features display
+  getCourseAggregates(courseId: string): Promise<{
+    courseId: string;
+    avgRating: number;
+    ratingCount: number;
+    reviewCount: number;
+    studyGroupCount: number;
+    avgDifficulty: number;
+  }>;
+  
+  // =============================================================================
+  // COLLABORATIVE LEARNING STORAGE METHODS - NEW COLLABORATIVE FEATURES
+  // =============================================================================
+  
+  // Instructor Ratings
+  getInstructorRating(id: string): Promise<InstructorRating | undefined>;
+  getInstructorRatingsByInstructor(instructorId: string): Promise<InstructorRating[]>;
+  getInstructorRatingsByStudent(studentId: string): Promise<InstructorRating[]>;
+  getInstructorRatingsByCourse(courseId: string): Promise<InstructorRating[]>;
+  createInstructorRating(rating: InsertInstructorRating): Promise<InstructorRating>;
+  updateInstructorRating(id: string, rating: Partial<InsertInstructorRating>): Promise<InstructorRating | undefined>;
+  moderateInstructorRating(ratingId: string, moderatedBy: string, approved: boolean, notes?: string): Promise<InstructorRating | undefined>;
+  getInstructorAverageRatings(instructorId: string): Promise<{
+    overallTeachingRating: number;
+    clarityRating: number;
+    organizationRating: number;
+    availabilityRating: number;
+    fairnessRating: number;
+    engagementRating: number;
+    totalRatings: number;
+  }>;
+  
+  // Study Groups
+  getStudyGroup(id: string): Promise<StudyGroup | undefined>;
+  getStudyGroupsByStudent(studentId: string): Promise<StudyGroup[]>;
+  getStudyGroupsByCourse(courseId: string): Promise<StudyGroup[]>;
+  getStudyGroupsByTerm(semester: string, year: number): Promise<StudyGroup[]>;
+  getPublicStudyGroups(courseId?: string): Promise<StudyGroup[]>;
+  searchStudyGroups(filters: {
+    courseId?: string;
+    studyStyle?: string[];
+    targetGrades?: string[];
+    meetingFrequency?: string;
+    isPublic?: boolean;
+    hasOpenSpots?: boolean;
+    semester?: string;
+    year?: number;
+  }): Promise<StudyGroup[]>;
+  createStudyGroup(group: InsertStudyGroup): Promise<StudyGroup>;
+  updateStudyGroup(id: string, group: Partial<InsertStudyGroup>): Promise<StudyGroup | undefined>;
+  deleteStudyGroup(id: string): Promise<boolean>;
+  
+  // Study Group Members
+  getStudyGroupMember(id: string): Promise<StudyGroupMember | undefined>;
+  getStudyGroupMembers(groupId: string): Promise<StudyGroupMember[]>;
+  getStudentStudyGroupMemberships(studentId: string): Promise<StudyGroupMember[]>;
+  createStudyGroupMember(member: InsertStudyGroupMember): Promise<StudyGroupMember>;
+  updateStudyGroupMember(id: string, member: Partial<InsertStudyGroupMember>): Promise<StudyGroupMember | undefined>;
+  removeStudyGroupMember(groupId: string, studentId: string): Promise<boolean>;
+  joinStudyGroup(groupId: string, studentId: string, preferences?: Partial<InsertStudyGroupMember>): Promise<StudyGroupMember>;
+  leaveStudyGroup(groupId: string, studentId: string): Promise<boolean>;
+  approveStudyGroupMember(groupId: string, studentId: string, approvedBy: string): Promise<StudyGroupMember | undefined>;
+  getStudyGroupCompatibility(studentId: string, groupId: string): Promise<{
+    compatibilityScore: number;
+    matchingFactors: string[];
+    potentialIssues: string[];
+    recommendation: 'highly_recommended' | 'recommended' | 'neutral' | 'not_recommended';
+  }>;
+  
+  // Study Sessions
+  getStudySession(id: string): Promise<StudySession | undefined>;
+  getStudySessionsByGroup(groupId: string): Promise<StudySession[]>;
+  getStudySessionsByStudent(studentId: string): Promise<StudySession[]>;
+  getUpcomingStudySessions(studentId?: string): Promise<StudySession[]>;
+  createStudySession(session: InsertStudySession): Promise<StudySession>;
+  updateStudySession(id: string, session: Partial<InsertStudySession>): Promise<StudySession | undefined>;
+  cancelStudySession(id: string, canceledBy: string, reason?: string): Promise<StudySession | undefined>;
+  deleteStudySession(id: string): Promise<boolean>;
+  
+  // Study Session Attendance
+  getStudySessionAttendance(id: string): Promise<StudySessionAttendance | undefined>;
+  getStudySessionAttendees(sessionId: string): Promise<StudySessionAttendance[]>;
+  getStudentAttendanceHistory(studentId: string): Promise<StudySessionAttendance[]>;
+  createStudySessionAttendance(attendance: InsertStudySessionAttendance): Promise<StudySessionAttendance>;
+  updateStudySessionAttendance(id: string, attendance: Partial<InsertStudySessionAttendance>): Promise<StudySessionAttendance | undefined>;
+  rsvpToStudySession(sessionId: string, studentId: string, rsvpStatus: 'yes' | 'no' | 'maybe'): Promise<StudySessionAttendance>;
+  markSessionAttendance(sessionId: string, studentId: string, attended: boolean, participationLevel?: number): Promise<StudySessionAttendance>;
+  
+  // Review Interactions (for both course reviews and instructor ratings)
+  getReviewInteraction(id: string): Promise<ReviewInteraction | undefined>;
+  getReviewInteractions(reviewId: string, reviewType: 'course_review' | 'instructor_rating'): Promise<ReviewInteraction[]>;
+  getStudentReviewInteractions(studentId: string): Promise<ReviewInteraction[]>;
+  createReviewInteraction(interaction: InsertReviewInteraction): Promise<ReviewInteraction>;
+  markReviewHelpful(reviewId: string, reviewType: 'course_review' | 'instructor_rating', studentId: string, helpful: boolean): Promise<ReviewInteraction>;
+  reportReview(reviewId: string, reviewType: 'course_review' | 'instructor_rating', studentId: string, reason: string, details?: string): Promise<ReviewInteraction>;
+  getReviewHelpfulnessStats(reviewId: string, reviewType: 'course_review' | 'instructor_rating'): Promise<{
+    helpfulVotes: number;
+    notHelpfulVotes: number;
+    reportCount: number;
+    helpfulnessRatio: number;
+  }>;
+  
+  // Collaborative Analytics & Recommendations
+  getStudyGroupRecommendations(studentId: string, courseId?: string): Promise<Array<{
+    group: StudyGroup;
+    compatibilityScore: number;
+    reasons: string[];
+  }>>;
+  getStudyGroupAnalytics(groupId: string): Promise<{
+    totalSessions: number;
+    averageAttendance: number;
+    sessionEffectiveness: number;
+    memberRetention: number;
+    academicImpact: {
+      averageGradeImprovement: number;
+      participantSuccessRate: number;
+    };
+  }>;
+  getCommunityModerationQueue(): Promise<Array<{
+    id: string;
+    type: 'course_review' | 'instructor_rating' | 'study_group' | 'study_session';
+    content: string;
+    reportCount: number;
+    flaggedReason: string;
+    createdAt: string;
+  }>>;
   
   // Prerequisite Edges
   getPrerequisiteEdge(id: string): Promise<PrerequisiteEdge | undefined>;
@@ -848,6 +988,14 @@ export class MemStorage implements IStorage {
   private courseStatistics: Map<string, CourseStatistics>;
   private courseReviews: Map<string, CourseReview>;
   private prerequisiteEdges: Map<string, PrerequisiteEdge>;
+  
+  // Collaborative Learning Storage Maps
+  private instructorRatings: Map<string, InstructorRating>;
+  private studyGroups: Map<string, StudyGroup>;
+  private studyGroupMembers: Map<string, StudyGroupMember>;
+  private studySessions: Map<string, StudySession>;
+  private studySessionAttendance: Map<string, StudySessionAttendance>;
+  private reviewInteractions: Map<string, ReviewInteraction>;
 
   constructor() {
     this.students = new Map();
@@ -918,6 +1066,14 @@ export class MemStorage implements IStorage {
     this.courseStatistics = new Map();
     this.courseReviews = new Map();
     this.prerequisiteEdges = new Map();
+    
+    // Initialize Collaborative Learning System Maps
+    this.instructorRatings = new Map();
+    this.studyGroups = new Map();
+    this.studyGroupMembers = new Map();
+    this.studySessions = new Map();
+    this.studySessionAttendance = new Map();
+    this.reviewInteractions = new Map();
     
     // Initialize with mock data for business degree requirements
     this.initializeMockData();
@@ -1265,6 +1421,42 @@ export class MemStorage implements IStorage {
     };
     this.courses.set(id, updatedCourse);
     return updatedCourse;
+  }
+
+  // Course Aggregates - Unified data for collaborative features display
+  async getCourseAggregates(courseId: string): Promise<{
+    courseId: string;
+    avgRating: number;
+    ratingCount: number;
+    reviewCount: number;
+    studyGroupCount: number;
+    avgDifficulty: number;
+  }> {
+    // Get course reviews
+    const reviews = Array.from(this.courseReviews.values())
+      .filter(review => review.courseId === courseId);
+    
+    // Calculate averages from reviews
+    const reviewCount = reviews.length;
+    const avgRating = reviewCount > 0 
+      ? reviews.reduce((sum, review) => sum + review.overallRating, 0) / reviewCount 
+      : 0;
+    const avgDifficulty = reviewCount > 0
+      ? reviews.reduce((sum, review) => sum + review.difficultyRating, 0) / reviewCount
+      : 0;
+    
+    // Count study groups for this course
+    const studyGroupCount = Array.from(this.studyGroups.values())
+      .filter(group => group.courseId === courseId).length;
+    
+    return {
+      courseId,
+      avgRating: Math.round(avgRating * 10) / 10, // Round to 1 decimal
+      ratingCount: reviewCount, // Same as reviewCount for now
+      reviewCount,
+      studyGroupCount,
+      avgDifficulty: Math.round(avgDifficulty * 10) / 10, // Round to 1 decimal
+    };
   }
 
   // Enhanced Course Queries

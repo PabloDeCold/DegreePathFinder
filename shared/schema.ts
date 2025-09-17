@@ -1081,6 +1081,324 @@ export type StudentAchievement = typeof studentAchievements.$inferSelect;
 export type InsertStudentAchievement = z.infer<typeof insertStudentAchievementSchema>;
 
 // =============================================================================
+// COLLABORATIVE LEARNING SYSTEM TABLES - INSTRUCTOR RATINGS & STUDY GROUPS
+// =============================================================================
+
+// Instructor Ratings - focused on teaching performance across all courses
+export const instructorRatings = pgTable("instructor_ratings", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => institutions.id),
+  instructorId: varchar("instructor_id").notNull().references(() => instructors.id),
+  studentId: varchar("student_id").notNull().references(() => students.id),
+  courseId: varchar("course_id").references(() => courses.id), // Optional - can be general instructor rating
+  sectionId: varchar("section_id").references(() => courseSections.id),
+  
+  // Teaching Quality Ratings
+  overallTeachingRating: integer("overall_teaching_rating").notNull(), // 1-5 stars
+  clarityRating: integer("clarity_rating").notNull(), // How clearly material is explained
+  organizationRating: integer("organization_rating").notNull(), // Course organization and structure
+  availabilityRating: integer("availability_rating").notNull(), // Office hours, responsiveness
+  fairnessRating: integer("fairness_rating").notNull(), // Grading fairness, exam difficulty
+  engagementRating: integer("engagement_rating").notNull(), // Class engagement, enthusiasm
+  
+  // Written Feedback
+  teachingStrengths: text("teaching_strengths"), // What the instructor does well
+  improvementAreas: text("improvement_areas"), // Areas for improvement
+  additionalComments: text("additional_comments"), // General comments
+  
+  // Context Information
+  semesterTaken: text("semester_taken").notNull(),
+  yearTaken: integer("year_taken").notNull(),
+  finalGrade: text("final_grade"), // Final grade received
+  attendanceRate: text("attendance_rate").default("regular"), // regular, occasional, minimal
+  
+  // Rating Metadata
+  isVerifiedEnrollment: boolean("is_verified_enrollment").default(true),
+  helpfulVotes: integer("helpful_votes").default(0),
+  reportCount: integer("report_count").default(0),
+  isAnonymous: boolean("is_anonymous").default(true),
+  
+  // Moderation
+  isApproved: boolean("is_approved").default(true),
+  moderatedBy: varchar("moderated_by").references(() => users.id),
+  moderationNotes: text("moderation_notes"),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => {
+  return {
+    uniqueRatingPerStudentInstructor: unique("unique_rating_per_student_instructor").on(table.studentId, table.instructorId, table.semesterTaken, table.yearTaken),
+  };
+});
+
+// Study Groups - collaborative learning groups formed around specific courses
+export const studyGroups = pgTable("study_groups", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => institutions.id),
+  courseId: varchar("course_id").notNull().references(() => courses.id),
+  createdBy: varchar("created_by").notNull().references(() => students.id),
+  
+  // Group Identity
+  name: text("name").notNull(), // "CS101 Study Squad", "Calculus II Warriors"
+  description: text("description"), // Group purpose and goals
+  
+  // Group Configuration
+  maxMembers: integer("max_members").notNull().default(8),
+  currentMembers: integer("current_members").notNull().default(1),
+  isPublic: boolean("is_public").notNull().default(true), // Public groups can be discovered
+  requiresApproval: boolean("requires_approval").default(false), // Auto-join vs approval required
+  
+  // Meeting Information
+  preferredMeetingTimes: jsonb("preferred_meeting_times").default([]), // Array of day/time preferences
+  meetingLocation: text("meeting_location"), // On-campus location or "Online"
+  meetingFrequency: text("meeting_frequency").default("weekly"), // weekly, biweekly, as_needed
+  
+  // Study Preferences
+  studyStyle: text("study_style").array().default([]), // collaborative, competitive, supportive, intensive
+  targetGrades: text("target_grades").array().default([]), // A, B, pass - goal setting
+  studyTopics: text("study_topics").array().default([]), // Specific areas of focus
+  
+  // Group Status
+  status: text("status").default("active"), // active, inactive, completed, disbanded
+  semester: text("semester").notNull(), // Which semester this group is for
+  year: integer("year").notNull(),
+  
+  // Communication
+  chatRoomId: varchar("chat_room_id"), // Link to chat system if implemented
+  lastActivity: timestamp("last_activity").defaultNow(),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => {
+  return {
+    uniqueGroupNamePerCourse: unique("unique_group_name_per_course").on(table.courseId, table.name, table.semester, table.year),
+  };
+});
+
+// Study Group Members - membership tracking with roles and status
+export const studyGroupMembers = pgTable("study_group_members", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => institutions.id),
+  groupId: varchar("group_id").notNull().references(() => studyGroups.id),
+  studentId: varchar("student_id").notNull().references(() => students.id),
+  
+  // Membership Role
+  role: text("role").notNull().default("member"), // creator, moderator, member
+  
+  // Membership Status
+  status: text("status").notNull().default("active"), // active, inactive, banned, pending_approval
+  invitedBy: varchar("invited_by").references(() => students.id), // Who invited this member
+  
+  // Member Preferences
+  strengths: text("strengths").array().default([]), // Subject areas they're strong in
+  needsHelpWith: text("needs_help_with").array().default([]), // Areas where they need support
+  availableTimes: jsonb("available_times").default([]), // When they can meet
+  canTutor: boolean("can_tutor").default(false), // Willing to help others
+  preferredCommunication: text("preferred_communication").array().default([]), // in_person, online, text, video
+  
+  // Activity Tracking
+  contributionScore: integer("contribution_score").default(0), // Points for participation
+  lastActiveAt: timestamp("last_active_at").defaultNow(),
+  joinedAt: timestamp("joined_at").defaultNow(),
+  leftAt: timestamp("left_at"),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => {
+  return {
+    uniqueMemberPerGroup: unique("unique_member_per_group").on(table.groupId, table.studentId),
+  };
+});
+
+// Study Sessions - scheduled study meetings and events
+export const studySessions = pgTable("study_sessions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => institutions.id),
+  groupId: varchar("group_id").notNull().references(() => studyGroups.id),
+  organizedBy: varchar("organized_by").notNull().references(() => students.id),
+  
+  // Session Details
+  title: text("title").notNull(), // "Midterm Review Session", "Chapter 5 Study Group"
+  description: text("description"),
+  sessionType: text("session_type").default("study"), // study, review, exam_prep, project_work, discussion
+  
+  // Scheduling
+  startTime: timestamp("start_time").notNull(),
+  endTime: timestamp("end_time").notNull(),
+  location: text("location").notNull(), // Room number or "Online"
+  maxAttendees: integer("max_attendees").default(20),
+  
+  // Session Content
+  topics: text("topics").array().default([]), // Topics to cover
+  materials: text("materials").array().default([]), // Required materials/textbooks
+  agenda: text("agenda"), // Session agenda
+  
+  // Status and Coordination
+  status: text("status").default("scheduled"), // scheduled, in_progress, completed, cancelled
+  isRecurring: boolean("is_recurring").default(false),
+  recurringPattern: jsonb("recurring_pattern"), // For recurring sessions
+  
+  // Results
+  attendanceCount: integer("attendance_count").default(0),
+  sessionNotes: text("session_notes"), // Post-session summary
+  effectiveness: integer("effectiveness").default(0), // 1-5 rating from attendees
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Study Session Attendance - tracking who attended which sessions
+export const studySessionAttendance = pgTable("study_session_attendance", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => institutions.id),
+  sessionId: varchar("session_id").notNull().references(() => studySessions.id),
+  studentId: varchar("student_id").notNull().references(() => students.id),
+  
+  // Attendance Details
+  rsvpStatus: text("rsvp_status").default("maybe"), // yes, no, maybe
+  actualAttendance: boolean("actual_attendance").default(false),
+  arrivalTime: timestamp("arrival_time"),
+  departureTime: timestamp("departure_time"),
+  
+  // Participation
+  participationLevel: integer("participation_level").default(3), // 1-5 scale
+  contributionNotes: text("contribution_notes"), // What they contributed
+  helpedOthers: boolean("helped_others").default(false),
+  receivedHelp: boolean("received_help").default(false),
+  
+  // Feedback
+  sessionRating: integer("session_rating"), // 1-5 rating of session effectiveness
+  feedback: text("feedback"), // Comments about the session
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => {
+  return {
+    uniqueAttendanceRecord: unique("unique_attendance_record").on(table.sessionId, table.studentId),
+  };
+});
+
+// Review Interactions - track helpful votes and reports for community moderation
+export const reviewInteractions = pgTable("review_interactions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => institutions.id),
+  reviewId: varchar("review_id").notNull(), // Can be course review or instructor rating
+  reviewType: text("review_type").notNull(), // "course_review" or "instructor_rating"
+  studentId: varchar("student_id").notNull().references(() => students.id),
+  
+  // Interaction Type
+  interactionType: text("interaction_type").notNull(), // helpful, not_helpful, report, flag
+  reportReason: text("report_reason"), // inappropriate, spam, fake, offensive
+  reportDetails: text("report_details"), // Additional details for reports
+  
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => {
+  return {
+    uniqueInteractionPerReview: unique("unique_interaction_per_review").on(table.reviewId, table.studentId, table.interactionType),
+  };
+});
+
+// =============================================================================
+// COLLABORATIVE LEARNING SCHEMAS - INSERT AND SELECT SCHEMAS
+// =============================================================================
+
+// Instructor Rating schemas
+export const insertInstructorRatingSchema = createInsertSchema(instructorRatings).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+  helpfulVotes: true,
+  reportCount: true,
+}).extend({
+  overallTeachingRating: z.number().min(1).max(5),
+  clarityRating: z.number().min(1).max(5),
+  organizationRating: z.number().min(1).max(5),
+  availabilityRating: z.number().min(1).max(5),
+  fairnessRating: z.number().min(1).max(5),
+  engagementRating: z.number().min(1).max(5),
+  teachingStrengths: z.string().min(10).max(1000).optional(),
+  improvementAreas: z.string().min(10).max(1000).optional(),
+  additionalComments: z.string().min(10).max(2000).optional(),
+  finalGrade: z.enum(["A", "B", "C", "D", "F", "W", "I", "P", "NP"]).optional(),
+  attendanceRate: z.enum(["regular", "occasional", "minimal"]).optional(),
+});
+
+// Study Group schemas
+export const insertStudyGroupSchema = createInsertSchema(studyGroups).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+  currentMembers: true,
+  lastActivity: true,
+}).extend({
+  maxMembers: z.number().min(2).max(20).default(8),
+  studyStyle: z.array(z.enum(["collaborative", "competitive", "supportive", "intensive", "casual"])).default([]),
+  targetGrades: z.array(z.enum(["A", "B", "C", "pass"])).default([]),
+  meetingFrequency: z.enum(["daily", "weekly", "biweekly", "monthly", "as_needed"]).default("weekly"),
+  preferredMeetingTimes: z.array(z.object({
+    day: z.enum(["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]),
+    startTime: z.string(),
+    endTime: z.string(),
+  })).default([]),
+});
+
+// Study Group Member schemas
+export const insertStudyGroupMemberSchema = createInsertSchema(studyGroupMembers).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+  joinedAt: true,
+  contributionScore: true,
+  lastActiveAt: true,
+}).extend({
+  role: z.enum(["creator", "moderator", "member"]).default("member"),
+  status: z.enum(["active", "inactive", "banned", "pending_approval"]).default("active"),
+  strengths: z.array(z.string()).default([]),
+  needsHelpWith: z.array(z.string()).default([]),
+  preferredCommunication: z.array(z.enum(["in_person", "online", "text", "video", "email"])).default([]),
+  availableTimes: z.array(z.object({
+    day: z.string(),
+    startTime: z.string(),
+    endTime: z.string(),
+  })).default([]),
+});
+
+// Study Session schemas
+export const insertStudySessionSchema = createInsertSchema(studySessions).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+  attendanceCount: true,
+}).extend({
+  sessionType: z.enum(["study", "review", "exam_prep", "project_work", "discussion", "tutoring"]).default("study"),
+  status: z.enum(["scheduled", "in_progress", "completed", "cancelled"]).default("scheduled"),
+  maxAttendees: z.number().min(2).max(50).default(20),
+  topics: z.array(z.string()).default([]),
+  materials: z.array(z.string()).default([]),
+});
+
+// Study Session Attendance schemas
+export const insertStudySessionAttendanceSchema = createInsertSchema(studySessionAttendance).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+}).extend({
+  rsvpStatus: z.enum(["yes", "no", "maybe"]).default("maybe"),
+  participationLevel: z.number().min(1).max(5).default(3),
+  sessionRating: z.number().min(1).max(5).optional(),
+});
+
+// Review Interaction schemas
+export const insertReviewInteractionSchema = createInsertSchema(reviewInteractions).omit({
+  id: true,
+  createdAt: true,
+}).extend({
+  reviewType: z.enum(["course_review", "instructor_rating"]),
+  interactionType: z.enum(["helpful", "not_helpful", "report", "flag"]),
+  reportReason: z.enum(["inappropriate", "spam", "fake", "offensive", "harassment", "other"]).optional(),
+});
+
+// =============================================================================
 // ADVANCED COURSE CATALOG TYPES - NEW MODELS FOR ENHANCED FEATURES
 // =============================================================================
 
@@ -1103,6 +1421,34 @@ export type InsertCourseReview = z.infer<typeof insertCourseReviewSchema>;
 // Prerequisite Edge types
 export type PrerequisiteEdge = typeof prerequisiteEdges.$inferSelect;
 export type InsertPrerequisiteEdge = z.infer<typeof insertPrerequisiteEdgeSchema>;
+
+// =============================================================================
+// COLLABORATIVE LEARNING TYPES - NEW COLLABORATIVE FEATURES
+// =============================================================================
+
+// Instructor Rating types
+export type InstructorRating = typeof instructorRatings.$inferSelect;
+export type InsertInstructorRating = z.infer<typeof insertInstructorRatingSchema>;
+
+// Study Group types
+export type StudyGroup = typeof studyGroups.$inferSelect;
+export type InsertStudyGroup = z.infer<typeof insertStudyGroupSchema>;
+
+// Study Group Member types
+export type StudyGroupMember = typeof studyGroupMembers.$inferSelect;
+export type InsertStudyGroupMember = z.infer<typeof insertStudyGroupMemberSchema>;
+
+// Study Session types
+export type StudySession = typeof studySessions.$inferSelect;
+export type InsertStudySession = z.infer<typeof insertStudySessionSchema>;
+
+// Study Session Attendance types
+export type StudySessionAttendance = typeof studySessionAttendance.$inferSelect;
+export type InsertStudySessionAttendance = z.infer<typeof insertStudySessionAttendanceSchema>;
+
+// Review Interaction types
+export type ReviewInteraction = typeof reviewInteractions.$inferSelect;
+export type InsertReviewInteraction = z.infer<typeof insertReviewInteractionSchema>;
 
 // Complex types for enhanced course catalog features
 export interface EnhancedCourseDetails extends Course {

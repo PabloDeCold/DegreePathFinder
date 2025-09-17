@@ -1697,6 +1697,52 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // GET /api/courses/:id/aggregates - Unified collaborative features data
+  app.get("/api/courses/:id/aggregates", requireAuthentication, requireTenantAccess, async (req, res) => {
+    try {
+      const authContext = (req as any).authContext;
+      const { id } = req.params;
+      
+      // Rate limiting for aggregates requests
+      if (!checkRateLimit(`course-aggregates-${authContext.userId}`, 200, 300000)) {
+        return res.status(429).json({ error: "Too many aggregates requests. Please try again later." });
+      }
+      
+      if (!id || typeof id !== 'string' || id.length > 100) {
+        return res.status(400).json({ error: "Invalid course ID format" });
+      }
+      
+      // Verify course exists and user has access
+      const course = await storage.getCourse(id);
+      if (!course) {
+        return res.status(404).json({ error: "Course not found" });
+      }
+      
+      // Verify tenant access - course should belong to same tenant
+      if (course.tenantId !== authContext.tenantId) {
+        return res.status(403).json({ error: "Access denied - course belongs to different institution" });
+      }
+      
+      const aggregates = await storage.getCourseAggregates(id);
+      
+      res.json({
+        success: true,
+        data: aggregates,
+      });
+    } catch (error) {
+      console.error("Error fetching course aggregates:", error);
+      
+      if (error instanceof Error) {
+        return res.status(500).json({ 
+          error: "Failed to fetch course aggregates", 
+          message: error.message 
+        });
+      }
+      
+      res.status(500).json({ error: "Failed to fetch course aggregates" });
+    }
+  });
+
   // GET /api/courses/:id/analytics - Course enrollment stats and grade distributions
   app.get("/api/courses/:id/analytics", requireAuthentication, requirePermission(['read:course_analytics', 'read:institutional_data']), async (req, res) => {
     try {
@@ -1792,6 +1838,506 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       res.status(500).json({ error: "Failed to fetch course prerequisites" });
+    }
+  });
+
+  // =============================================================================
+  // COLLABORATIVE LEARNING API ROUTES - COURSE REVIEWS, INSTRUCTOR RATINGS, STUDY GROUPS
+  // =============================================================================
+
+  // Course Reviews API
+  
+  // GET /api/courses/:courseId/reviews - Get all reviews for a course
+  app.get("/api/courses/:courseId/reviews", requireAuthentication, requireTenantAccess, async (req, res) => {
+    try {
+      const authContext = (req as any).authContext;
+      const { courseId } = req.params;
+      
+      if (!checkRateLimit(`course-reviews-${authContext.userId}`, 100, 300000)) {
+        return res.status(429).json({ error: "Too many review requests. Please try again later." });
+      }
+      
+      if (!courseId || typeof courseId !== 'string') {
+        return res.status(400).json({ error: "Invalid course ID format" });
+      }
+      
+      // Verify course exists and belongs to tenant
+      const course = await storage.getCourse(courseId);
+      if (!course || course.tenantId !== authContext.tenantId) {
+        return res.status(404).json({ error: "Course not found" });
+      }
+      
+      const reviews = await storage.getCourseReviewsByCourse(courseId);
+      const averageRatings = await storage.getAverageRatings(courseId);
+      
+      res.json({
+        success: true,
+        courseId,
+        courseCode: course.courseCode,
+        reviews: reviews.filter(r => r.isApproved), // Only show approved reviews
+        averageRatings,
+        totalReviews: reviews.length
+      });
+    } catch (error) {
+      console.error("Error fetching course reviews:", error);
+      res.status(500).json({ error: "Failed to fetch course reviews" });
+    }
+  });
+
+  // POST /api/courses/:courseId/reviews - Create a new course review
+  app.post("/api/courses/:courseId/reviews", requireAuthentication, requireRole(['student']), async (req, res) => {
+    try {
+      const authContext = (req as any).authContext;
+      const { courseId } = req.params;
+      
+      if (!checkRateLimit(`create-review-${authContext.userId}`, 10, 3600000)) {
+        return res.status(429).json({ error: "Review submission rate limit exceeded. Please wait before submitting another review." });
+      }
+      
+      // Validate review data with Zod schema
+      const validatedReview = insertCourseReviewSchema.parse({
+        ...req.body,
+        tenantId: authContext.tenantId,
+        courseId,
+        studentId: authContext.userId
+      });
+      
+      // Verify course exists
+      const course = await storage.getCourse(courseId);
+      if (!course || course.tenantId !== authContext.tenantId) {
+        return res.status(404).json({ error: "Course not found" });
+      }
+      
+      const review = await storage.createCourseReview(validatedReview);
+      
+      res.json({
+        success: true,
+        review,
+        message: "Course review submitted successfully"
+      });
+    } catch (error) {
+      console.error("Error creating course review:", error);
+      
+      if (error instanceof ZodError) {
+        return res.status(400).json({ 
+          error: "Invalid review data",
+          details: error.errors 
+        });
+      }
+      
+      res.status(500).json({ error: "Failed to create course review" });
+    }
+  });
+
+  // PUT /api/courses/:courseId/reviews/:reviewId - Update a course review
+  app.put("/api/courses/:courseId/reviews/:reviewId", requireAuthentication, requireRole(['student']), async (req, res) => {
+    try {
+      const authContext = (req as any).authContext;
+      const { courseId, reviewId } = req.params;
+      
+      // Verify ownership
+      const existingReview = await storage.getCourseReview(reviewId);
+      if (!existingReview || existingReview.studentId !== authContext.userId || existingReview.tenantId !== authContext.tenantId) {
+        return res.status(403).json({ error: "Access denied - you can only edit your own reviews" });
+      }
+      
+      const updatedReview = await storage.updateCourseReview(reviewId, req.body);
+      
+      res.json({
+        success: true,
+        review: updatedReview,
+        message: "Course review updated successfully"
+      });
+    } catch (error) {
+      console.error("Error updating course review:", error);
+      res.status(500).json({ error: "Failed to update course review" });
+    }
+  });
+
+  // Instructor Ratings API
+  
+  // GET /api/instructors/:instructorId/ratings - Get all ratings for an instructor
+  app.get("/api/instructors/:instructorId/ratings", requireAuthentication, requireTenantAccess, async (req, res) => {
+    try {
+      const authContext = (req as any).authContext;
+      const { instructorId } = req.params;
+      
+      if (!checkRateLimit(`instructor-ratings-${authContext.userId}`, 100, 300000)) {
+        return res.status(429).json({ error: "Too many rating requests. Please try again later." });
+      }
+      
+      // Verify instructor exists and belongs to tenant
+      const instructor = await storage.getInstructor(instructorId);
+      if (!instructor || instructor.tenantId !== authContext.tenantId) {
+        return res.status(404).json({ error: "Instructor not found" });
+      }
+      
+      const ratings = await storage.getInstructorRatingsByInstructor(instructorId);
+      const averageRatings = await storage.getInstructorAverageRatings(instructorId);
+      
+      res.json({
+        success: true,
+        instructorId,
+        instructor: {
+          name: instructor.firstName + " " + instructor.lastName,
+          title: instructor.title,
+          department: instructor.department
+        },
+        ratings: ratings.filter(r => r.isApproved),
+        averageRatings,
+        totalRatings: ratings.length
+      });
+    } catch (error) {
+      console.error("Error fetching instructor ratings:", error);
+      res.status(500).json({ error: "Failed to fetch instructor ratings" });
+    }
+  });
+
+  // POST /api/instructors/:instructorId/ratings - Create a new instructor rating
+  app.post("/api/instructors/:instructorId/ratings", requireAuthentication, requireRole(['student']), async (req, res) => {
+    try {
+      const authContext = (req as any).authContext;
+      const { instructorId } = req.params;
+      
+      if (!checkRateLimit(`create-instructor-rating-${authContext.userId}`, 5, 3600000)) {
+        return res.status(429).json({ error: "Instructor rating submission rate limit exceeded. Please wait before submitting another rating." });
+      }
+      
+      // Validate rating data
+      const validatedRating = insertInstructorRatingSchema.parse({
+        ...req.body,
+        tenantId: authContext.tenantId,
+        instructorId,
+        studentId: authContext.userId
+      });
+      
+      const rating = await storage.createInstructorRating(validatedRating);
+      
+      res.json({
+        success: true,
+        rating,
+        message: "Instructor rating submitted successfully"
+      });
+    } catch (error) {
+      console.error("Error creating instructor rating:", error);
+      
+      if (error instanceof ZodError) {
+        return res.status(400).json({ 
+          error: "Invalid rating data",
+          details: error.errors 
+        });
+      }
+      
+      res.status(500).json({ error: "Failed to create instructor rating" });
+    }
+  });
+
+  // Study Groups API
+  
+  // GET /api/courses/:courseId/study-groups - Get study groups for a specific course
+  app.get("/api/courses/:courseId/study-groups", requireAuthentication, requireTenantAccess, async (req, res) => {
+    try {
+      const authContext = (req as any).authContext;
+      const { courseId } = req.params;
+      
+      if (!checkRateLimit(`study-groups-${authContext.userId}`, 50, 300000)) {
+        return res.status(429).json({ error: "Too many study group requests. Please try again later." });
+      }
+      
+      // Verify course exists
+      const course = await storage.getCourse(courseId);
+      if (!course || course.tenantId !== authContext.tenantId) {
+        return res.status(404).json({ error: "Course not found" });
+      }
+      
+      const studyGroups = await storage.getStudyGroupsByCourse(courseId);
+      
+      // Only return public groups or groups where the user is a member
+      const visibleGroups = [];
+      for (const group of studyGroups) {
+        if (group.isPublic) {
+          const members = await storage.getStudyGroupMembers(group.id);
+          visibleGroups.push({
+            ...group,
+            memberCount: members.length,
+            hasOpenSpots: members.length < group.maxMembers,
+            isMember: members.some(m => m.studentId === authContext.userId)
+          });
+        } else {
+          // Check if user is a member of private group
+          const members = await storage.getStudyGroupMembers(group.id);
+          const isMember = members.some(m => m.studentId === authContext.userId);
+          if (isMember) {
+            visibleGroups.push({
+              ...group,
+              memberCount: members.length,
+              hasOpenSpots: members.length < group.maxMembers,
+              isMember: true
+            });
+          }
+        }
+      }
+      
+      res.json({
+        success: true,
+        courseId,
+        courseCode: course.courseCode,
+        studyGroups: visibleGroups
+      });
+    } catch (error) {
+      console.error("Error fetching study groups:", error);
+      res.status(500).json({ error: "Failed to fetch study groups" });
+    }
+  });
+
+  // POST /api/courses/:courseId/study-groups - Create a new study group
+  app.post("/api/courses/:courseId/study-groups", requireAuthentication, requireRole(['student']), async (req, res) => {
+    try {
+      const authContext = (req as any).authContext;
+      const { courseId } = req.params;
+      
+      if (!checkRateLimit(`create-study-group-${authContext.userId}`, 3, 3600000)) {
+        return res.status(429).json({ error: "Study group creation rate limit exceeded. Please wait before creating another group." });
+      }
+      
+      // Validate study group data
+      const validatedGroup = insertStudyGroupSchema.parse({
+        ...req.body,
+        tenantId: authContext.tenantId,
+        courseId,
+        createdBy: authContext.userId
+      });
+      
+      const studyGroup = await storage.createStudyGroup(validatedGroup);
+      
+      // Automatically add creator as first member
+      const memberData = insertStudyGroupMemberSchema.parse({
+        tenantId: authContext.tenantId,
+        groupId: studyGroup.id,
+        studentId: authContext.userId,
+        role: 'creator'
+      });
+      
+      await storage.createStudyGroupMember(memberData);
+      
+      res.json({
+        success: true,
+        studyGroup,
+        message: "Study group created successfully"
+      });
+    } catch (error) {
+      console.error("Error creating study group:", error);
+      
+      if (error instanceof ZodError) {
+        return res.status(400).json({ 
+          error: "Invalid study group data",
+          details: error.errors 
+        });
+      }
+      
+      res.status(500).json({ error: "Failed to create study group" });
+    }
+  });
+
+  // POST /api/study-groups/:groupId/join - Join a study group
+  app.post("/api/study-groups/:groupId/join", requireAuthentication, requireRole(['student']), async (req, res) => {
+    try {
+      const authContext = (req as any).authContext;
+      const { groupId } = req.params;
+      
+      if (!checkRateLimit(`join-study-group-${authContext.userId}`, 10, 3600000)) {
+        return res.status(429).json({ error: "Study group join rate limit exceeded. Please wait before joining another group." });
+      }
+      
+      const member = await storage.joinStudyGroup(groupId, authContext.userId, req.body);
+      
+      res.json({
+        success: true,
+        member,
+        message: "Successfully joined study group"
+      });
+    } catch (error) {
+      console.error("Error joining study group:", error);
+      res.status(500).json({ error: "Failed to join study group" });
+    }
+  });
+
+  // DELETE /api/study-groups/:groupId/leave - Leave a study group
+  app.delete("/api/study-groups/:groupId/leave", requireAuthentication, requireRole(['student']), async (req, res) => {
+    try {
+      const authContext = (req as any).authContext;
+      const { groupId } = req.params;
+      
+      const success = await storage.leaveStudyGroup(groupId, authContext.userId);
+      
+      if (!success) {
+        return res.status(404).json({ error: "You are not a member of this study group" });
+      }
+      
+      res.json({
+        success: true,
+        message: "Successfully left study group"
+      });
+    } catch (error) {
+      console.error("Error leaving study group:", error);
+      res.status(500).json({ error: "Failed to leave study group" });
+    }
+  });
+
+  // GET /api/study-groups/:groupId/sessions - Get study sessions for a group
+  app.get("/api/study-groups/:groupId/sessions", requireAuthentication, async (req, res) => {
+    try {
+      const authContext = (req as any).authContext;
+      const { groupId } = req.params;
+      
+      // Check if user is a member of the group
+      const members = await storage.getStudyGroupMembers(groupId);
+      const isMember = members.some(m => m.studentId === authContext.userId);
+      
+      if (!isMember) {
+        return res.status(403).json({ error: "Access denied - you must be a member of this study group" });
+      }
+      
+      const sessions = await storage.getStudySessionsByGroup(groupId);
+      
+      res.json({
+        success: true,
+        groupId,
+        sessions
+      });
+    } catch (error) {
+      console.error("Error fetching study sessions:", error);
+      res.status(500).json({ error: "Failed to fetch study sessions" });
+    }
+  });
+
+  // POST /api/study-groups/:groupId/sessions - Create a study session
+  app.post("/api/study-groups/:groupId/sessions", requireAuthentication, requireRole(['student']), async (req, res) => {
+    try {
+      const authContext = (req as any).authContext;
+      const { groupId } = req.params;
+      
+      // Verify user is a member of the group
+      const members = await storage.getStudyGroupMembers(groupId);
+      const isMember = members.some(m => m.studentId === authContext.userId);
+      
+      if (!isMember) {
+        return res.status(403).json({ error: "Access denied - you must be a member of this study group" });
+      }
+      
+      const validatedSession = insertStudySessionSchema.parse({
+        ...req.body,
+        tenantId: authContext.tenantId,
+        groupId,
+        organizedBy: authContext.userId
+      });
+      
+      const session = await storage.createStudySession(validatedSession);
+      
+      res.json({
+        success: true,
+        session,
+        message: "Study session created successfully"
+      });
+    } catch (error) {
+      console.error("Error creating study session:", error);
+      
+      if (error instanceof ZodError) {
+        return res.status(400).json({ 
+          error: "Invalid study session data",
+          details: error.errors 
+        });
+      }
+      
+      res.status(500).json({ error: "Failed to create study session" });
+    }
+  });
+
+  // Review Interactions API (for helpfulness voting and reporting)
+  
+  // POST /api/reviews/:reviewId/helpful - Mark a review as helpful or not helpful
+  app.post("/api/reviews/:reviewId/helpful", requireAuthentication, requireRole(['student']), async (req, res) => {
+    try {
+      const authContext = (req as any).authContext;
+      const { reviewId } = req.params;
+      const { reviewType, helpful } = req.body;
+      
+      if (!reviewType || !['course_review', 'instructor_rating'].includes(reviewType)) {
+        return res.status(400).json({ error: "Invalid review type. Must be 'course_review' or 'instructor_rating'" });
+      }
+      
+      if (typeof helpful !== 'boolean') {
+        return res.status(400).json({ error: "Helpful must be a boolean value" });
+      }
+      
+      const interaction = await storage.markReviewHelpful(reviewId, reviewType, authContext.userId, helpful);
+      
+      res.json({
+        success: true,
+        interaction,
+        message: `Review marked as ${helpful ? 'helpful' : 'not helpful'}`
+      });
+    } catch (error) {
+      console.error("Error marking review helpful:", error);
+      res.status(500).json({ error: "Failed to mark review helpful" });
+    }
+  });
+
+  // POST /api/reviews/:reviewId/report - Report a review for inappropriate content
+  app.post("/api/reviews/:reviewId/report", requireAuthentication, requireRole(['student']), async (req, res) => {
+    try {
+      const authContext = (req as any).authContext;
+      const { reviewId } = req.params;
+      const { reviewType, reason, details } = req.body;
+      
+      if (!reviewType || !['course_review', 'instructor_rating'].includes(reviewType)) {
+        return res.status(400).json({ error: "Invalid review type" });
+      }
+      
+      if (!reason) {
+        return res.status(400).json({ error: "Report reason is required" });
+      }
+      
+      const interaction = await storage.reportReview(reviewId, reviewType, authContext.userId, reason, details);
+      
+      res.json({
+        success: true,
+        interaction,
+        message: "Review reported successfully. Our moderation team will review it."
+      });
+    } catch (error) {
+      console.error("Error reporting review:", error);
+      res.status(500).json({ error: "Failed to report review" });
+    }
+  });
+
+  // GET /api/students/:studentId/study-groups - Get student's study groups
+  app.get("/api/students/:studentId/study-groups", requireAuthentication, requireStudentAccess, async (req, res) => {
+    try {
+      const { studentId } = req.params;
+      const memberships = await storage.getStudentStudyGroupMemberships(studentId);
+      
+      const studyGroups = [];
+      for (const membership of memberships) {
+        const group = await storage.getStudyGroup(membership.groupId);
+        if (group) {
+          const members = await storage.getStudyGroupMembers(group.id);
+          studyGroups.push({
+            ...group,
+            membership,
+            memberCount: members.length
+          });
+        }
+      }
+      
+      res.json({
+        success: true,
+        studentId,
+        studyGroups
+      });
+    } catch (error) {
+      console.error("Error fetching student study groups:", error);
+      res.status(500).json({ error: "Failed to fetch student study groups" });
     }
   });
 
