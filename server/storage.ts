@@ -1705,7 +1705,10 @@ export class MemStorage implements IStorage {
   async getAllCourses(authContext: AuthContext): Promise<Course[]> {
     // SECURITY: Only return courses from the authenticated user's tenant
     return Array.from(this.courses.values()).filter(
-      (course) => course && course.tenantId === authContext.tenantId
+      (course) => {
+        if (!course || typeof course !== 'object') return false;
+        return course.tenantId === authContext.tenantId;
+      }
     );
   }
 

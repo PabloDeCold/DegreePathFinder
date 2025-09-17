@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -100,8 +100,8 @@ export default function Planning() {
   });
   const [optimizedPlan, setOptimizedPlan] = useState<PlanResult | null>(null);
 
-  // SECURITY: Use authenticated student ID instead of hardcoded value
-  const authContext = getAuthContext();
+  // SECURITY: Use authenticated student ID instead of hardcoded value (memoized to prevent infinite loops)
+  const authContext = useMemo(() => getAuthContext(), []);
   const studentId = authContext?.studentId || "";
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -204,7 +204,7 @@ export default function Planning() {
     return (
       <div className="container mx-auto p-6">
         <LoadingSkeleton 
-          variant="fullscreen"
+          variant="dashboard"
           rows={6}
           showHeader
           className="h-64"
