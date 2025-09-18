@@ -102,7 +102,7 @@ export default function Planning() {
 
   // SECURITY: Use authenticated student ID instead of hardcoded value (memoized to prevent infinite loops)
   const authContext = useMemo(() => getAuthContext(), []);
-  const studentId = authContext?.studentId || "";
+  const studentId = useMemo(() => authContext?.studentId || "", [authContext]);
   const { toast } = useToast();
   const queryClient = useQueryClient();
 

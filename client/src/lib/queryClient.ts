@@ -37,14 +37,16 @@ function decodeJWTPayload(token: string): any {
   }
 }
 
-// Create mock auth context for development
+// Create stable mock auth context for development (cached to prevent infinite re-renders)
+const mockAuthContext = {
+  userId: 'dev-user-001',
+  tenantId: 'mock-university-tenant', // Match server mock tenant
+  role: 'student',
+  studentId: 'fc376996-defd-419b-8260-1e7bc3db4749' // Match server mock studentId
+};
+
 function createMockAuthContext(): { userId: string; tenantId: string; role: string; studentId?: string } {
-  return {
-    userId: 'dev-user-001',
-    tenantId: 'mock-university-tenant', // Match server mock tenant
-    role: 'student',
-    studentId: 'fc376996-defd-419b-8260-1e7bc3db4749' // Match server mock studentId
-  };
+  return mockAuthContext;
 }
 
 export function getAuthContext(): { userId: string; tenantId: string; role: string; studentId?: string } | null {
