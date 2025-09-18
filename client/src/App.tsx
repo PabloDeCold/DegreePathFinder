@@ -28,6 +28,7 @@ import Form104R from "@/pages/Form104R";
 import InstitutionalSetup from "@/pages/InstitutionalSetup";
 import ProgramTemplates from "@/pages/ProgramTemplates";
 import TransferCredit from "@/pages/TransferCredit";
+import DegreeProgress from "@/pages/DegreeProgress";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -52,6 +53,7 @@ function Router() {
       <Route path="/setup" component={InstitutionalSetup} />
       <Route path="/templates" component={ProgramTemplates} />
       <Route path="/transfer-credit" component={TransferCredit} />
+      <Route path="/degree-progress" component={DegreeProgress} />
       <Route component={NotFound} />
     </Switch>
   );

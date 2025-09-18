@@ -1,6 +1,6 @@
 import { 
   GraduationCap, BookOpen, FileText, ClipboardList, Settings, Home, Calendar, 
-  Clock, Calculator, Upload, Bot, Users, Library, ArrowLeftRight, ChevronRight
+  Clock, Calculator, Upload, Bot, Users, Library, ArrowLeftRight, ChevronRight, TrendingUp
 } from "lucide-react";
 import {
   Sidebar,
@@ -29,6 +29,13 @@ const dashboardItems = [
 ];
 
 const progressItems = [
+  {
+    title: "Degree Progress",
+    url: "/degree-progress",
+    icon: TrendingUp,
+    badge: "NEW",
+    description: "Interactive progress visualization",
+  },
   {
     title: "Degree Requirements",
     url: "/requirements",

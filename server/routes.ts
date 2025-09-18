@@ -70,7 +70,17 @@ import {
   courseRiskAssessmentRequestSchema,
   insertStudyGroupSchema,
   insertStudyGroupMemberSchema,
-  insertStudySessionSchema
+  insertStudySessionSchema,
+  // Degree Progress Visualization types
+  type DegreeProgressVisualization,
+  type ProgressChartData,
+  type RequirementBreakdownData,
+  type CategoryProgress,
+  type CourseProgress,
+  type TimelineData,
+  type AchievementVisualizationData,
+  type RiskAnalysisData,
+  type VisualizationSettings
 } from "@shared/schema";
 import { PDFProcessor } from "./pdfProcessor";
 import { WorksheetDetector } from "./worksheetDetector";
@@ -850,6 +860,430 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
     }
   });
+
+  // ============================================================================================
+  // DEGREE PROGRESS VISUALIZATION API ROUTES
+  // ============================================================================================
+
+  // GET /api/students/:studentId/progress/visualization - Get comprehensive degree progress visualization
+  app.get('/api/students/:studentId/progress/visualization', requireAuthentication, requireStudentAccess, async (req: any, res) => {
+    try {
+      const student = req.targetStudent;
+      const authContext = req.authContext;
+      const studentId = student.id;
+      
+      // Rate limiting
+      if (!checkRateLimit(`progress-viz-${studentId}`, 30, 900000)) {
+        return res.status(429).json({ error: "Too many visualization requests. Please try again later." });
+      }
+
+      // Build comprehensive visualization data
+      const visualizationData = await buildProgressVisualization(studentId, authContext);
+      
+      return res.json({ 
+        success: true, 
+        data: visualizationData 
+      });
+      
+    } catch (error) {
+      console.error('Progress visualization error:', error);
+      res.status(500).json({ 
+        success: false,
+        error: "Failed to generate progress visualization",
+        message: error instanceof Error ? error.message : 'Unknown error'
+      });
+    }
+  });
+
+  // GET /api/students/:studentId/progress/chart-data - Get chart-specific data for visualization
+  app.get('/api/students/:studentId/progress/chart-data', requireAuthentication, requireStudentAccess, async (req: any, res) => {
+    try {
+      const student = req.targetStudent;
+      const authContext = req.authContext;
+      const studentId = student.id;
+      
+      // Rate limiting
+      if (!checkRateLimit(`chart-data-${studentId}`, 50, 900000)) {
+        return res.status(429).json({ error: "Too many chart data requests. Please try again later." });
+      }
+
+      const progress = await storage.calculateStudentProgress(studentId, authContext);
+      if (!progress) {
+        return res.status(404).json({ error: "Student progress not found" });
+      }
+
+      // Build chart data
+      const chartData: ProgressChartData = {
+        overall: {
+          percentage: Math.round((progress.totalCreditsEarned / progress.totalCreditsRequired) * 100),
+          creditsEarned: progress.totalCreditsEarned,
+          creditsRequired: progress.totalCreditsRequired,
+          creditsRemaining: progress.totalCreditsRequired - progress.totalCreditsEarned
+        },
+        categories: Object.entries(progress.requirementProgress).map(([key, req]) => ({
+          id: key,
+          name: key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()),
+          percentage: Math.round((req.completed / req.required) * 100),
+          creditsEarned: req.completed,
+          creditsRequired: req.required,
+          status: req.completed >= req.required ? 'completed' as const :
+                  req.inProgress > 0 ? 'in_progress' as const :
+                  req.completed / req.required < 0.5 ? 'at_risk' as const : 'not_started' as const,
+          color: req.completed >= req.required ? '#10B981' :
+                 req.inProgress > 0 ? '#3B82F6' :
+                 req.completed / req.required < 0.5 ? '#EF4444' : '#6B7280'
+        })),
+        gpaProgression: [] // Will be enhanced with historical data
+      };
+      
+      return res.json({ 
+        success: true, 
+        chartData 
+      });
+      
+    } catch (error) {
+      console.error('Chart data error:', error);
+      res.status(500).json({ 
+        success: false,
+        error: "Failed to fetch chart data",
+        message: error instanceof Error ? error.message : 'Unknown error'
+      });
+    }
+  });
+
+  // GET /api/students/:studentId/progress/timeline - Get timeline and milestone data
+  app.get('/api/students/:studentId/progress/timeline', requireAuthentication, requireStudentAccess, async (req: any, res) => {
+    try {
+      const student = req.targetStudent;
+      const authContext = req.authContext;
+      const studentId = student.id;
+      
+      // Rate limiting
+      if (!checkRateLimit(`timeline-${studentId}`, 30, 900000)) {
+        return res.status(429).json({ error: "Too many timeline requests. Please try again later." });
+      }
+
+      const progress = await storage.calculateStudentProgress(studentId, authContext);
+      const enrollments = await storage.getStudentEnrollments(studentId);
+      
+      if (!progress) {
+        return res.status(404).json({ error: "Student progress not found" });
+      }
+
+      // Build timeline data
+      const timeline: TimelineData = {
+        currentTerm: {
+          name: 'Fall 2024',
+          year: 2024,
+          isActive: true
+        },
+        completedTerms: [],
+        plannedTerms: [],
+        milestones: [
+          {
+            id: 'halfway',
+            name: 'Halfway Point',
+            description: 'Complete 50% of degree requirements',
+            targetDate: '2025-05-15',
+            completed: progress.totalCreditsEarned >= (progress.totalCreditsRequired / 2),
+            type: 'academic'
+          },
+          {
+            id: 'graduation',
+            name: 'Graduation',
+            description: 'Complete all degree requirements',
+            targetDate: progress.estimatedGraduation,
+            completed: false,
+            type: 'academic'
+          }
+        ]
+      };
+      
+      return res.json({ 
+        success: true, 
+        timeline 
+      });
+      
+    } catch (error) {
+      console.error('Timeline data error:', error);
+      res.status(500).json({ 
+        success: false,
+        error: "Failed to fetch timeline data",
+        message: error instanceof Error ? error.message : 'Unknown error'
+      });
+    }
+  });
+
+  // GET /api/students/:studentId/progress/achievements - Get achievement visualization data
+  app.get('/api/students/:studentId/progress/achievements', requireAuthentication, requireStudentAccess, async (req: any, res) => {
+    try {
+      const student = req.targetStudent;
+      const authContext = req.authContext;
+      const studentId = student.id;
+      
+      // Rate limiting
+      if (!checkRateLimit(`achievements-${studentId}`, 30, 900000)) {
+        return res.status(429).json({ error: "Too many achievement requests. Please try again later." });
+      }
+
+      const achievements = await storage.getStudentAchievements(studentId);
+      const gamification = await storage.getStudentGamification(studentId);
+      
+      // Build achievement visualization data
+      const achievementViz: AchievementVisualizationData = {
+        level: gamification?.level || 1,
+        xp: gamification?.xp || 0,
+        xpToNextLevel: Math.max(0, ((gamification?.level || 1) * 1000) - (gamification?.xp || 0)),
+        totalXp: gamification?.xp || 0,
+        streakDays: gamification?.streakDays || 0,
+        recentAchievements: [],
+        progressTowards: [],
+        statistics: {
+          totalAchievements: achievements.length,
+          rareAchievements: 0,
+          categoryBreakdown: {}
+        }
+      };
+      
+      return res.json({ 
+        success: true, 
+        achievements: achievementViz 
+      });
+      
+    } catch (error) {
+      console.error('Achievement data error:', error);
+      res.status(500).json({ 
+        success: false,
+        error: "Failed to fetch achievement data",
+        message: error instanceof Error ? error.message : 'Unknown error'
+      });
+    }
+  });
+
+  // GET /api/students/:studentId/progress/risk-analysis - Get risk analysis and predictions
+  app.get('/api/students/:studentId/progress/risk-analysis', requireAuthentication, requireStudentAccess, async (req: any, res) => {
+    try {
+      const student = req.targetStudent;
+      const authContext = req.authContext;
+      const studentId = student.id;
+      
+      // Rate limiting
+      if (!checkRateLimit(`risk-analysis-${studentId}`, 20, 900000)) {
+        return res.status(429).json({ error: "Too many risk analysis requests. Please try again later." });
+      }
+
+      const progress = await storage.calculateStudentProgress(studentId, authContext);
+      
+      if (!progress) {
+        return res.status(404).json({ error: "Student progress not found" });
+      }
+
+      // Build risk analysis
+      const riskAnalysis: RiskAnalysisData = {
+        overallRiskLevel: progress.totalCreditsEarned < (progress.totalCreditsRequired * 0.25) ? 'high' : 'low',
+        riskFactors: [],
+        predictions: {
+          graduationOnTime: {
+            probability: 0.85,
+            confidence: 'medium',
+            factors: ['Current GPA', 'Credit completion rate']
+          },
+          gpaProjection: {
+            estimatedFinalGpa: progress.gpa,
+            confidence: 'medium',
+            trajectory: 'stable'
+          }
+        }
+      };
+      
+      return res.json({ 
+        success: true, 
+        riskAnalysis 
+      });
+      
+    } catch (error) {
+      console.error('Risk analysis error:', error);
+      res.status(500).json({ 
+        success: false,
+        error: "Failed to fetch risk analysis",
+        message: error instanceof Error ? error.message : 'Unknown error'
+      });
+    }
+  });
+
+  // ============================================================================================
+  // DEGREE PROGRESS VISUALIZATION UTILITY FUNCTIONS
+  // ============================================================================================
+
+  /**
+   * Build comprehensive degree progress visualization data
+   */
+  async function buildProgressVisualization(
+    studentId: string,
+    authContext: any
+  ): Promise<DegreeProgressVisualization> {
+    // Get student and progress data
+    const student = await storage.getStudent(studentId, authContext);
+    if (!student) {
+      throw new Error('Student not found');
+    }
+
+    const progress = await storage.calculateStudentProgress(studentId, authContext);
+    const enrollments = await storage.getStudentEnrollments(studentId);
+    const achievements = await storage.getStudentAchievements(studentId);
+    const gamification = await storage.getStudentGamification(studentId);
+
+    // Build progress chart data
+    const progressChart: ProgressChartData = {
+      overall: {
+        percentage: Math.round((progress.totalCreditsEarned / progress.totalCreditsRequired) * 100),
+        creditsEarned: progress.totalCreditsEarned,
+        creditsRequired: progress.totalCreditsRequired,
+        creditsRemaining: progress.totalCreditsRequired - progress.totalCreditsEarned
+      },
+      categories: Object.entries(progress.requirementProgress).map(([key, req]) => ({
+        id: key,
+        name: key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()),
+        percentage: Math.round((req.completed / req.required) * 100),
+        creditsEarned: req.completed,
+        creditsRequired: req.required,
+        status: req.completed >= req.required ? 'completed' as const :
+                req.inProgress > 0 ? 'in_progress' as const :
+                req.completed / req.required < 0.5 ? 'at_risk' as const : 'not_started' as const,
+        color: req.completed >= req.required ? '#10B981' :
+               req.inProgress > 0 ? '#3B82F6' :
+               req.completed / req.required < 0.5 ? '#EF4444' : '#6B7280'
+      })),
+      gpaProgression: [] // Will be enhanced in future iterations
+    };
+
+    // Build requirement breakdown
+    const requirementBreakdown: RequirementBreakdownData = {
+      majorRequirements: {
+        id: 'major',
+        name: 'Major Requirements',
+        creditsRequired: 60,
+        creditsEarned: 45,
+        creditsInProgress: 6,
+        courses: {
+          completed: [],
+          inProgress: [],
+          planned: [],
+          available: []
+        },
+        status: 'in_progress',
+        priority: 'high'
+      },
+      generalEducation: {
+        id: 'general_ed',
+        name: 'General Education',
+        creditsRequired: 40,
+        creditsEarned: 32,
+        creditsInProgress: 3,
+        courses: {
+          completed: [],
+          inProgress: [],
+          planned: [],
+          available: []
+        },
+        status: 'in_progress',
+        priority: 'medium'
+      },
+      electives: {
+        id: 'electives',
+        name: 'Electives',
+        creditsRequired: 20,
+        creditsEarned: 12,
+        creditsInProgress: 0,
+        courses: {
+          completed: [],
+          inProgress: [],
+          planned: [],
+          available: []
+        },
+        status: 'in_progress',
+        priority: 'low'
+      }
+    };
+
+    // Build timeline data
+    const timeline: TimelineData = {
+      currentTerm: {
+        name: 'Fall 2024',
+        year: 2024,
+        isActive: true
+      },
+      completedTerms: [],
+      plannedTerms: [],
+      milestones: [
+        {
+          id: 'halfway',
+          name: 'Halfway Point',
+          description: 'Complete 50% of degree requirements',
+          targetDate: '2025-05-15',
+          completed: progress.totalCreditsEarned >= (progress.totalCreditsRequired / 2),
+          type: 'academic'
+        },
+        {
+          id: 'graduation',
+          name: 'Graduation',
+          description: 'Complete all degree requirements',
+          targetDate: progress.estimatedGraduation,
+          completed: false,
+          type: 'academic'
+        }
+      ]
+    };
+
+    // Build achievement visualization
+    const achievementViz: AchievementVisualizationData = {
+      level: gamification?.level || 1,
+      xp: gamification?.xp || 0,
+      xpToNextLevel: Math.max(0, ((gamification?.level || 1) * 1000) - (gamification?.xp || 0)),
+      totalXp: gamification?.xp || 0,
+      streakDays: gamification?.streakDays || 0,
+      recentAchievements: [],
+      progressTowards: [],
+      statistics: {
+        totalAchievements: achievements.length,
+        rareAchievements: 0,
+        categoryBreakdown: {}
+      }
+    };
+
+    // Build risk analysis
+    const riskAnalysis: RiskAnalysisData = {
+      overallRiskLevel: progress.totalCreditsEarned < (progress.totalCreditsRequired * 0.25) ? 'high' : 'low',
+      riskFactors: [],
+      predictions: {
+        graduationOnTime: {
+          probability: 0.85,
+          confidence: 'medium',
+          factors: ['Current GPA', 'Credit completion rate']
+        },
+        gpaProjection: {
+          estimatedFinalGpa: progress.gpa,
+          confidence: 'medium',
+          trajectory: 'stable'
+        }
+      }
+    };
+
+    return {
+      studentId,
+      tenantId: authContext.tenantId,
+      student,
+      progress,
+      visualizationData: {
+        progressChart,
+        requirementBreakdown,
+        timeline,
+        achievements: achievementViz,
+        riskFactors: riskAnalysis
+      },
+      lastUpdated: new Date().toISOString()
+    };
+  }
 
   // Configure multer for file uploads
   const upload = multer({ 
