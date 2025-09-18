@@ -3,49 +3,111 @@ import { useLocation } from "wouter";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Skeleton } from "@/components/ui/skeleton";
 import { DegreeProgressVisualization } from "@/components/DegreeProgressVisualization";
-import { AlertCircle, BookOpen, TrendingUp, Settings, Download } from "lucide-react";
+import { AlertCircle, BookOpen, TrendingUp, Settings, Download, RefreshCw } from "lucide-react";
+import { getAuthContext } from "@/lib/queryClient";
 
 export default function DegreeProgress() {
   const [location] = useLocation();
 
-  // Get current user info to determine student ID
-  const { data: userInfo, isLoading: userLoading, error: userError } = useQuery({
+  // Fetch current user authentication info
+  const { data: authData, isLoading: isAuthLoading, error: authError, refetch: refetchAuth } = useQuery({
     queryKey: ['/api/auth/me'],
-    retry: 1
+    retry: (failureCount, error) => {
+      // Don't retry auth errors in production
+      if (!import.meta.env.DEV) return false;
+      // In development, allow 1 retry for network issues
+      return failureCount < 1;
+    }
   });
 
-  // For development, use the mock student ID if no user data
-  const studentId = userInfo?.user?.studentId || 'fc376996-defd-419b-8260-1e7bc3db4749';
-
-  if (userLoading) {
+  // Fallback to local auth context in development if API fails
+  const fallbackAuthContext = import.meta.env.DEV ? getAuthContext() : null;
+  
+  // Determine student ID from auth response or fallback
+  const studentId = (authData as any)?.user?.studentId || (authData as any)?.user?.id || fallbackAuthContext?.studentId;
+  
+  // Loading state for authentication
+  if (isAuthLoading) {
     return (
-      <div className="container mx-auto p-6" data-testid="degree-progress-loading">
-        <div className="animate-pulse space-y-6">
-          <div className="h-8 bg-muted rounded w-1/3"></div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {[1, 2, 3].map((i) => (
-              <div key={i} className="h-32 bg-muted rounded"></div>
-            ))}
+      <div className="container mx-auto p-6 space-y-6" data-testid="degree-progress-auth-loading">
+        <div className="flex items-center justify-between">
+          <div>
+            <Skeleton className="h-8 w-64 mb-2" />
+            <Skeleton className="h-4 w-96" />
+          </div>
+          <div className="flex gap-2">
+            <Skeleton className="h-9 w-32" />
+            <Skeleton className="h-9 w-24" />
           </div>
         </div>
+        
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+          {[1, 2, 3, 4].map((i) => (
+            <Card key={i} data-testid={`quick-stat-loading-${i}`}>
+              <CardContent className="p-4">
+                <div className="flex items-center space-x-2">
+                  <Skeleton className="w-8 h-8 rounded" />
+                  <div>
+                    <Skeleton className="h-6 w-12 mb-1" />
+                    <Skeleton className="h-3 w-20" />
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+        
+        <Card>
+          <CardContent className="p-6">
+            <Skeleton className="h-32 w-full" />
+          </CardContent>
+        </Card>
       </div>
     );
   }
-
-  if (userError) {
+  
+  // Error state for authentication - with retry option
+  if (authError && !studentId) {
     return (
-      <div className="container mx-auto p-6" data-testid="degree-progress-error">
+      <div className="container mx-auto p-6" data-testid="degree-progress-auth-error">
         <Alert variant="destructive">
           <AlertCircle className="h-4 w-4" />
-          <AlertDescription>
-            Failed to load user information. Please try refreshing the page.
+          <AlertDescription className="flex items-center justify-between">
+            <span>
+              {import.meta.env.DEV 
+                ? 'Authentication unavailable. Using development fallback data.' 
+                : 'Authentication failed. Please log in to view your degree progress.'}
+            </span>
+            <Button 
+              variant="outline" 
+              size="sm" 
+              onClick={() => refetchAuth()}
+              className="ml-4"
+              data-testid="button-retry-auth"
+            >
+              <RefreshCw className="w-4 h-4 mr-2" />
+              Retry
+            </Button>
           </AlertDescription>
         </Alert>
+        
+        {import.meta.env.DEV && studentId && (
+          <div className="mt-4">
+            <Alert>
+              <AlertCircle className="h-4 w-4" />
+              <AlertDescription>
+                Continuing with development fallback student ID: {studentId}
+              </AlertDescription>
+            </Alert>
+          </div>
+        )}
       </div>
     );
   }
-
+  
+  // Final check for student ID
   if (!studentId) {
     return (
       <div className="container mx-auto p-6" data-testid="degree-progress-no-student">

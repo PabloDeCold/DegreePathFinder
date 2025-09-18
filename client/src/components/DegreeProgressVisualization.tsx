@@ -1,9 +1,11 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Skeleton } from "@/components/ui/skeleton";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
 import { CircularProgressbar, buildStyles } from 'react-circular-progressbar';
 import 'react-circular-progressbar/dist/styles.css';
@@ -21,11 +23,11 @@ import {
   CheckCircle2,
   Circle,
   PlayCircle,
-  XCircle
+  XCircle,
+  RefreshCw
 } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { 
-  DegreeProgressVisualization, 
   ProgressChartData,
   TimelineData,
   AchievementVisualizationData,
@@ -38,55 +40,173 @@ interface DegreeProgressVisualizationProps {
 
 export function DegreeProgressVisualization({ studentId }: DegreeProgressVisualizationProps) {
   const [activeTab, setActiveTab] = useState("overview");
+  const queryClient = useQueryClient();
 
-  // Fetch comprehensive visualization data
-  const { data: visualizationData, isLoading: isVizLoading } = useQuery({
-    queryKey: ['/api/students', studentId, 'progress', 'visualization'],
-    enabled: !!studentId
-  });
-
-  // Fetch individual data sets for better performance
-  const { data: chartData, isLoading: isChartLoading } = useQuery({
+  // Fetch individual data sets for better performance - only fetch active tab data
+  const { data: chartData, isLoading: isChartLoading, error: chartError, refetch: refetchChart } = useQuery({
     queryKey: ['/api/students', studentId, 'progress', 'chart-data'],
     enabled: !!studentId && activeTab === "overview"
   });
 
-  const { data: timelineData, isLoading: isTimelineLoading } = useQuery({
+  const { data: timelineData, isLoading: isTimelineLoading, error: timelineError, refetch: refetchTimeline } = useQuery({
     queryKey: ['/api/students', studentId, 'progress', 'timeline'],
     enabled: !!studentId && activeTab === "timeline"
   });
 
-  const { data: achievementData, isLoading: isAchievementLoading } = useQuery({
+  const { data: achievementData, isLoading: isAchievementLoading, error: achievementError, refetch: refetchAchievements } = useQuery({
     queryKey: ['/api/students', studentId, 'progress', 'achievements'],
     enabled: !!studentId && activeTab === "achievements"
   });
 
-  const { data: riskData, isLoading: isRiskLoading } = useQuery({
+  const { data: riskData, isLoading: isRiskLoading, error: riskError, refetch: refetchRisk } = useQuery({
     queryKey: ['/api/students', studentId, 'progress', 'risk-analysis'],
     enabled: !!studentId && activeTab === "analysis"
   });
 
-  const isLoading = isVizLoading || isChartLoading || isTimelineLoading || isAchievementLoading || isRiskLoading;
+  // Error UI component
+  const ErrorDisplay = ({ error, onRetry, title }: { error: any; onRetry: () => void; title: string }) => (
+    <Card className="mx-auto max-w-md">
+      <CardContent className="pt-6">
+        <div className="text-center space-y-4">
+          <AlertTriangle className="w-12 h-12 text-destructive mx-auto" />
+          <div>
+            <h3 className="text-lg font-semibold">Failed to Load {title}</h3>
+            <p className="text-sm text-muted-foreground mt-1">
+              {error?.message || 'An unexpected error occurred'}
+            </p>
+          </div>
+          <Button onClick={onRetry} variant="outline" size="sm">
+            <RefreshCw className="w-4 h-4 mr-2" />
+            Try Again
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
+  );
 
-  if (isLoading) {
-    return (
-      <div className="space-y-6" data-testid="progress-visualization-loading">
-        <Card>
-          <CardContent className="p-6">
-            <div className="animate-pulse space-y-4">
-              <div className="h-8 bg-muted rounded w-1/3"></div>
-              <div className="h-4 bg-muted rounded w-2/3"></div>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                {[1, 2, 3].map((i) => (
-                  <div key={i} className="h-32 bg-muted rounded"></div>
-                ))}
-              </div>
+  // Loading skeleton component
+  const LoadingSkeleton = ({ type }: { type: 'overview' | 'timeline' | 'achievements' | 'analysis' }) => {
+    switch (type) {
+      case 'overview':
+        return (
+          <div className="space-y-6">
+            <Card>
+              <CardHeader>
+                <Skeleton className="h-6 w-48" />
+                <Skeleton className="h-4 w-72" />
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+                  {[1, 2, 3, 4].map((i) => (
+                    <div key={i} className="text-center space-y-2">
+                      <Skeleton className="w-24 h-24 rounded-full mx-auto" />
+                      <Skeleton className="h-6 w-16 mx-auto" />
+                      <Skeleton className="h-4 w-20 mx-auto" />
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <Card>
+                <CardHeader>
+                  <Skeleton className="h-6 w-32" />
+                  <Skeleton className="h-4 w-48" />
+                </CardHeader>
+                <CardContent>
+                  <Skeleton className="h-[300px] w-full" />
+                </CardContent>
+              </Card>
+              <Card>
+                <CardHeader>
+                  <Skeleton className="h-6 w-32" />
+                  <Skeleton className="h-4 w-48" />
+                </CardHeader>
+                <CardContent>
+                  <Skeleton className="h-[300px] w-full" />
+                </CardContent>
+              </Card>
             </div>
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
+          </div>
+        );
+      case 'timeline':
+        return (
+          <div className="space-y-6">
+            <Card>
+              <CardHeader>
+                <Skeleton className="h-6 w-40" />
+                <Skeleton className="h-4 w-64" />
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-4">
+                  {[1, 2, 3].map((i) => (
+                    <div key={i} className="flex items-center gap-4">
+                      <Skeleton className="w-8 h-8 rounded-full" />
+                      <div className="flex-1">
+                        <Skeleton className="h-5 w-32 mb-2" />
+                        <Skeleton className="h-4 w-48" />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        );
+      case 'achievements':
+        return (
+          <div className="space-y-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {[1, 2, 3, 4, 5, 6].map((i) => (
+                <Card key={i}>
+                  <CardContent className="p-6">
+                    <div className="text-center space-y-3">
+                      <Skeleton className="w-12 h-12 rounded-full mx-auto" />
+                      <Skeleton className="h-5 w-24 mx-auto" />
+                      <Skeleton className="h-4 w-32 mx-auto" />
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          </div>
+        );
+      case 'analysis':
+        return (
+          <div className="space-y-6">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <Card>
+                <CardHeader>
+                  <Skeleton className="h-6 w-32" />
+                  <Skeleton className="h-4 w-48" />
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-4">
+                    {[1, 2, 3].map((i) => (
+                      <div key={i} className="space-y-2">
+                        <Skeleton className="h-5 w-40" />
+                        <Skeleton className="h-3 w-full" />
+                      </div>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardHeader>
+                  <Skeleton className="h-6 w-32" />
+                  <Skeleton className="h-4 w-48" />
+                </CardHeader>
+                <CardContent>
+                  <Skeleton className="h-[200px] w-full" />
+                </CardContent>
+              </Card>
+            </div>
+          </div>
+        );
+      default:
+        return <Skeleton className="h-[400px] w-full" />;
+    }
+  };
 
   return (
     <div className="space-y-6" data-testid="progress-visualization">
@@ -120,19 +240,43 @@ export function DegreeProgressVisualization({ studentId }: DegreeProgressVisuali
         </TabsList>
 
         <TabsContent value="overview" className="space-y-6">
-          <OverviewTab chartData={chartData?.chartData} />
+          {isChartLoading ? (
+            <LoadingSkeleton type="overview" />
+          ) : chartError ? (
+            <ErrorDisplay error={chartError} onRetry={refetchChart} title="Overview Data" />
+          ) : (
+            <OverviewTab chartData={(chartData as any)?.chartData} />
+          )}
         </TabsContent>
 
         <TabsContent value="timeline" className="space-y-6">
-          <TimelineTab timelineData={timelineData?.timeline} />
+          {isTimelineLoading ? (
+            <LoadingSkeleton type="timeline" />
+          ) : timelineError ? (
+            <ErrorDisplay error={timelineError} onRetry={refetchTimeline} title="Timeline Data" />
+          ) : (
+            <TimelineTab timelineData={(timelineData as any)?.timeline} />
+          )}
         </TabsContent>
 
         <TabsContent value="achievements" className="space-y-6">
-          <AchievementsTab achievementData={achievementData?.achievements} />
+          {isAchievementLoading ? (
+            <LoadingSkeleton type="achievements" />
+          ) : achievementError ? (
+            <ErrorDisplay error={achievementError} onRetry={refetchAchievements} title="Achievements Data" />
+          ) : (
+            <AchievementsTab achievementData={(achievementData as any)?.achievements} />
+          )}
         </TabsContent>
 
         <TabsContent value="analysis" className="space-y-6">
-          <AnalysisTab riskData={riskData?.riskAnalysis} />
+          {isRiskLoading ? (
+            <LoadingSkeleton type="analysis" />
+          ) : riskError ? (
+            <ErrorDisplay error={riskError} onRetry={refetchRisk} title="Risk Analysis Data" />
+          ) : (
+            <AnalysisTab riskData={(riskData as any)?.riskAnalysis} />
+          )}
         </TabsContent>
       </Tabs>
     </div>
