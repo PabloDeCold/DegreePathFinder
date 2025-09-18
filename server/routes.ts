@@ -831,6 +831,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const authContext = (req as any).authContext;
       
+      // In development mode, return mock user data
+      if (process.env.NODE_ENV === 'development') {
+        console.log('Development mode: Using mock user data for /api/auth/me');
+        return res.json({
+          success: true,
+          user: {
+            id: authContext.studentId || authContext.userId,
+            email: 'student@example.com',
+            firstName: 'John',
+            lastName: 'Doe',
+            role: authContext.role,
+            tenantId: authContext.tenantId,
+            studentId: authContext.studentId,
+            permissions: authContext.permissions
+          }
+        });
+      }
+      
       const user = await storage.getUserById(authContext.userId);
       if (!user) {
         return res.status(404).json({
@@ -2067,7 +2085,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // GET /api/courses - List all courses in catalog
-  app.get("/api/courses", async (req, res) => {
+  app.get("/api/courses", requireAuthentication, async (req, res) => {
     try {
       const department = req.query.department as string;
       const level = req.query.level as string;
