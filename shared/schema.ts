@@ -1640,6 +1640,187 @@ export interface StudentProgress {
   lastUpdated: string;
 }
 
+// ============================================================================================
+// DEGREE PROGRESS VISUALIZATION TYPES
+// ============================================================================================
+
+export interface DegreeProgressVisualization {
+  studentId: string;
+  tenantId: string;
+  student: Student;
+  progress: StudentProgress;
+  visualizationData: {
+    progressChart: ProgressChartData;
+    requirementBreakdown: RequirementBreakdownData;
+    timeline: TimelineData;
+    achievements: AchievementVisualizationData;
+    riskFactors: RiskAnalysisData;
+  };
+  lastUpdated: string;
+}
+
+export interface ProgressChartData {
+  overall: {
+    percentage: number;
+    creditsEarned: number;
+    creditsRequired: number;
+    creditsRemaining: number;
+  };
+  categories: Array<{
+    id: string;
+    name: string;
+    percentage: number;
+    creditsEarned: number;
+    creditsRequired: number;
+    status: 'completed' | 'in_progress' | 'not_started' | 'at_risk';
+    color: string;
+  }>;
+  gpaProgression: Array<{
+    term: string;
+    gpa: number;
+    cumulativeGpa: number;
+    creditsEarned: number;
+  }>;
+}
+
+export interface RequirementBreakdownData {
+  majorRequirements: CategoryProgress;
+  generalEducation: CategoryProgress;
+  electives: CategoryProgress;
+  specialRequirements?: CategoryProgress[];
+}
+
+export interface CategoryProgress {
+  id: string;
+  name: string;
+  description?: string;
+  creditsRequired: number;
+  creditsEarned: number;
+  creditsInProgress: number;
+  courses: {
+    completed: CourseProgress[];
+    inProgress: CourseProgress[];
+    planned: CourseProgress[];
+    available: CourseProgress[];
+  };
+  subCategories?: CategoryProgress[];
+  status: 'completed' | 'in_progress' | 'not_started' | 'at_risk';
+  priority: 'high' | 'medium' | 'low';
+}
+
+export interface CourseProgress {
+  courseId: string;
+  courseCode: string;
+  title: string;
+  creditHours: number;
+  grade?: string;
+  gradePoints?: number;
+  semester?: string;
+  year?: number;
+  status: 'completed' | 'in_progress' | 'planned' | 'available' | 'failed' | 'dropped';
+  transferCredit: boolean;
+  meetsRequirements: string[]; // IDs of requirements this course satisfies
+}
+
+export interface TimelineData {
+  currentTerm: {
+    name: string;
+    year: number;
+    isActive: boolean;
+  };
+  completedTerms: Array<{
+    name: string;
+    year: number;
+    courses: CourseProgress[];
+    gpa: number;
+    creditsEarned: number;
+  }>;
+  plannedTerms: Array<{
+    name: string;
+    year: number;
+    courses: CourseProgress[];
+    estimatedGpa?: number;
+    creditsPlanned: number;
+  }>;
+  milestones: Array<{
+    id: string;
+    name: string;
+    description: string;
+    targetDate: string;
+    completed: boolean;
+    completedDate?: string;
+    type: 'academic' | 'administrative' | 'achievement' | 'deadline';
+  }>;
+}
+
+export interface AchievementVisualizationData {
+  level: number;
+  xp: number;
+  xpToNextLevel: number;
+  totalXp: number;
+  streakDays: number;
+  recentAchievements: Array<{
+    achievement: Achievement;
+    unlockedAt: string;
+    isNew: boolean;
+  }>;
+  progressTowards: Array<{
+    achievement: Achievement;
+    progress: number;
+    maxProgress: number;
+    description: string;
+  }>;
+  statistics: {
+    totalAchievements: number;
+    rareAchievements: number;
+    categoryBreakdown: Record<string, number>;
+  };
+}
+
+export interface RiskAnalysisData {
+  overallRiskLevel: 'low' | 'medium' | 'high' | 'critical';
+  riskFactors: Array<{
+    id: string;
+    category: 'academic' | 'scheduling' | 'prerequisite' | 'graduation' | 'financial';
+    severity: 'low' | 'medium' | 'high' | 'critical';
+    title: string;
+    description: string;
+    impact: string;
+    recommendations: string[];
+    dueDate?: string;
+  }>;
+  predictions: {
+    graduationOnTime: {
+      probability: number;
+      confidence: 'low' | 'medium' | 'high';
+      factors: string[];
+    };
+    gpaProjection: {
+      estimatedFinalGpa: number;
+      confidence: 'low' | 'medium' | 'high';
+      trajectory: 'improving' | 'stable' | 'declining';
+    };
+  };
+}
+
+export interface VisualizationSettings {
+  studentId: string;
+  tenantId: string;
+  preferences: {
+    defaultView: 'overview' | 'detailed' | 'timeline' | 'achievements';
+    showGamification: boolean;
+    showRiskAnalysis: boolean;
+    colorScheme: 'default' | 'colorblind' | 'high_contrast';
+    chartType: 'donut' | 'bar' | 'progress_rings';
+  };
+  notifications: {
+    enableProgressAlerts: boolean;
+    enableMilestoneReminders: boolean;
+    enableRiskWarnings: boolean;
+    emailFrequency: 'none' | 'daily' | 'weekly' | 'monthly';
+  };
+}
+
 // Available degree programs for What-If analysis (now includes tenant context)
 export interface AvailableProgram {
   id: string;
