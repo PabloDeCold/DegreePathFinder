@@ -11265,6 +11265,166 @@ export class MemStorage implements IStorage {
       certificationRecommendations: []
     };
   }
+
+  // MISSING STORAGE METHODS - IMPLEMENTATION REQUIRED FOR CRITICAL ENDPOINTS
+
+  async getAcademicPlanningPreferences(studentId: string): Promise<AcademicPlanningPreferences | undefined> {
+    // For development, return mock preferences for the student
+    // In a real implementation, this would query the academicPlanningPreferences storage map
+    
+    const student = this.students.get(studentId);
+    if (!student) {
+      return undefined;
+    }
+
+    // Return comprehensive mock academic planning preferences
+    const mockPreferences: AcademicPlanningPreferences = {
+      id: randomUUID(),
+      studentId: studentId,
+      
+      // Schedule preferences
+      preferredStartTime: "08:00",
+      preferredEndTime: "16:00", 
+      preferredDays: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
+      maxDailyHours: "8.0",
+      breakBetweenClasses: 15,
+      
+      // Workload preferences
+      maxCreditHours: "18.0",
+      preferredWorkload: "moderate",
+      maxWeeklyStudyHours: "20.0",
+      
+      // Course preferences
+      preferredInstructors: [],
+      avoidInstructors: [],
+      preferredDeliveryModes: ["in_person", "hybrid"],
+      preferredCourseTypes: ["lecture", "lab"],
+      
+      // Constraints and limitations
+      workSchedule: {
+        hasJob: false,
+        workDays: [],
+        workHours: null
+      },
+      familyCommitments: {
+        hasCommitments: false,
+        commitmentType: null,
+        timeConstraints: []
+      },
+      transportationLimitations: {
+        hasLimitations: false,
+        transportType: "personal_vehicle",
+        constraints: []
+      },
+      healthConsiderations: {
+        hasConsiderations: false,
+        accommodationsNeeded: [],
+        scheduleImpact: null
+      },
+      
+      // Goals and priorities
+      graduationTarget: student.expectedGraduation || "Spring 2026",
+      gpaGoal: "3.50",
+      careerGoals: [student.major || "Business Administration"],
+      priorityAreas: ["core_courses", "major_requirements"],
+      
+      // AI assistance preferences
+      aiAssistanceLevel: "moderate",
+      riskTolerance: "medium",
+      notificationPreferences: {
+        emailNotifications: true,
+        smsNotifications: false,
+        inAppNotifications: true,
+        reminderFrequency: "weekly"
+      },
+      
+      createdAt: new Date(),
+      updatedAt: new Date()
+    };
+
+    return mockPreferences;
+  }
+
+  async getGpaTrends(studentId: string, dateRange?: { start: Date; end: Date }): Promise<{ trends: Array<{ term: string; gpa: number; credits: number }>; analysis: string }> {
+    // For development, return mock GPA trends for the student
+    // In a real implementation, this would query enrollment and grade data
+    
+    const student = this.students.get(studentId);
+    if (!student) {
+      throw new Error('Student not found');
+    }
+
+    // Generate realistic mock GPA trends based on student's current GPA
+    const currentGpa = parseFloat(student.gpa || "3.50");
+    const trends = [];
+    
+    // Generate trends for the last 6 terms (3 academic years)
+    const academicYears = [2022, 2023, 2024];
+    const terms = ["Fall", "Spring"];
+    
+    let runningGpa = Math.max(2.0, currentGpa - 0.8); // Start lower and show improvement
+    const variance = 0.15; // Small variance between terms
+    
+    for (const year of academicYears) {
+      for (const term of terms) {
+        const termName = `${term} ${year}`;
+        
+        // Add some realistic variation
+        const gpaChange = (Math.random() - 0.5) * variance;
+        runningGpa = Math.min(4.0, Math.max(2.0, runningGpa + gpaChange));
+        
+        // Gradually improve toward current GPA
+        const improvementFactor = 0.1;
+        if (runningGpa < currentGpa) {
+          runningGpa += improvementFactor;
+        }
+        
+        // Random credit hours between 12-18
+        const credits = 12 + Math.floor(Math.random() * 7);
+        
+        trends.push({
+          term: termName,
+          gpa: Math.round(runningGpa * 100) / 100, // Round to 2 decimal places
+          credits: credits
+        });
+      }
+    }
+    
+    // Sort by term chronologically and take most recent 6 terms
+    const recentTrends = trends.slice(-6);
+    
+    // Generate analysis based on the trend
+    const firstGpa = recentTrends[0]?.gpa || currentGpa;
+    const lastGpa = recentTrends[recentTrends.length - 1]?.gpa || currentGpa;
+    const trendDirection = lastGpa > firstGpa ? "improving" : lastGpa < firstGpa ? "declining" : "stable";
+    const gpaChange = Math.abs(lastGpa - firstGpa);
+    
+    let analysis = `Your academic performance shows a ${trendDirection} trend over the past 6 terms. `;
+    
+    if (trendDirection === "improving") {
+      analysis += `Your GPA has improved by ${gpaChange.toFixed(2)} points, demonstrating consistent academic growth. `;
+    } else if (trendDirection === "declining") {
+      analysis += `Your GPA has declined by ${gpaChange.toFixed(2)} points, which may require attention to study strategies or course load management. `;
+    } else {
+      analysis += `Your GPA has remained relatively stable, showing consistency in your academic performance. `;
+    }
+    
+    const avgCredits = recentTrends.reduce((sum, t) => sum + t.credits, 0) / recentTrends.length;
+    analysis += `You've been taking an average of ${avgCredits.toFixed(1)} credits per term.`;
+    
+    if (currentGpa >= 3.5) {
+      analysis += " You're performing at an excellent level and on track for academic honors.";
+    } else if (currentGpa >= 3.0) {
+      analysis += " You're maintaining good academic standing with room for continued improvement.";
+    } else {
+      analysis += " Consider meeting with your academic advisor to develop strategies for improving your academic performance.";
+    }
+
+    return {
+      trends: recentTrends,
+      analysis: analysis
+    };
+  }
 }
 
 export const storage = new MemStorage();
