@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useMemo } from "react";
 import { getAuthContext } from "@/lib/queryClient";
 import type { StudentProgress, DegreeRequirement } from "@shared/schema";
 
@@ -18,8 +19,8 @@ export interface NavigationProgress {
 
 // Hook to fetch and calculate student progress
 export function useStudentProgress() {
-  const authContext = getAuthContext();
-  const studentId = authContext?.studentId;
+  const authContext = useMemo(() => getAuthContext(), []);
+  const studentId = useMemo(() => authContext?.studentId, [authContext]);
 
   // Fetch student progress data
   const { data: studentProgress, isLoading, error } = useQuery<StudentProgress>({

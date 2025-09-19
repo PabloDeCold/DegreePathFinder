@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { LoadingSkeleton, ErrorState, EmptyState } from "@/components/ui/query-states";
 import { useStandardizedQuery, useStandardizedMutation, QueryKeys, QueryConfigs } from "@/hooks/use-standardized-query";
@@ -42,7 +42,7 @@ export default function ProgramTemplates() {
   const [selectedDegreeLevel, setSelectedDegreeLevel] = useState<string>("all");
   const [previewTemplateId, setPreviewTemplateId] = useState<string | null>(null);
   const { toast } = useToast();
-  const authContext = getAuthContext();
+  const authContext = useMemo(() => getAuthContext(), []);
 
   // Build query parameters
   const queryParams = {

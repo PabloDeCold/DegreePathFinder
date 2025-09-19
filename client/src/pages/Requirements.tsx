@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import DegreeRequirements from "@/components/DegreeRequirements";
 import BadgeGrid from "@/components/BadgeGrid";
 import AchievementToast from "@/components/AchievementToast";
@@ -14,8 +14,8 @@ export default function Requirements() {
   const [newAchievements, setNewAchievements] = useState<Achievement[]>([]);
   
   // SECURITY: Use authenticated student ID instead of hardcoded value
-  const authContext = getAuthContext();
-  const studentId = authContext?.studentId || "";
+  const authContext = useMemo(() => getAuthContext(), []);
+  const studentId = useMemo(() => authContext?.studentId || "", [authContext]);
   
   // Use centralized gamification hook
   const { triggerCategoryComplete } = useGamification({

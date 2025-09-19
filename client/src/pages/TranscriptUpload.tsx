@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -72,8 +72,8 @@ export default function TranscriptUpload() {
   const [jstText, setJstText] = useState("");
   
   // SECURITY: Use authenticated student ID instead of hardcoded value
-  const authContext = getAuthContext();
-  const studentId = authContext?.studentId || "";
+  const authContext = useMemo(() => getAuthContext(), []);
+  const studentId = useMemo(() => authContext?.studentId || "", [authContext]);
   
   // Traditional transcript settings
   const [autoCreateStudent, setAutoCreateStudent] = useState(true);

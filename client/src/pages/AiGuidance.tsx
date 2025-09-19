@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useMemo } from "react";
 import { AiGuidance } from "@/components/AiGuidance";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -9,8 +10,8 @@ import { queryClient, getAuthContext } from "@/lib/queryClient";
 
 export default function AiGuidancePage() {
   // SECURITY: Use authenticated student ID instead of hardcoded value
-  const authContext = getAuthContext();
-  const studentId = authContext?.studentId || "";
+  const authContext = useMemo(() => getAuthContext(), []);
+  const studentId = useMemo(() => authContext?.studentId || "", [authContext]);
 
   // Fetch student data
   const { data: student } = useQuery({

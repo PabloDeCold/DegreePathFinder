@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useMemo } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -52,8 +52,8 @@ export default function WorksheetUpload() {
   const [newAchievements, setNewAchievements] = useState<Achievement[]>([]);
   
   // SECURITY: Use authenticated student ID instead of hardcoded value
-  const authContext = getAuthContext();
-  const studentId = authContext?.studentId || "";
+  const authContext = useMemo(() => getAuthContext(), []);
+  const studentId = useMemo(() => authContext?.studentId || "", [authContext]);
   
   // Use centralized gamification hook
   const { triggerTranscriptUploaded } = useGamification({

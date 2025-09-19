@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useMemo } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import CourseTable from "@/components/CourseTable";
@@ -11,9 +12,9 @@ import type { Course, StudentEnrollment } from "@shared/schema";
 import { getAuthContext } from "@/lib/queryClient";
 
 export default function Courses() {
-  // SECURITY: Use authenticated student ID instead of hardcoded value
-  const authContext = getAuthContext();
-  const studentId = authContext?.studentId || "";
+  // SECURITY: Use authenticated student ID instead of hardcoded value (memoized to prevent infinite loops)
+  const authContext = useMemo(() => getAuthContext(), []);
+  const studentId = useMemo(() => authContext?.studentId || "", [authContext]);
 
   // Remove basic courses fetch - CourseTable now handles its own data fetching with advanced search
 

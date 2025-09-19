@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import StudentDashboard from "@/components/StudentDashboard";
 import XpProgressBar from "@/components/XpProgressBar";
 import BadgeGrid from "@/components/BadgeGrid";
@@ -19,9 +19,9 @@ export default function Dashboard() {
   const [celebrationActive, setCelebrationActive] = useState(false);
   const [newAchievements, setNewAchievements] = useState<Achievement[]>([]);
 
-  // SECURITY: Use authenticated student ID instead of hardcoded value
-  const authContext = getAuthContext();
-  const studentId = authContext?.studentId || "";
+  // SECURITY: Use authenticated student ID instead of hardcoded value (memoized to prevent infinite loops)
+  const authContext = useMemo(() => getAuthContext(), []);
+  const studentId = useMemo(() => authContext?.studentId || "", [authContext]);
 
   // Fetch student data for AI context using standardized query
   const studentQuery = useStandardizedQuery<Student>({

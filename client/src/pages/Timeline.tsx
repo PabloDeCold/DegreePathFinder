@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -183,9 +183,9 @@ export default function Timeline() {
   const [celebrationActive, setCelebrationActive] = useState(false);
   const [newAchievements, setNewAchievements] = useState<Achievement[]>([]);
   
-  // SECURITY: Use authenticated user ID instead of hardcoded value
-  const authContext = getAuthContext();
-  const studentId = authContext?.userId || "";
+  // SECURITY: Use authenticated user ID instead of hardcoded value (memoized to prevent infinite loops)
+  const authContext = useMemo(() => getAuthContext(), []);
+  const studentId = useMemo(() => authContext?.userId || "", [authContext]);
   
   // Use centralized gamification hook
   const { triggerCourseCompleted, triggerCreditsmilestone, triggerPerfectTerm } = useGamification({

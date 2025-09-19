@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -77,7 +77,7 @@ export default function TransferCredit() {
   const [isNewEquivalencyOpen, setIsNewEquivalencyOpen] = useState(false);
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const authContext = getAuthContext();
+  const authContext = useMemo(() => getAuthContext(), []);
 
   // Forms
   const applicationForm = useForm<TransferApplication>({
