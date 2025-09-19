@@ -1,6 +1,7 @@
 import { useQuery, useMutation, UseQueryOptions, UseMutationOptions, UseQueryResult, UseMutationResult } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { useEffect, useRef } from "react";
 
 // Extended query result with standardized error handling
 export interface StandardizedQueryResult<TData> {
@@ -69,14 +70,27 @@ export function useStandardizedQuery<TData>(
     queryResult.refetch();
   };
 
-  // Show error toast if enabled and there's an error
-  if (showToastOnError && queryResult.error && !queryResult.isFetching) {
-    toast({
-      title: errorTitle || "Failed to load data",
-      description: queryResult.error.message,
-      variant: "destructive",
-    });
-  }
+  // Track error state to prevent duplicate toasts
+  const lastErrorRef = useRef<string | null>(null);
+
+  // Show error toast if enabled and there's an error (using useEffect to prevent render loops)
+  useEffect(() => {
+    if (showToastOnError && queryResult.error && !queryResult.isFetching) {
+      const errorMessage = queryResult.error.message;
+      // Only show toast if this is a new error
+      if (lastErrorRef.current !== errorMessage) {
+        lastErrorRef.current = errorMessage;
+        toast({
+          title: errorTitle || "Failed to load data",
+          description: errorMessage,
+          variant: "destructive",
+        });
+      }
+    } else if (!queryResult.error) {
+      // Reset error tracking when error clears
+      lastErrorRef.current = null;
+    }
+  }, [queryResult.error?.message, showToastOnError, errorTitle, queryResult.isFetching, toast]);
 
   return {
     data: queryResult.data,
