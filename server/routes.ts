@@ -619,6 +619,47 @@ export async function registerRoutes(app: Express): Promise<Server> {
   }
   
   // =============================================================================
+  // BASIC STUDENT INFO ENDPOINT - MISSING ENDPOINT ADDED
+  // =============================================================================
+  
+  // GET /api/students/:studentId - Get basic student information
+  app.get('/api/students/:studentId', requireAuthentication, requireStudentAccess, async (req: any, res) => {
+    try {
+      console.log('=== BASIC STUDENT HANDLER EXECUTING ===');
+      
+      // Get student data from middleware
+      const student = req.targetStudent; // set by requireStudentAccess middleware  
+      const authContext = req.authContext;
+      
+      console.log('targetStudent:', student ? { id: student.id, studentId: student.studentId } : 'null');
+      
+      if (!student) {
+        console.log('No targetStudent found from middleware');
+        return res.status(404).json({ error: "Student not found" });
+      }
+      
+      // Rate limiting protection using student ID
+      const studentId = student.id;
+      if (!checkRateLimit(`student-${studentId}`, 100, 300000)) {
+        return res.status(429).json({ error: "Too many student requests. Please try again later." });
+      }
+      
+      console.log('=== BASIC STUDENT SUCCESS: Returning HTTP 200 ===');
+      
+      // Return the student data
+      return res.json(student);
+      
+    } catch (error) {
+      console.error('Basic student route error:', error);
+      res.status(500).json({ 
+        success: false,
+        error: "Failed to fetch student information",
+        message: error instanceof Error ? error.message : 'Unknown error'
+      });
+    }
+  });
+  
+  // =============================================================================
   // AUTHENTICATION & SESSION MANAGEMENT ROUTES
   // =============================================================================
   
