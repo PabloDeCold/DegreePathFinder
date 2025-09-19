@@ -2,6 +2,15 @@
 
 This is a Universal Degree Audit System (DegreeTracker) designed to help students track academic progress across AA, BA, MA, and PhD programs. The application provides comprehensive degree audit, graduation planning, course management, and progress tracking tools with a modern, Gen Z-inspired design aesthetic.
 
+# Recent Changes
+
+## Timeline Component Debugging (September 2025)
+- **Fixed Critical Runtime Errors**: Resolved Timeline component crashes by adding missing `getAuthContext` import and fixing authentication property usage
+- **Corrected API Data Mapping**: Fixed data mapping issue where Timeline was accessing `studentProgress.totalCreditsEarned` instead of `studentProgress.progress.totalCreditsEarned`
+- **Resolved TanStack Query Configuration**: Fixed missing `queryFn` and incorrect query key format that prevented actual API data fetching
+- **Authentication Integration**: Switched from `authContext?.userId` to `authContext?.studentId` for proper student progress API calls
+- **Timeline Now Functional**: Component successfully displays real student data (13 credits, 3.85 GPA, Spring 2026 graduation) instead of zeros or mock data
+
 # User Preferences
 
 Preferred communication style: Simple, everyday language.

@@ -13,7 +13,7 @@ import AchievementToast from "@/components/AchievementToast";
 import Celebration from "@/components/Celebration";
 import { useGamification } from "@/hooks/use-gamification";
 import { useQuery } from "@tanstack/react-query";
-import { apiRequest } from "@/lib/queryClient";
+import { apiRequest, getAuthContext } from "@/lib/queryClient";
 import { 
   Calendar,
   CheckCircle,
@@ -185,7 +185,7 @@ export default function Timeline() {
   
   // SECURITY: Use authenticated user ID instead of hardcoded value (memoized to prevent infinite loops)
   const authContext = useMemo(() => getAuthContext(), []);
-  const studentId = useMemo(() => authContext?.userId || "", [authContext]);
+  const studentId = useMemo(() => authContext?.studentId || "", [authContext]);
   
   // Use centralized gamification hook
   const { triggerCourseCompleted, triggerCreditsmilestone, triggerPerfectTerm } = useGamification({
@@ -201,7 +201,7 @@ export default function Timeline() {
 
   // Fetch student progress
   const { data: studentProgress, isLoading: progressLoading, error: progressError } = useQuery({
-    queryKey: ['/api/students', studentId, 'progress'],
+    queryKey: [`/api/students/${studentId}/progress`],
     enabled: !!studentId
   });
 
@@ -248,12 +248,14 @@ export default function Timeline() {
   };
   
   // Use real data if available, fallback to mock data
-  const student = studentProgress ? {
-    ...mockTimelineData.student,
-    totalCreditsRequired: studentProgress.totalCreditsRequired,
-    totalCreditsEarned: studentProgress.totalCreditsEarned,
-    currentGPA: studentProgress.gpa,
-    expectedGraduation: studentProgress.estimatedGraduation
+  
+  const student = studentProgress?.progress ? {
+    startYear: 2024,
+    currentSemester: "Fall 2024",
+    totalCreditsRequired: studentProgress.progress.totalCreditsRequired || 120,
+    totalCreditsEarned: studentProgress.progress.totalCreditsEarned || 0,
+    currentGPA: studentProgress.progress.gpa || 0,
+    expectedGraduation: studentProgress.progress.estimatedGraduation || "Spring 2026"
   } : mockTimelineData.student;
 
   const { semesters, milestones } = mockTimelineData;
@@ -298,6 +300,11 @@ export default function Timeline() {
     return gradients[season] || "from-gray-500 to-gray-600";
   };
 
+  // Use real API data when available, fallback to calculated values for display purposes
+  const totalEarnedCredits = student.totalCreditsEarned || 0;
+  const overallProgress = Math.round((totalEarnedCredits / student.totalCreditsRequired) * 100);
+  
+  // Calculate semester credits for display consistency
   const completedCredits = semesters
     .filter(s => s.status === "completed")
     .reduce((total, semester) => total + semester.courses.reduce((sum, course) => sum + course.credits, 0), 0);
@@ -305,9 +312,6 @@ export default function Timeline() {
   const currentSemesterCredits = semesters
     .filter(s => s.status === "current") 
     .reduce((total, semester) => total + semester.courses.reduce((sum, course) => sum + course.credits, 0), 0);
-
-  const totalEarnedCredits = completedCredits + currentSemesterCredits;
-  const overallProgress = Math.round((totalEarnedCredits / student.totalCreditsRequired) * 100);
 
   const completedMilestones = milestones.filter(m => m.status === "completed").length;
   const totalMilestones = milestones.length;
