@@ -30,19 +30,28 @@ export default function StudentDashboard({
   const validateProgress = (data: any): StudentProgress | null => {
     if (!data || typeof data !== 'object') return null;
     
-    // Validate required numeric fields
-    const creditsEarned = Number(data.totalCreditsEarned);
-    const creditsRequired = Number(data.totalCreditsRequired);
+    // Safely extract numeric fields with null/undefined checks
+    const creditsEarned = data.totalCreditsEarned != null ? Number(data.totalCreditsEarned) : 0;
+    const creditsRequired = data.totalCreditsRequired != null ? Number(data.totalCreditsRequired) : 120;
     
-    if (isNaN(creditsEarned) || isNaN(creditsRequired) || creditsRequired <= 0) {
-      console.warn('Invalid credit data in student progress:', { creditsEarned, creditsRequired });
+    // Only warn if data exists but is invalid (not during loading states)
+    if (data.totalCreditsEarned != null && data.totalCreditsRequired != null) {
+      if (isNaN(creditsEarned) || isNaN(creditsRequired) || creditsRequired <= 0) {
+        console.warn('Invalid credit data in student progress:', {
+          originalEarned: data.totalCreditsEarned,
+          originalRequired: data.totalCreditsRequired,
+          parsedEarned: creditsEarned,
+          parsedRequired: creditsRequired
+        });
+      }
     }
     
     return {
       ...data,
-      totalCreditsEarned: isNaN(creditsEarned) ? 0 : creditsEarned,
-      totalCreditsRequired: isNaN(creditsRequired) || creditsRequired <= 0 ? 120 : creditsRequired,
-      gpa: Number(data.gpa) || 0,
+      totalCreditsEarned: creditsEarned,
+      totalCreditsRequired: creditsRequired,
+      totalCreditsInProgress: data.totalCreditsInProgress != null ? Number(data.totalCreditsInProgress) : 0,
+      gpa: data.gpa != null ? Number(data.gpa) : 0,
       requirementProgress: data.requirementProgress || {},
       estimatedGraduation: data.estimatedGraduation || "Not calculated"
     };

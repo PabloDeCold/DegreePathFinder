@@ -34,14 +34,14 @@ export function useStudentProgress() {
     enabled: !!studentId,
   });
 
-  // Calculate navigation progress indicators
+  // Calculate navigation progress indicators with safe null checks
   const navigationProgress: NavigationProgress | null = studentProgress ? {
     // Overall degree completion progress
     overallProgress: {
-      percentage: Math.round((studentProgress.totalCreditsEarned / studentProgress.totalCreditsRequired) * 100),
-      status: studentProgress.totalCreditsEarned >= studentProgress.totalCreditsRequired ? 'complete' :
-              studentProgress.totalCreditsEarned > 0 ? 'in-progress' : 'not-started',
-      badge: studentProgress.totalCreditsEarned >= studentProgress.totalCreditsRequired ? 'Complete' : undefined
+      percentage: Math.round(((studentProgress.totalCreditsEarned || 0) / (studentProgress.totalCreditsRequired || 120)) * 100),
+      status: (studentProgress.totalCreditsEarned || 0) >= (studentProgress.totalCreditsRequired || 120) ? 'complete' :
+              (studentProgress.totalCreditsEarned || 0) > 0 ? 'in-progress' : 'not-started',
+      badge: (studentProgress.totalCreditsEarned || 0) >= (studentProgress.totalCreditsRequired || 120) ? 'Complete' : undefined
     },
     
     // Degree requirements completion
@@ -119,7 +119,7 @@ function getRequirementsAlerts(progress: StudentProgress, requirements?: DegreeR
     const isComplete = completed >= required;
     
     // Alert if requirement is incomplete and student is in later semesters
-    if (!isComplete && progress.totalCreditsEarned > 60) {
+    if (!isComplete && (progress.totalCreditsEarned || 0) > 60) {
       return true;
     }
     
@@ -130,14 +130,20 @@ function getRequirementsAlerts(progress: StudentProgress, requirements?: DegreeR
 }
 
 function calculatePlanningProgress(progress: StudentProgress): number {
-  // Calculate planning progress based on credits earned vs. in progress
-  const totalPlanned = progress.totalCreditsEarned + progress.totalCreditsInProgress;
-  return Math.round((totalPlanned / progress.totalCreditsRequired) * 100);
+  // Calculate planning progress based on credits earned vs. in progress with safe null checks
+  const creditsEarned = progress.totalCreditsEarned || 0;
+  const creditsInProgress = progress.totalCreditsInProgress || 0;
+  const creditsRequired = progress.totalCreditsRequired || 120;
+  const totalPlanned = creditsEarned + creditsInProgress;
+  return Math.round((totalPlanned / creditsRequired) * 100);
 }
 
 function getPlanningStatus(progress: StudentProgress): ProgressIndicator['status'] {
-  const totalPlanned = progress.totalCreditsEarned + progress.totalCreditsInProgress;
-  const planningPercentage = (totalPlanned / progress.totalCreditsRequired) * 100;
+  const creditsEarned = progress.totalCreditsEarned || 0;
+  const creditsInProgress = progress.totalCreditsInProgress || 0;
+  const creditsRequired = progress.totalCreditsRequired || 120;
+  const totalPlanned = creditsEarned + creditsInProgress;
+  const planningPercentage = (totalPlanned / creditsRequired) * 100;
   
   if (planningPercentage >= 100) return 'complete';
   if (planningPercentage >= 80) return 'in-progress';
@@ -159,11 +165,14 @@ function getPlanningBadge(progress: StudentProgress): string | undefined {
 function getPlanningAlerts(progress: StudentProgress): number {
   let alerts = 0;
   
-  // Alert if student has few credits planned for future terms
-  const totalPlanned = progress.totalCreditsEarned + progress.totalCreditsInProgress;
-  const remainingCredits = progress.totalCreditsRequired - progress.totalCreditsEarned;
+  // Alert if student has few credits planned for future terms with safe null checks
+  const creditsEarned = progress.totalCreditsEarned || 0;
+  const creditsInProgress = progress.totalCreditsInProgress || 0;
+  const creditsRequired = progress.totalCreditsRequired || 120;
+  const totalPlanned = creditsEarned + creditsInProgress;
+  const remainingCredits = creditsRequired - creditsEarned;
   
-  if (remainingCredits > 0 && progress.totalCreditsInProgress < 12) {
+  if (remainingCredits > 0 && creditsInProgress < 12) {
     alerts += 1; // Need to plan more courses
   }
   
@@ -173,7 +182,9 @@ function getPlanningAlerts(progress: StudentProgress): number {
 function getCompletedCreditsForRequirement(progress: StudentProgress, requirement: DegreeRequirement): number {
   // This is a simplified calculation - in a real implementation, 
   // this would analyze the student's completed courses against the requirement
-  // For now, we'll estimate based on overall progress
-  const progressRatio = progress.totalCreditsEarned / progress.totalCreditsRequired;
+  // For now, we'll estimate based on overall progress with safe null checks
+  const creditsEarned = progress.totalCreditsEarned || 0;
+  const creditsRequired = progress.totalCreditsRequired || 120;
+  const progressRatio = creditsEarned / creditsRequired;
   return Math.round((requirement.creditHoursRequired || 0) * progressRatio);
 }
