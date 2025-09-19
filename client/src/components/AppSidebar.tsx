@@ -213,7 +213,7 @@ export function AppSidebar() {
             <GraduationCap className="w-4 h-4 text-primary-foreground" />
           </div>
           <div>
-            <h2 className="text-sm font-semibold">DegreeTracker</h2>
+            <h2 className="text-sm font-semibold">WayClearAI</h2>
             <p className="text-xs text-muted-foreground">Academic Planning</p>
           </div>
         </div>

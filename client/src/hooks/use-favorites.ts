@@ -24,7 +24,7 @@ export interface FavoriteItem {
 export type FavoriteCategory = 'all' | 'pages' | 'courses' | 'templates' | 'tools';
 
 // Configuration
-const STORAGE_KEY = 'degree-tracker-favorites';
+const STORAGE_KEY = 'wayclearai-favorites';
 const MAX_FAVORITES = 50;
 
 // Hook for managing favorites
@@ -195,7 +195,7 @@ export function useFavorites() {
     
     const link = document.createElement('a');
     link.href = url;
-    link.download = `degree-tracker-favorites-${new Date().toISOString().split('T')[0]}.json`;
+    link.download = `wayclearai-favorites-${new Date().toISOString().split('T')[0]}.json`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);

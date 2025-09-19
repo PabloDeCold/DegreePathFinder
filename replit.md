@@ -1,6 +1,6 @@
 # Overview
 
-This is a Universal Degree Audit System (DegreeTracker) designed to help students track academic progress across AA, BA, MA, and PhD programs. The application provides comprehensive degree audit, graduation planning, course management, and progress tracking tools with a modern, Gen Z-inspired design aesthetic.
+This is a Universal Degree Audit System (WayClearAI) designed to help students track academic progress across AA, BA, MA, and PhD programs. The application provides comprehensive degree audit, graduation planning, course management, and progress tracking tools with a modern, Gen Z-inspired design aesthetic.
 
 # Recent Changes
 

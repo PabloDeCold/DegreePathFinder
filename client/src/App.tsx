@@ -70,7 +70,7 @@ function AppWithProviders() {
 
   return (
     <TooltipProvider>
-      <ThemeProvider defaultTheme="system" storageKey="degree-tracker-theme">
+      <ThemeProvider defaultTheme="system" storageKey="wayclearai-theme">
           <SidebarProvider style={style as React.CSSProperties}>
             <div className="flex h-screen w-full" data-testid="app-container">
               <AppSidebar />
@@ -79,11 +79,11 @@ function AppWithProviders() {
                   <div className="flex items-center gap-4">
                     <SidebarTrigger data-testid="button-sidebar-toggle" className="hover-elevate" />
                     <div className="hidden sm:block">
-                      <h2 className="text-lg font-bold gradient-text">DegreeTracker</h2>
+                      <h2 className="text-lg font-bold gradient-text">WayClearAI</h2>
                       <p className="text-sm text-muted-foreground font-medium hidden md:block">Universal Degree Audit System</p>
                     </div>
                     <div className="block sm:hidden">
-                      <h2 className="text-base font-bold gradient-text">DegreeTracker</h2>
+                      <h2 className="text-base font-bold gradient-text">WayClearAI</h2>
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
