@@ -199,6 +199,22 @@ export default function Planning() {
     { id: "spring-2028", title: "Spring 2028", year: 2028, season: "Spring", courses: [], maxCredits: 18 },
   ]);
 
+  // Enhanced sensors for mobile touch interaction (FIXED: moved before conditional returns)
+  const sensors = useSensors(
+    useSensor(PointerSensor, {
+      activationConstraint: {
+        distance: 8, // Minimum distance before drag starts
+      },
+    }),
+    useSensor(TouchSensor, {
+      activationConstraint: {
+        delay: 250, // Long press activation for mobile
+        tolerance: 5,
+      },
+    }),
+    useSensor(KeyboardSensor)
+  );
+
   // Show loading state while courses are being fetched
   if (coursesQuery.isLoading) {
     return (
@@ -248,21 +264,6 @@ export default function Planning() {
     );
   }
 
-  // Enhanced sensors for mobile touch interaction
-  const sensors = useSensors(
-    useSensor(PointerSensor, {
-      activationConstraint: {
-        distance: 8, // Minimum distance before drag starts
-      },
-    }),
-    useSensor(TouchSensor, {
-      activationConstraint: {
-        delay: 250, // Long press activation for mobile
-        tolerance: 5,
-      },
-    }),
-    useSensor(KeyboardSensor)
-  );
 
   // Get unique departments for filter
   const departments = Array.from(new Set(availableCourses.map(course => course.department))).sort();

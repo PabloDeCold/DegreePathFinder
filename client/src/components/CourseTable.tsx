@@ -285,7 +285,7 @@ export default function CourseTable({
 
   // Handle autocomplete selection
   const handleAutocompleteSelect = useCallback((suggestion: Course) => {
-    setSearchTerm(suggestion.courseCode + ' - ' + suggestion.title);
+    setSearchTerm(suggestion.courseCode);
     setShowAutocomplete(false);
     setSelectedSuggestionIndex(-1);
   }, []);
