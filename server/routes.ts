@@ -622,6 +622,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // BASIC STUDENT INFO ENDPOINT - MISSING ENDPOINT ADDED
   // =============================================================================
   
+  // GET /api/students - Get list of students (for what-if analysis)
+  app.get('/api/students', requireAuthentication, async (req: any, res) => {
+    try {
+      const authContext = req.authContext;
+      console.log('=== STUDENTS LIST HANDLER EXECUTING ===');
+      console.log('authContext userId:', authContext.userId);
+      
+      // Get all students for what-if analysis
+      // Use storage.students map directly since getAllStudents doesn't exist
+      const students = Array.from(storage.students.values()).filter(student => 
+        student.tenantId === authContext.tenantId
+      );
+      console.log('=== STUDENTS LIST SUCCESS: Returning HTTP 200 ===');
+      res.json(students);
+    } catch (error) {
+      console.error('Get students error:', error);
+      res.status(500).json({
+        error: 'STUDENTS_LIST_FAILED',
+        message: 'Failed to get students list'
+      });
+    }
+  });
+
   // GET /api/students/:studentId - Get basic student information
   app.get('/api/students/:studentId', requireAuthentication, requireStudentAccess, async (req: any, res) => {
     try {
