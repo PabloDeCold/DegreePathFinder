@@ -255,8 +255,11 @@ export default function CourseTable({
 
   // Determine which courses to display and current loading/error state
   const courses = enableAdvancedSearch && searchQuery.data?.success && searchQuery.data.data
-    ? searchQuery.data.data.courses 
+    ? searchQuery.data.data.courses || []
     : propCourses || basicCoursesQuery.data || [];
+
+  // Ensure courses is always an array to prevent map errors
+  const safeCoursesArray = Array.isArray(courses) ? courses : [];
 
   const isLoading = enableAdvancedSearch ? searchQuery.isLoading : basicCoursesQuery.isLoading;
   const hasError = enableAdvancedSearch ? searchQuery.hasError : basicCoursesQuery.hasError;
@@ -265,17 +268,20 @@ export default function CourseTable({
   const retryFunction = enableAdvancedSearch ? searchQuery.retryWithToast : basicCoursesQuery.retryWithToast;
 
   // Get departments from API results or fallback
-  const departments = Array.from(new Set(courses.map((course: Course) => course.department))).sort();
+  const departments = Array.from(new Set(safeCoursesArray.map((course: Course) => course.department))).sort();
 
   // Filter courses for basic search when not using advanced API
   const filteredCourses = !enableAdvancedSearch || (!debouncedSearchTerm && Object.keys(filters).length === 0) 
-    ? courses.filter((course: Course) => {
+    ? safeCoursesArray.filter((course: Course) => {
         if (!searchTerm) return true;
         return course.courseCode.toLowerCase().includes(searchTerm.toLowerCase()) ||
                course.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
                course.department.toLowerCase().includes(searchTerm.toLowerCase());
       })
-    : courses;
+    : safeCoursesArray;
+
+  // Ensure filteredCourses is always an array
+  const safeFilteredCourses = Array.isArray(filteredCourses) ? filteredCourses : [];
 
   // Handle autocomplete selection
   const handleAutocompleteSelect = useCallback((suggestion: Course) => {
@@ -763,7 +769,7 @@ export default function CourseTable({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredCourses.map((course: Course) => {
+                {safeFilteredCourses.map((course: Course) => {
                   const status = getEnrollmentStatus(course.id);
                   const enrollment = enrollments.find(e => e.courseId === course.id);
                   const isExpanded = expandedRows.has(course.id);

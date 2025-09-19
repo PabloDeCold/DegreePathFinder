@@ -1389,7 +1389,9 @@ export class MemStorage implements IStorage {
     this.alumniCareerTracking = new Map();
     
     // Initialize with mock data for business degree requirements
+    console.log('=== STORAGE INITIALIZATION START ===');
     this.initializeMockData();
+    console.log('=== STORAGE INITIALIZATION END ===');
     // Initialize achievements catalog
     this.initializeAchievements();
     // Initialize default degree program templates
@@ -2868,9 +2870,11 @@ export class MemStorage implements IStorage {
       ...educationSupportingCourses
     ];
 
-    allCourses.forEach((course: any) => {
+    console.log(`=== INITIALIZING ${allCourses.length} COURSES ===`);
+    
+    allCourses.forEach((course: any, index: number) => {
       const id = randomUUID();
-      this.courses.set(id, {
+      const courseObj = {
         ...course,
         id,
         description: course.description || null,
@@ -2883,9 +2887,26 @@ export class MemStorage implements IStorage {
         specialRequirements: course.specialRequirements || null,
         creditValue: course.creditHours.toString(),
         creditSystem: "credit_hours",
-        isActive: true
-      });
+        isActive: true,
+        // SECURITY: Add tenant ID for proper access control
+        tenantId: 'mock-university-tenant', // Match the mock authentication tenant
+        // Add missing timestamp and catalog fields
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        catalogYear: "2024-2025",
+        effectiveDate: new Date(),
+        expirationDate: null
+      };
+      
+      this.courses.set(id, courseObj);
+      
+      // Log first few courses for debugging
+      if (index < 3) {
+        console.log(`Created course ${index + 1}: ${course.courseCode} - ${course.title} (tenantId: ${courseObj.tenantId})`);
+      }
     });
+    
+    console.log(`=== COURSES MAP SIZE AFTER INITIALIZATION: ${this.courses.size} ===`);
 
     // Mock degree requirements for BA Business Administration
     const baBusinessRequirements = [
