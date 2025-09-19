@@ -270,7 +270,7 @@ export default function GpaCalculator({ studentId, className = "" }: GpaCalculat
                       <SelectValue placeholder="All terms" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="">All terms</SelectItem>
+                      <SelectItem value="all">All terms</SelectItem>
                       <SelectItem value="Fall 2024">Fall 2024</SelectItem>
                       <SelectItem value="Spring 2025">Spring 2025</SelectItem>
                       <SelectItem value="Summer 2025">Summer 2025</SelectItem>

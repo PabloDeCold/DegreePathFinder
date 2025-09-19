@@ -935,7 +935,7 @@ export const StudyGroupSystem: React.FC<StudyGroupSystemProps> = ({
                       <SelectValue placeholder="Group Type" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="">All Types</SelectItem>
+                      <SelectItem value="all">All Types</SelectItem>
                       <SelectItem value="study">Study Group</SelectItem>
                       <SelectItem value="project">Project Team</SelectItem>
                       <SelectItem value="exam_prep">Exam Prep</SelectItem>
@@ -951,7 +951,7 @@ export const StudyGroupSystem: React.FC<StudyGroupSystemProps> = ({
                       <SelectValue placeholder="Skill Level" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="">All Levels</SelectItem>
+                      <SelectItem value="all">All Levels</SelectItem>
                       <SelectItem value="beginner">Beginner</SelectItem>
                       <SelectItem value="intermediate">Intermediate</SelectItem>
                       <SelectItem value="advanced">Advanced</SelectItem>
