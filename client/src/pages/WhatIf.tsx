@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useLocation, useSearch } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -49,15 +50,38 @@ export default function WhatIf() {
   const [analysisResult, setAnalysisResult] = useState<WhatIfResult | null>(null);
   const [currentStudent, setCurrentStudent] = useState<Student | null>(null);
 
+  // URL parameter handling for tab navigation
+  const [location] = useLocation();
+  const search = useSearch();
+  const [activeTab, setActiveTab] = useState<string>("recommendations");
+
+  // Parse URL parameters to set initial tab state
+  useEffect(() => {
+    const urlParams = new URLSearchParams(search);
+    const tabParam = urlParams.get('tab');
+    if (tabParam && ['recommendations', 'guidance'].includes(tabParam)) {
+      setActiveTab(tabParam);
+    }
+  }, [search]);
+
   // Fetch available programs
   const { data: programs = [], isLoading: programsLoading } = useQuery<AvailableProgram[]>({
     queryKey: ["/api/programs"],
   });
 
   // Fetch current student data
-  const { data: students = [] } = useQuery<Student[]>({
+  const { data: students = [], error: studentsError } = useQuery<Student[]>({
     queryKey: ["/api/students"],
+    retry: 3,
+    retryDelay: 1000,
   });
+
+  // Handle student data loading errors
+  useEffect(() => {
+    if (studentsError) {
+      console.error('Failed to load students:', studentsError);
+    }
+  }, [studentsError]);
 
   // Set current student when data loads
   useEffect(() => {
@@ -69,11 +93,21 @@ export default function WhatIf() {
   // What-If analysis mutation
   const whatIfMutation = useMutation({
     mutationFn: async (request: WhatIfRequest) => {
-      const response = await apiRequest("POST", "/api/what-if", request);
-      return response.json() as Promise<WhatIfResult>;
+      try {
+        const response = await apiRequest("POST", "/api/what-if", request);
+        return response.json() as Promise<WhatIfResult>;
+      } catch (error) {
+        // Ensure error is a proper Error object to prevent uncaught exceptions
+        const errorMessage = error instanceof Error ? error.message : 'What-If analysis failed';
+        throw new Error(errorMessage);
+      }
     },
     onSuccess: (result) => {
       setAnalysisResult(result);
+    },
+    onError: (error) => {
+      // Handle error properly to prevent uncaught exceptions
+      console.error('What-If analysis error:', error);
     },
   });
 
@@ -307,7 +341,7 @@ export default function WhatIf() {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <Tabs defaultValue="recommendations" className="space-y-4">
+          <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
             <TabsList className="grid w-full grid-cols-2">
               <TabsTrigger value="recommendations" className="gap-2" data-testid="tab-ai-recommendations">
                 <Lightbulb className="w-4 h-4" />
