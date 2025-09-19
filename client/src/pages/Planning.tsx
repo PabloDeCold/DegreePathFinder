@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useCallback } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -102,7 +102,7 @@ export default function Planning() {
 
   // SECURITY: Use authenticated student ID instead of hardcoded value (memoized to prevent infinite loops)
   const authContext = useMemo(() => getAuthContext(), []);
-  const studentId = useMemo(() => authContext?.studentId || "", [authContext]);
+  const studentId = useMemo(() => authContext?.studentId || "", [authContext?.studentId]);
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -128,16 +128,21 @@ export default function Planning() {
     emptyDataCheck: (data) => !data || data.length === 0
   });
 
+  // Stable callback functions to prevent infinite re-renders
+  const handleAchievementUnlocked = useCallback((achievements: any[]) => {
+    setNewAchievements(achievements);
+    setCelebrationActive(true);
+  }, []);
+
+  const handleCelebration = useCallback(() => {
+    setCelebrationActive(true);
+  }, []);
+
   // Use centralized gamification hook
   const { triggerPlanCreated, isPending } = useGamification({
     studentId,
-    onAchievementUnlocked: (achievements) => {
-      setNewAchievements(achievements);
-      setCelebrationActive(true);
-    },
-    onCelebration: () => {
-      setCelebrationActive(true);
-    }
+    onAchievementUnlocked: handleAchievementUnlocked,
+    onCelebration: handleCelebration
   });
 
   // Planning optimization mutation using standardized mutation
@@ -178,7 +183,7 @@ export default function Planning() {
     optimizePlanMutation.mutate(request);
   };
 
-  const handleCelebration = () => {
+  const handleCelebrationClick = () => {
     setCelebrationActive(true);
   };
 
@@ -1117,7 +1122,7 @@ export default function Planning() {
       {/* Achievement Toast for celebrations */}
       <AchievementToast
         achievements={newAchievements}
-        onCelebrate={handleCelebration}
+        onCelebrate={handleCelebrationClick}
       />
 
       {/* Celebration effects */}

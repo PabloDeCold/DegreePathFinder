@@ -3317,7 +3317,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       // Generate optimized plan
-      const planResult = await storage.optimizePlan(validatedRequest);
+      const planResult = await storage.optimizePlan(validatedRequest, req.authContext);
       
       res.json(planResult);
     } catch (error) {

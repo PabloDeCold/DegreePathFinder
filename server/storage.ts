@@ -1403,9 +1403,14 @@ export class MemStorage implements IStorage {
     return this.tokenBlacklist.has(tokenHash);
   }
 
-  async getUserById(userId: string): Promise<User | undefined> {
+  async getUserById(userId: string, authContext?: AuthContext): Promise<User | undefined> {
     // For now, return a mock user structure since users table is not fully implemented
-    const student = await this.getStudent(userId);
+    const student = await this.getStudent(userId, authContext || { 
+      userId: 'dev-user-001', 
+      tenantId: 'mock-university-tenant', 
+      role: 'student', 
+      permissions: [] 
+    });
     if (student) {
       return {
         id: userId,
@@ -6638,7 +6643,12 @@ export class MemStorage implements IStorage {
 
     for (let i = 0; i < limited.length; i++) {
       const gamification = limited[i];
-      const student = await this.getStudent(gamification.studentId);
+      const student = await this.getStudent(gamification.studentId, {
+        userId: 'system',
+        tenantId: gamification.tenantId || 'mock-university-tenant',
+        role: 'system',
+        permissions: []
+      });
       if (student) {
         result.push({
           student,
@@ -6971,7 +6981,12 @@ export class MemStorage implements IStorage {
     studentId: string, 
     targetCreditSystem?: CreditSystem
   ): Promise<Array<Course & { convertedCreditValue?: number; conversionInfo?: any }>> {
-    const student = await this.getStudent(studentId);
+    const student = await this.getStudent(studentId, {
+      userId: 'system',
+      tenantId: 'mock-university-tenant',
+      role: 'system',
+      permissions: []
+    });
     if (!student) return [];
 
     const courses = await this.getAllCourses();
@@ -7179,8 +7194,13 @@ export class MemStorage implements IStorage {
   }
 
   // Remaining Requirements Analysis
-  async computeRemainingRequirements(studentId: string): Promise<RemainingRequirement[]> {
-    const student = await this.getStudent(studentId);
+  async computeRemainingRequirements(studentId: string, authContext?: AuthContext): Promise<RemainingRequirement[]> {
+    const student = await this.getStudent(studentId, authContext || {
+      userId: 'system',
+      tenantId: 'mock-university-tenant',
+      role: 'system',
+      permissions: []
+    });
     if (!student) return [];
     
     const requirements = await this.getDegreeRequirements(
@@ -7288,17 +7308,22 @@ export class MemStorage implements IStorage {
   }
 
   // Planning Engine Core
-  async optimizePlan(request: PlanRequest): Promise<PlanResult> {
+  async optimizePlan(request: PlanRequest, authContext?: AuthContext): Promise<PlanResult> {
     const requestId = randomUUID();
     
     // Get student and current progress
-    const student = await this.getStudent(request.studentId);
+    const student = await this.getStudent(request.studentId, authContext || { 
+      userId: 'dev-user-001', 
+      tenantId: 'mock-university-tenant', 
+      role: 'student', 
+      permissions: [] 
+    });
     if (!student) {
       throw new Error("Student not found");
     }
     
-    const currentProgress = await this.calculateStudentProgress(request.studentId);
-    const remainingRequirements = await this.computeRemainingRequirements(request.studentId);
+    const currentProgress = await this.calculateStudentProgress(request.studentId, authContext);
+    const remainingRequirements = await this.computeRemainingRequirements(request.studentId, authContext);
     
     // Get all remaining courses needed
     const remainingCourseIds = await this.getRemainingCourseIds(request.studentId, remainingRequirements);
@@ -7529,7 +7554,12 @@ export class MemStorage implements IStorage {
     
     // Build prerequisite tracking
     const completedCourses = new Set<string>();
-    const student = await this.getStudent(studentId);
+    const student = await this.getStudent(studentId, {
+      userId: 'system',
+      tenantId: 'mock-university-tenant',
+      role: 'system',
+      permissions: []
+    });
     
     if (student) {
       const enrollments = await this.getStudentEnrollments(studentId);
@@ -10703,8 +10733,13 @@ export class MemStorage implements IStorage {
     return newSnapshot;
   }
 
-  async getStudentRiskAssessment(studentId: string): Promise<{ riskLevel: string; factors: string[]; recommendations: string[] }> {
-    const student = await this.getStudent(studentId);
+  async getStudentRiskAssessment(studentId: string, authContext?: AuthContext): Promise<{ riskLevel: string; factors: string[]; recommendations: string[] }> {
+    const student = await this.getStudent(studentId, authContext || {
+      userId: 'system',
+      tenantId: 'mock-university-tenant',
+      role: 'system',
+      permissions: []
+    });
     const progress = await this.calculateStudentProgress(studentId);
     
     if (!student || !progress) {
@@ -11214,8 +11249,13 @@ export class MemStorage implements IStorage {
   }
 
   // Career Pathway Analytics
-  async getCareerPathwayAnalysis(request: CareerPathwayAnalysisRequest): Promise<CareerPathwayAnalysisResult> {
-    const student = await this.getStudent(request.studentId);
+  async getCareerPathwayAnalysis(request: CareerPathwayAnalysisRequest, authContext?: AuthContext): Promise<CareerPathwayAnalysisResult> {
+    const student = await this.getStudent(request.studentId, authContext || {
+      userId: 'system',
+      tenantId: 'mock-university-tenant',
+      role: 'system',
+      permissions: []
+    });
     if (!student) throw new Error('Student not found');
     
     const pathways = await this.getCareerPathwaysByMajor(student.tenantId, student.major);
