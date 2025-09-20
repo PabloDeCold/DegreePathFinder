@@ -1,6 +1,8 @@
 import express, { type Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
+import * as fs from "fs";
+import * as path from "path";
 
 const app = express();
 
@@ -65,9 +67,26 @@ app.use((req, res, next) => {
   // importantly only setup vite in development and after
   // setting up all the other routes so the catch-all route
   // doesn't interfere with the other routes
-  if (process.env.NODE_ENV === "development") {
+  
+  // Check if we should run in production mode
+  // In Replit deployments, NODE_ENV might not be set to "production"
+  // So we check for multiple indicators of production environment
+  const hasDistFolder = await fs.promises.access(path.resolve(import.meta.dirname, "public"))
+    .then(() => true)
+    .catch(() => false);
+  
+  const isProduction = process.env.NODE_ENV === "production" 
+    || process.env.REPLIT_DEPLOYMENT === "1"
+    || process.env.REPLIT_PROD === "1"
+    || (hasDistFolder && process.env.NODE_ENV !== "development");
+  
+  log(`Environment detection - NODE_ENV: ${process.env.NODE_ENV}, isProduction: ${isProduction}`);
+  
+  if (!isProduction) {
+    log("Starting in development mode with Vite middleware");
     await setupVite(app, server);
   } else {
+    log("Starting in production mode with static file serving");
     serveStatic(app);
   }
 
