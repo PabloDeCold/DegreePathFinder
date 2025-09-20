@@ -304,13 +304,14 @@ export interface AuthContext {
 
 export interface IStorage {
   // Students - SECURITY: All methods now require AuthContext for tenant filtering
-  getStudent(id: string, authContext: AuthContext): Promise<Student | undefined>;
+  getStudent(id: string, authContext?: AuthContext): Promise<Student | undefined>;
   getStudentByStudentId(studentId: string, authContext: AuthContext): Promise<Student | undefined>;
+  getAllStudents(tenantId: string): Promise<Student[]>;
   createStudent(student: InsertStudent, authContext: AuthContext): Promise<Student>;
   updateStudent(id: string, student: Partial<InsertStudent>, authContext: AuthContext): Promise<Student | undefined>;
   
   // Courses - SECURITY: All methods now require AuthContext for tenant filtering
-  getCourse(id: string, authContext: AuthContext): Promise<Course | undefined>;
+  getCourse(id: string, authContext?: AuthContext): Promise<Course | undefined>;
   getCourseByCode(courseCode: string, authContext: AuthContext): Promise<Course | undefined>;
   getAllCourses(authContext: AuthContext): Promise<Course[]>;
   getCoursesByDepartment(department: string, authContext: AuthContext): Promise<Course[]>;
@@ -1667,13 +1668,17 @@ export class MemStorage implements IStorage {
   }
 
   // Students - SECURITY: Now with proper tenant filtering
-  async getStudent(id: string, authContext: AuthContext): Promise<Student | undefined> {
+  async getStudent(id: string, authContext?: AuthContext): Promise<Student | undefined> {
     const student = this.students.get(id);
-    // SECURITY: Only return student if they belong to the authenticated user's tenant
-    if (student && student.tenantId === authContext.tenantId) {
+    // SECURITY: Only return student if they belong to the authenticated user's tenant (skip in demo mode)
+    if (student && (!authContext || student.tenantId === authContext.tenantId)) {
       return student;
     }
     return undefined;
+  }
+
+  async getAllStudents(tenantId: string): Promise<Student[]> {
+    return Array.from(this.students.values()).filter(student => student.tenantId === tenantId);
   }
 
   async getStudentByStudentId(studentId: string, authContext: AuthContext): Promise<Student | undefined> {
@@ -1724,10 +1729,10 @@ export class MemStorage implements IStorage {
   }
 
   // Courses - SECURITY: Now with proper tenant filtering
-  async getCourse(id: string, authContext: AuthContext): Promise<Course | undefined> {
+  async getCourse(id: string, authContext?: AuthContext): Promise<Course | undefined> {
     const course = this.courses.get(id);
-    // SECURITY: Only return course if it belongs to the authenticated user's tenant
-    if (course && course.tenantId === authContext.tenantId) {
+    // SECURITY: Only return course if it belongs to the authenticated user's tenant (skip in demo mode)
+    if (course && (!authContext || course.tenantId === authContext.tenantId)) {
       return course;
     }
     return undefined;

@@ -552,15 +552,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // =============================================================================
   
   // ARCHITECT'S FIX: Register specific progress route BEFORE any wildcard handlers
-  app.get('/api/students/:studentId/progress', async (req: any, res) => {
-    // Mock authentication context for simplified deployment
-    req.authContext = {
-      userId: 'dev-user-001',
-      role: 'student',
-      tenantId: 'mock-university-tenant',
-      studentId: req.params.studentId
-    };
-    req.targetStudent = storage.students.get(req.params.studentId);
+  app.get('/api/students/:studentId/progress', requireAuthentication, requireStudentAccess, async (req: any, res) => {
     try {
       console.log('=== ARCHITECT FIX: PROGRESS HANDLER EXECUTING ===');
       
@@ -657,15 +649,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // GET /api/students/:studentId - Get basic student information
-  app.get('/api/students/:studentId', async (req: any, res) => {
-    // Mock authentication context for simplified deployment
-    req.authContext = {
-      userId: 'dev-user-001',
-      role: 'student',
-      tenantId: 'mock-university-tenant',
-      studentId: req.params.studentId
-    };
-    req.targetStudent = storage.students.get(req.params.studentId);
+  app.get('/api/students/:studentId', requireAuthentication, requireStudentAccess, async (req: any, res) => {
     try {
       console.log('=== BASIC STUDENT HANDLER EXECUTING ===');
       
