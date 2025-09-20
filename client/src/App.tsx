@@ -9,6 +9,7 @@ import { ThemeProvider } from "@/components/ThemeProvider";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { CommandMenu, useCommandMenu } from "@/components/CommandMenu";
 import { useHotkeys } from "@/hooks/use-hotkeys";
+import { Home, CheckSquare, BookOpen, Calendar, Target } from "lucide-react";
 import Dashboard from "@/pages/Dashboard";
 import AdvisorDashboard from "@/pages/AdvisorDashboard";
 import Requirements from "@/pages/Requirements";
@@ -109,23 +110,23 @@ function AppWithProviders() {
           <div className="fixed bottom-0 left-0 right-0 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 border-t z-30 sm:hidden">
             <div className="grid grid-cols-5 gap-1 p-2 pb-safe-area-inset-bottom">
               <a href="/" className="flex flex-col items-center gap-1 p-2 rounded-lg hover:bg-accent transition-colors" data-testid="bottom-nav-dashboard">
-                <div className="w-5 h-5 rounded bg-primary opacity-60" />
+                <Home className="w-5 h-5 text-muted-foreground" />
                 <span className="text-xs">Home</span>
               </a>
               <a href="/requirements" className="flex flex-col items-center gap-1 p-2 rounded-lg hover:bg-accent transition-colors" data-testid="bottom-nav-requirements">
-                <div className="w-5 h-5 rounded bg-primary opacity-60" />
+                <CheckSquare className="w-5 h-5 text-muted-foreground" />
                 <span className="text-xs">Progress</span>
               </a>
               <a href="/courses" className="flex flex-col items-center gap-1 p-2 rounded-lg hover:bg-accent transition-colors" data-testid="bottom-nav-courses">
-                <div className="w-5 h-5 rounded bg-primary opacity-60" />
+                <BookOpen className="w-5 h-5 text-muted-foreground" />
                 <span className="text-xs">Catalog</span>
               </a>
               <a href="/planning" className="flex flex-col items-center gap-1 p-2 rounded-lg hover:bg-accent transition-colors" data-testid="bottom-nav-planning">
-                <div className="w-5 h-5 rounded bg-primary opacity-60" />
+                <Target className="w-5 h-5 text-muted-foreground" />
                 <span className="text-xs">Plan</span>
               </a>
               <a href="/timeline" className="flex flex-col items-center gap-1 p-2 rounded-lg hover:bg-accent transition-colors" data-testid="bottom-nav-timeline">
-                <div className="w-5 h-5 rounded bg-primary opacity-60" />
+                <Calendar className="w-5 h-5 text-muted-foreground" />
                 <span className="text-xs">Timeline</span>
               </a>
             </div>
