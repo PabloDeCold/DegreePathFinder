@@ -3,8 +3,23 @@ import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
 
 const app = express();
+
+// Completely disable Express ETag generation to prevent 304 responses
+app.set('etag', false);
+
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
+
+// Disable ETag generation for API routes to prevent 304 responses with JSON bodies
+app.use('/api', (req, res, next) => {
+  res.set({
+    'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
+    'Pragma': 'no-cache',
+    'Expires': '0',
+    'Surrogate-Control': 'no-store'
+  });
+  next();
+});
 
 app.use((req, res, next) => {
   const start = Date.now();

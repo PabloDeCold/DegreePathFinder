@@ -3005,6 +3005,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // GET /api/gamification/:studentId - Get student gamification summary
   app.get("/api/gamification/:studentId", async (req, res) => {
     try {
+      // Disable ETag generation to prevent 304 responses
+      res.set('Cache-Control', 'no-cache');
+      
       const { studentId } = req.params;
       
       // Security checks
@@ -3022,10 +3025,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         // Initialize gamification data for new student
         await storage.createStudentGamification({ studentId });
         const newSummary = await storage.getStudentGamificationSummary(studentId);
-        return res.json(newSummary);
+        return res.status(200).json(newSummary);
       }
       
-      res.json(summary);
+      res.status(200).json(summary);
     } catch (error) {
       console.error("Error fetching gamification data:", error);
       res.status(500).json({ error: "Failed to fetch gamification data" });
@@ -3046,6 +3049,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // GET /api/achievements/:studentId - Get student achievements with status
   app.get("/api/achievements/:studentId", requireAuthentication, async (req, res) => {
     try {
+      // Disable ETag generation to prevent 304 responses
+      res.set('Cache-Control', 'no-cache');
+      
       const { studentId } = req.params;
       const authContext = (req as any).authContext;
       
@@ -3059,7 +3065,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       const achievementsWithStatus = await storage.getStudentAchievementsWithStatus(studentId, authContext);
-      res.json(achievementsWithStatus);
+      res.status(200).json(achievementsWithStatus);
     } catch (error) {
       console.error("Error fetching student achievements:", error);
       res.status(500).json({ error: "Failed to fetch student achievements" });
