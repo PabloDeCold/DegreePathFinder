@@ -8,15 +8,9 @@ async function throwIfResNotOk(res: Response) {
 }
 
 function getAuthToken(): string | null {
-  // In development, provide a mock token if no real token exists
-  const realToken = localStorage.getItem('token');
-  
-  if (import.meta.env.DEV && !realToken) {
-    console.log('Development mode: Using mock authentication token');
-    return 'dev-mock-token';
-  }
-  
-  return realToken;
+  // Simplified: Always provide mock token for demo purposes
+  console.log('Simplified mode: Using mock authentication token');
+  return 'dev-mock-token';
 }
 
 // JWT decoding utility (basic base64 decode - no validation)
@@ -50,25 +44,9 @@ function createMockAuthContext(): { userId: string; tenantId: string; role: stri
 }
 
 export function getAuthContext(): { userId: string; tenantId: string; role: string; studentId?: string } | null {
-  const token = getAuthToken();
-  
-  // Handle development mock token
-  if (import.meta.env.DEV && token === 'dev-mock-token') {
-    console.log('Development mode: Using mock authentication context');
-    return createMockAuthContext();
-  }
-  
-  if (!token) return null;
-  
-  const payload = decodeJWTPayload(token);
-  if (!payload) return null;
-  
-  return {
-    userId: payload.userId,
-    tenantId: payload.tenantId,
-    role: payload.role,
-    studentId: payload.studentId // Include studentId from JWT payload
-  };
+  // Simplified: Always return mock context for demo purposes
+  console.log('Simplified mode: Using mock authentication context');
+  return createMockAuthContext();
 }
 
 function createAuthHeaders(additionalHeaders?: Record<string, string>): HeadersInit {
