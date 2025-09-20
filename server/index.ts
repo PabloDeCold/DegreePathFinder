@@ -78,9 +78,9 @@ app.use((req, res, next) => {
   const isProduction = process.env.NODE_ENV === "production" 
     || process.env.REPLIT_DEPLOYMENT === "1"
     || process.env.REPLIT_PROD === "1"
-    || (hasDistFolder && process.env.NODE_ENV !== "development");
+    || hasDistFolder;
   
-  log(`Environment detection - NODE_ENV: ${process.env.NODE_ENV}, isProduction: ${isProduction}`);
+  log(`Environment detection - NODE_ENV: ${process.env.NODE_ENV}, hasDistFolder: ${hasDistFolder}, REPLIT_DEPLOYMENT: ${process.env.REPLIT_DEPLOYMENT}, isProduction: ${isProduction}`);
   
   if (!isProduction) {
     log("Starting in development mode with Vite middleware");
