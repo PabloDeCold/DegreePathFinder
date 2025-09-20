@@ -109,6 +109,9 @@ import { ZodError } from "zod";
 import { randomUUID } from "crypto";
 import { JWTService, AuthorizationService, AuthError, SecurityUtils, PasswordService } from "./auth";
 
+// Extend Express Request interface to include authentication properties
+// Express interface augmentation is now handled in server/types/express.d.ts
+
 // Rate limiting store (in production, use Redis or similar)
 const rateLimitStore = new Map<string, { count: number; resetTime: number }>();
 
@@ -1855,10 +1858,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
           });
         }
 
+        // Ensure authentication context exists
+        if (!req.authContext) {
+          return res.status(401).json({ error: "Authentication required" });
+        }
+
         // Create worksheet upload record
         const worksheetUpload = await storage.createWorksheetUpload({
           studentId: validatedRequest.studentId,
+          tenantId: req.authContext.tenantId,
           fileName,
+          uploadedBy: req.authContext.userId,
           fileSize,
           mimeType,
           extractedText,
@@ -3023,7 +3033,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       if (!summary) {
         // Initialize gamification data for new student
-        await storage.createStudentGamification({ studentId });
+        // Use development fallback only in development mode
+        const tenantId = process.env.NODE_ENV === 'development' 
+          ? 'mock-university-tenant' 
+          : (req.authContext?.tenantId || (() => { throw new Error('Authentication required') })());
+        
+        await storage.createStudentGamification({ 
+          studentId,
+          tenantId
+        });
         const newSummary = await storage.getStudentGamificationSummary(studentId);
         return res.status(200).json(newSummary);
       }

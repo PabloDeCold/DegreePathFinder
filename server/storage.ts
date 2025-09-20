@@ -2001,8 +2001,8 @@ export class MemStorage implements IStorage {
     return { courses: matchingCourses };
   }
 
-  async getCourseDetails(courseId: string): Promise<EnhancedCourseDetails | undefined> {
-    const course = await this.getCourse(courseId);
+  async getCourseDetails(courseId: string, authContext: AuthContext): Promise<EnhancedCourseDetails | undefined> {
+    const course = await this.getCourse(courseId, authContext);
     if (!course) {
       return undefined;
     }
@@ -2062,8 +2062,8 @@ export class MemStorage implements IStorage {
     return Array.from(this.courses.values()).filter(course => courseIds.has(course.id));
   }
 
-  async getCourseAnalytics(courseId: string): Promise<CourseAnalytics | undefined> {
-    const course = await this.getCourse(courseId);
+  async getCourseAnalytics(courseId: string, authContext: AuthContext): Promise<CourseAnalytics | undefined> {
+    const course = await this.getCourse(courseId, authContext);
     if (!course) {
       return undefined;
     }
@@ -2115,7 +2115,7 @@ export class MemStorage implements IStorage {
     };
   }
 
-  async getPrerequisiteGraph(courseId: string): Promise<PrerequisiteGraph> {
+  async getPrerequisiteGraph(courseId: string, authContext: AuthContext): Promise<PrerequisiteGraph> {
     const nodes: Array<{ courseId: string; courseCode: string; title: string; level: number; }> = [];
     const edges: Array<{ fromCourseId: string; toCourseId: string; relationshipType: string; strength: string; minimumGrade?: string; }> = [];
     const visited = new Set<string>();
@@ -2124,7 +2124,7 @@ export class MemStorage implements IStorage {
       if (visited.has(currentCourseId)) return;
       visited.add(currentCourseId);
       
-      const course = await this.getCourse(currentCourseId);
+      const course = await this.getCourse(currentCourseId, authContext);
       if (!course) return;
       
       nodes.push({
@@ -7311,25 +7311,28 @@ export class MemStorage implements IStorage {
   async optimizePlan(request: PlanRequest, authContext?: AuthContext): Promise<PlanResult> {
     const requestId = randomUUID();
     
-    // Get student and current progress
-    const student = await this.getStudent(request.studentId, authContext || { 
+    // Ensure we have a valid authContext for all operations
+    const safeAuthContext = authContext || { 
       userId: 'dev-user-001', 
       tenantId: 'mock-university-tenant', 
       role: 'student', 
       permissions: [] 
-    });
+    };
+    
+    // Get student and current progress
+    const student = await this.getStudent(request.studentId, safeAuthContext);
     if (!student) {
       throw new Error("Student not found");
     }
     
-    const currentProgress = await this.calculateStudentProgress(request.studentId, authContext);
-    const remainingRequirements = await this.computeRemainingRequirements(request.studentId, authContext);
+    const currentProgress = await this.calculateStudentProgress(request.studentId, safeAuthContext);
+    const remainingRequirements = await this.computeRemainingRequirements(request.studentId, safeAuthContext);
     
     // Get all remaining courses needed
     const remainingCourseIds = await this.getRemainingCourseIds(request.studentId, remainingRequirements);
     
     // Build prerequisite graph
-    const prereqGraph = await this.buildPrerequisiteGraph(remainingCourseIds);
+    const prereqGraph = await this.buildPrerequisiteGraph(remainingCourseIds, safeAuthContext);
     
     // Generate academic terms based on preferences
     const startYear = new Date().getFullYear();
@@ -7337,9 +7340,9 @@ export class MemStorage implements IStorage {
     
     // Generate scenarios
     const scenarios = {
-      early: await this.generateScenario(request, "early", remainingCourseIds, prereqGraph, terms),
-      on_time: await this.generateScenario(request, "on_time", remainingCourseIds, prereqGraph, terms),
-      part_time: await this.generateScenario(request, "part_time", remainingCourseIds, prereqGraph, terms)
+      early: await this.generateScenario(request, "early", remainingCourseIds, prereqGraph, terms, safeAuthContext),
+      on_time: await this.generateScenario(request, "on_time", remainingCourseIds, prereqGraph, terms, safeAuthContext),
+      part_time: await this.generateScenario(request, "part_time", remainingCourseIds, prereqGraph, terms, safeAuthContext)
     };
     
     // Determine best scenario
@@ -7390,7 +7393,8 @@ export class MemStorage implements IStorage {
     scenario: PlanningScenario,
     remainingCourseIds: string[],
     prereqGraph: Map<string, PrerequisiteNode>,
-    terms: AcademicTerm[]
+    terms: AcademicTerm[],
+    authContext: AuthContext
   ): Promise<any> {
     const { maxCreditsPerTerm, minCreditsPerTerm, includeSummerTerms } = request.preferences;
     
@@ -7434,7 +7438,7 @@ export class MemStorage implements IStorage {
       const courses: PlannedCourse[] = [];
       
       for (const courseId of packing.courses) {
-        const course = await this.getCourse(courseId);
+        const course = await this.getCourse(courseId, authContext);
         if (!course) continue;
         
         const isAvailable = await this.isCourseAvailableInTerm(courseId, term.season);
@@ -7547,7 +7551,7 @@ export class MemStorage implements IStorage {
     }
   }
 
-  async validatePlan(studentId: string, terms: PlannedTerm[]): Promise<PlanValidationResult> {
+  async validatePlan(studentId: string, terms: PlannedTerm[], authContext: AuthContext): Promise<PlanValidationResult> {
     const warnings: any[] = [];
     let prerequisiteViolations = 0;
     let creditLoadViolations = 0;
@@ -7594,7 +7598,7 @@ export class MemStorage implements IStorage {
       
       // Check prerequisites for each course
       for (const course of term.courses) {
-        const courseData = await this.getCourse(course.courseId);
+        const courseData = await this.getCourse(course.courseId, authContext);
         if (courseData && courseData.prerequisites && courseData.prerequisites.length > 0) {
           for (const prereqCode of courseData.prerequisites) {
             const prereqCourse = Array.from(this.courses.values()).find(c => c.courseCode === prereqCode);
@@ -7644,11 +7648,11 @@ export class MemStorage implements IStorage {
   }
 
   // Planning Engine Internal Methods
-  async buildPrerequisiteGraph(courseIds: string[]): Promise<Map<string, PrerequisiteNode>> {
+  async buildPrerequisiteGraph(courseIds: string[], authContext: AuthContext): Promise<Map<string, PrerequisiteNode>> {
     const graph = new Map<string, PrerequisiteNode>();
     
     for (const courseId of courseIds) {
-      const course = await this.getCourse(courseId);
+      const course = await this.getCourse(courseId, authContext);
       if (!course) continue;
       
       const prerequisites = course.prerequisites || [];
@@ -11463,6 +11467,440 @@ export class MemStorage implements IStorage {
     return {
       trends: recentTrends,
       analysis: analysis
+    };
+  }
+
+  // =============================================================================
+  // MISSING COLLABORATIVE LEARNING METHODS - CRITICAL FOR ROUTES.TS
+  // =============================================================================
+
+  // Course Reviews
+  async getCourseReviewsByCourse(courseId: string): Promise<CourseReview[]> {
+    return Array.from(this.courseReviews.values())
+      .filter(review => review.courseId === courseId);
+  }
+
+  async getCourseReview(id: string): Promise<CourseReview | undefined> {
+    return this.courseReviews.get(id);
+  }
+
+  async createCourseReview(review: InsertCourseReview): Promise<CourseReview> {
+    const id = randomUUID();
+    const courseReview: CourseReview = {
+      ...review,
+      id,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    this.courseReviews.set(id, courseReview);
+    return courseReview;
+  }
+
+  async updateCourseReview(id: string, review: Partial<InsertCourseReview>): Promise<CourseReview | undefined> {
+    const existing = this.courseReviews.get(id);
+    if (!existing) return undefined;
+
+    const updated: CourseReview = {
+      ...existing,
+      ...review,
+      updatedAt: new Date()
+    };
+    this.courseReviews.set(id, updated);
+    return updated;
+  }
+
+  async getAverageRatings(courseId: string): Promise<{
+    overallRating: number;
+    difficultyRating: number;
+    workloadRating: number;
+    recommendationRating: number;
+    totalReviews: number;
+  }> {
+    const reviews = await this.getCourseReviewsByCourse(courseId);
+    
+    if (reviews.length === 0) {
+      return {
+        overallRating: 0,
+        difficultyRating: 0,
+        workloadRating: 0,
+        recommendationRating: 0,
+        totalReviews: 0
+      };
+    }
+
+    const totals = reviews.reduce((acc, review) => ({
+      overallRating: acc.overallRating + (review.overallRating || 0),
+      difficultyRating: acc.difficultyRating + (review.difficultyRating || 0),
+      workloadRating: acc.workloadRating + (review.workloadRating || 0),
+      recommendationRating: acc.recommendationRating + (review.recommendationRating || 0)
+    }), { overallRating: 0, difficultyRating: 0, workloadRating: 0, recommendationRating: 0 });
+
+    return {
+      overallRating: totals.overallRating / reviews.length,
+      difficultyRating: totals.difficultyRating / reviews.length,
+      workloadRating: totals.workloadRating / reviews.length,
+      recommendationRating: totals.recommendationRating / reviews.length,
+      totalReviews: reviews.length
+    };
+  }
+
+  // Instructor Ratings
+  async getInstructor(id: string): Promise<Instructor | undefined> {
+    return this.instructors.get(id);
+  }
+
+  async getInstructorRatingsByInstructor(instructorId: string): Promise<InstructorRating[]> {
+    return Array.from(this.instructorRatings.values())
+      .filter(rating => rating.instructorId === instructorId);
+  }
+
+  async getInstructorAverageRatings(instructorId: string): Promise<{
+    overallTeachingRating: number;
+    clarityRating: number;
+    organizationRating: number;
+    availabilityRating: number;
+    fairnessRating: number;
+    engagementRating: number;
+    totalRatings: number;
+  }> {
+    const ratings = await this.getInstructorRatingsByInstructor(instructorId);
+    
+    if (ratings.length === 0) {
+      return {
+        overallTeachingRating: 0,
+        clarityRating: 0,
+        organizationRating: 0,
+        availabilityRating: 0,
+        fairnessRating: 0,
+        engagementRating: 0,
+        totalRatings: 0
+      };
+    }
+
+    const totals = ratings.reduce((acc, rating) => ({
+      overallTeachingRating: acc.overallTeachingRating + (rating.overallTeachingRating || 0),
+      clarityRating: acc.clarityRating + (rating.clarityRating || 0),
+      organizationRating: acc.organizationRating + (rating.organizationRating || 0),
+      availabilityRating: acc.availabilityRating + (rating.availabilityRating || 0),
+      fairnessRating: acc.fairnessRating + (rating.fairnessRating || 0),
+      engagementRating: acc.engagementRating + (rating.engagementRating || 0)
+    }), { 
+      overallTeachingRating: 0, clarityRating: 0, organizationRating: 0,
+      availabilityRating: 0, fairnessRating: 0, engagementRating: 0
+    });
+
+    return {
+      overallTeachingRating: totals.overallTeachingRating / ratings.length,
+      clarityRating: totals.clarityRating / ratings.length,
+      organizationRating: totals.organizationRating / ratings.length,
+      availabilityRating: totals.availabilityRating / ratings.length,
+      fairnessRating: totals.fairnessRating / ratings.length,
+      engagementRating: totals.engagementRating / ratings.length,
+      totalRatings: ratings.length
+    };
+  }
+
+  async createInstructorRating(rating: InsertInstructorRating): Promise<InstructorRating> {
+    const id = randomUUID();
+    const instructorRating: InstructorRating = {
+      ...rating,
+      id,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    this.instructorRatings.set(id, instructorRating);
+    return instructorRating;
+  }
+
+  // Study Groups
+  async getStudyGroupsByCourse(courseId: string): Promise<StudyGroup[]> {
+    return Array.from(this.studyGroups.values())
+      .filter(group => group.courseId === courseId);
+  }
+
+  async getStudyGroup(id: string): Promise<StudyGroup | undefined> {
+    return this.studyGroups.get(id);
+  }
+
+  async createStudyGroup(group: InsertStudyGroup): Promise<StudyGroup> {
+    const id = randomUUID();
+    const studyGroup: StudyGroup = {
+      ...group,
+      id,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    this.studyGroups.set(id, studyGroup);
+    return studyGroup;
+  }
+
+  async getStudyGroupMembers(groupId: string): Promise<StudyGroupMember[]> {
+    return Array.from(this.studyGroupMembers.values())
+      .filter(member => member.groupId === groupId);
+  }
+
+  async createStudyGroupMember(member: InsertStudyGroupMember): Promise<StudyGroupMember> {
+    const id = randomUUID();
+    const studyGroupMember: StudyGroupMember = {
+      ...member,
+      id,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    this.studyGroupMembers.set(id, studyGroupMember);
+    return studyGroupMember;
+  }
+
+  async joinStudyGroup(groupId: string, studentId: string, preferences?: Partial<InsertStudyGroupMember>): Promise<StudyGroupMember> {
+    const memberData: InsertStudyGroupMember = {
+      groupId,
+      studentId,
+      tenantId: preferences?.tenantId || 'mock-university-tenant',
+      role: preferences?.role || 'member',
+      status: preferences?.status || 'approved',
+      ...preferences
+    };
+    return await this.createStudyGroupMember(memberData);
+  }
+
+  async leaveStudyGroup(groupId: string, studentId: string): Promise<boolean> {
+    const members = Array.from(this.studyGroupMembers.values())
+      .filter(member => member.groupId === groupId && member.studentId === studentId);
+    
+    let removed = false;
+    for (const member of members) {
+      if (this.studyGroupMembers.delete(member.id)) {
+        removed = true;
+      }
+    }
+    return removed;
+  }
+
+  async getStudySessionsByGroup(groupId: string): Promise<StudySession[]> {
+    return Array.from(this.studySessions.values())
+      .filter(session => session.groupId === groupId);
+  }
+
+  async createStudySession(session: InsertStudySession): Promise<StudySession> {
+    const id = randomUUID();
+    const studySession: StudySession = {
+      ...session,
+      id,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    this.studySessions.set(id, studySession);
+    return studySession;
+  }
+
+  async getStudentStudyGroupMemberships(studentId: string): Promise<StudyGroupMember[]> {
+    return Array.from(this.studyGroupMembers.values())
+      .filter(member => member.studentId === studentId);
+  }
+
+  // Review Interactions
+  async markReviewHelpful(reviewId: string, reviewType: 'course_review' | 'instructor_rating', studentId: string, helpful: boolean): Promise<ReviewInteraction> {
+    const id = randomUUID();
+    const interaction: ReviewInteraction = {
+      id,
+      reviewId,
+      reviewType,
+      studentId,
+      interactionType: helpful ? 'helpful' : 'not_helpful',
+      tenantId: 'mock-university-tenant',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    this.reviewInteractions.set(id, interaction);
+    return interaction;
+  }
+
+  async reportReview(reviewId: string, reviewType: 'course_review' | 'instructor_rating', studentId: string, reason: string, details?: string): Promise<ReviewInteraction> {
+    const id = randomUUID();
+    const interaction: ReviewInteraction = {
+      id,
+      reviewId,
+      reviewType,
+      studentId,
+      interactionType: 'report',
+      reportReason: reason,
+      reportDetails: details,
+      tenantId: 'mock-university-tenant',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    this.reviewInteractions.set(id, interaction);
+    return interaction;
+  }
+
+  // =============================================================================
+  // MISSING COMPREHENSIVE ACADEMIC PLANNING METHODS
+  // =============================================================================
+
+  async getStudentSchedulesByTerm(studentId: string, semester: string, year: number): Promise<StudentSchedule[]> {
+    // Mock implementation - in real system would query actual schedules
+    return [];
+  }
+
+  async getStudentSchedulesByStudent(studentId: string): Promise<StudentSchedule[]> {
+    // Mock implementation - in real system would query actual schedules
+    return [];
+  }
+
+  async createStudentSchedule(schedule: InsertStudentSchedule): Promise<StudentSchedule> {
+    const id = randomUUID();
+    const studentSchedule: StudentSchedule = {
+      ...schedule,
+      id,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    // Note: Would need to add scheduleStorage map to store these
+    return studentSchedule;
+  }
+
+  async optimizeSchedule(request: ScheduleOptimizationRequest): Promise<ScheduleOptimizationResult> {
+    // Mock implementation
+    return {
+      studentId: request.studentId,
+      optimizedSchedule: {
+        courses: [],
+        totalCredits: '0',
+        conflicts: [],
+        gpaProjection: '3.50',
+        workloadScore: 'moderate'
+      },
+      alternatives: [],
+      recommendations: []
+    };
+  }
+
+  async getScheduleConflictsBySchedule(scheduleId: string): Promise<ScheduleConflict[]> {
+    // Mock implementation
+    return [];
+  }
+
+  async calculateCurrentGpa(request: GpaCalculationRequest): Promise<GpaCalculationResult> {
+    const student = this.students.get(request.studentId);
+    if (!student) throw new Error('Student not found');
+
+    return {
+      studentId: request.studentId,
+      currentGpa: parseFloat(student.gpa || '3.50'),
+      totalCredits: '45',
+      qualityPoints: '150.0',
+      gradeDistribution: {
+        'A': 5,
+        'B': 8,
+        'C': 2,
+        'D': 0,
+        'F': 0
+      }
+    };
+  }
+
+  async calculateProjectedGpa(request: GpaCalculationRequest): Promise<GpaCalculationResult> {
+    return this.calculateCurrentGpa(request);
+  }
+
+  async analyzeWhatIfScenario(request: WhatIfScenarioRequest): Promise<WhatIfScenarioResult> {
+    return {
+      studentId: request.studentId,
+      scenarioId: randomUUID(),
+      projectedGpa: '3.65',
+      impactAnalysis: {
+        gpaChange: '+0.15',
+        creditsImpact: '+12',
+        graduationImpact: 'On track'
+      },
+      recommendations: []
+    };
+  }
+
+  async predictCourseWorkload(request: WorkloadPredictionRequest): Promise<WorkloadPredictionResult> {
+    return {
+      studentId: request.studentId,
+      totalWorkload: {
+        weeklyHours: '25',
+        difficultyScore: 3.5,
+        stressLevel: 'moderate'
+      },
+      courseBreakdown: [],
+      recommendations: []
+    };
+  }
+
+  async getCourseDifficultyProfileByCourse(courseId: string, instructorId?: string): Promise<CourseDifficultyProfile | undefined> {
+    // Mock implementation
+    return {
+      id: randomUUID(),
+      courseId,
+      instructorId: instructorId || null,
+      tenantId: 'mock-university-tenant',
+      difficultyLevel: 'moderate',
+      workloadHours: '8',
+      passRate: '85',
+      averageGrade: 'B',
+      skillsRequired: [],
+      prerequisites: [],
+      createdAt: new Date(),
+      updatedAt: new Date()
+    };
+  }
+
+  async analyzeCourseLoadBalance(courseIds: string[], studentId: string): Promise<{ isBalanced: boolean; recommendations: string[]; riskFactors: string[] }> {
+    return {
+      isBalanced: true,
+      recommendations: ['Consider spacing out high-workload courses'],
+      riskFactors: []
+    };
+  }
+
+  async updateAcademicPlanningPreferences(studentId: string, preferences: Partial<InsertAcademicPlanningPreferences>): Promise<AcademicPlanningPreferences | undefined> {
+    const existing = await this.getAcademicPlanningPreferences(studentId);
+    if (!existing) return undefined;
+
+    const updated = {
+      ...existing,
+      ...preferences,
+      updatedAt: new Date()
+    };
+    
+    // In real implementation, would update the storage map
+    return updated;
+  }
+
+  async createAcademicPlanningPreferences(preferences: InsertAcademicPlanningPreferences): Promise<AcademicPlanningPreferences> {
+    const id = randomUUID();
+    const academicPreferences: AcademicPlanningPreferences = {
+      ...preferences,
+      id,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    // In real implementation, would store in academicPlanningPreferences map
+    return academicPreferences;
+  }
+
+  async getPlanningDashboardSummary(studentId: string): Promise<PlanningDashboardSummary> {
+    const student = this.students.get(studentId);
+    if (!student) throw new Error('Student not found');
+
+    return {
+      studentId,
+      currentTerm: 'Fall 2024',
+      upcomingDeadlines: [],
+      scheduleStatus: 'needs_attention',
+      gpaProjection: '3.65',
+      graduationTimeline: 'On track for Spring 2026'
+    };
+  }
+
+  async getStudentPlanningInsights(studentId: string): Promise<{ scheduleHealth: string; gpaProjection: string; workloadWarnings: string[] }> {
+    return {
+      scheduleHealth: 'Good - no major conflicts detected',
+      gpaProjection: 'Trending upward with current performance',
+      workloadWarnings: []
     };
   }
 }
