@@ -5191,7 +5191,7 @@ export const gpaCalculations = pgTable("gpa_calculations", {
   
   // GPA values
   gpaValue: decimal("gpa_value", { precision: 4, scale: 3 }).notNull(),
-  gpaScale: decimal("gpa_scale", { precision: 3, scale: 1 }).notNull().default(4.0), // 4.0, 5.0, etc.
+  gpaScale: decimal("gpa_scale", { precision: 3, scale: 1 }).notNull().default('4.0'), // 4.0, 5.0, etc.
   qualityPoints: decimal("quality_points", { precision: 8, scale: 3 }).notNull(),
   creditHours: decimal("credit_hours", { precision: 6, scale: 1 }).notNull(),
   
@@ -5770,7 +5770,7 @@ export const rotcTrainingEvents = pgTable("rotc_training_events", {
   maxParticipants: integer("max_participants"),
   
   // Academic Integration
-  academicCredit: decimal("academic_credit", { precision: 3, scale: 1 }).default(0),
+  academicCredit: decimal("academic_credit", { precision: 3, scale: 1 }).default('0'),
   transcriptEntry: boolean("transcript_entry").notNull().default(false),
   
   // Additional Information

@@ -304,14 +304,14 @@ export interface AuthContext {
 
 export interface IStorage {
   // Students - SECURITY: All methods now require AuthContext for tenant filtering
-  getStudent(id: string, authContext?: AuthContext): Promise<Student | undefined>;
+  getStudent(id: string, authContext: AuthContext): Promise<Student | undefined>;
   getStudentByStudentId(studentId: string, authContext: AuthContext): Promise<Student | undefined>;
-  getAllStudents(tenantId: string): Promise<Student[]>;
+  getAllStudents(authContext: AuthContext): Promise<Student[]>;
   createStudent(student: InsertStudent, authContext: AuthContext): Promise<Student>;
   updateStudent(id: string, student: Partial<InsertStudent>, authContext: AuthContext): Promise<Student | undefined>;
   
   // Courses - SECURITY: All methods now require AuthContext for tenant filtering
-  getCourse(id: string, authContext?: AuthContext): Promise<Course | undefined>;
+  getCourse(id: string, authContext: AuthContext): Promise<Course | undefined>;
   getCourseByCode(courseCode: string, authContext: AuthContext): Promise<Course | undefined>;
   getAllCourses(authContext: AuthContext): Promise<Course[]>;
   getCoursesByDepartment(department: string, authContext: AuthContext): Promise<Course[]>;
@@ -319,14 +319,14 @@ export interface IStorage {
   updateCourse(id: string, course: Partial<InsertCourse>, authContext: AuthContext): Promise<Course | undefined>;
   
   // Enhanced Course Queries
-  searchCourses(filters: CourseSearchFilters): Promise<CourseSearchResult>;
-  autocompleteCourses(query: string, limit?: number, tenantId?: string): Promise<CourseAutocompleteResult>;
-  getCourseDetails(courseId: string, authContext?: AuthContext): Promise<EnhancedCourseDetails | undefined>;
-  getCoursesByTags(tags: string[]): Promise<Course[]>;
-  getCoursesByDifficulty(difficultyLevel: string): Promise<Course[]>;
-  getCoursesByInstructor(instructorId: string): Promise<Course[]>;
-  getCourseAnalytics(courseId: string, authContext?: AuthContext): Promise<CourseAnalytics | undefined>;
-  getPrerequisiteGraph(courseId: string, authContext?: AuthContext): Promise<PrerequisiteGraph>;
+  searchCourses(filters: CourseSearchFilters, authContext: AuthContext): Promise<CourseSearchResult>;
+  autocompleteCourses(query: string, authContext: AuthContext, limit?: number): Promise<CourseAutocompleteResult>;
+  getCourseDetails(courseId: string, authContext: AuthContext): Promise<EnhancedCourseDetails | undefined>;
+  getCoursesByTags(tags: string[], authContext: AuthContext): Promise<Course[]>;
+  getCoursesByDifficulty(difficultyLevel: string, authContext: AuthContext): Promise<Course[]>;
+  getCoursesByInstructor(instructorId: string, authContext: AuthContext): Promise<Course[]>;
+  getCourseAnalytics(courseId: string, authContext: AuthContext): Promise<CourseAnalytics | undefined>;
+  getPrerequisiteGraph(courseId: string, authContext: AuthContext): Promise<PrerequisiteGraph>;
   
   // =============================================================================
   // ADVANCED COURSE CATALOG STORAGE METHODS - NEW ENTITIES
@@ -516,15 +516,15 @@ export interface IStorage {
   
   // Degree Requirements
   getDegreeRequirements(degreeLevel: string, major: string, concentration?: string): Promise<DegreeRequirement[]>;
-  createDegreeRequirement(requirement: InsertDegreeRequirement, authContext?: AuthContext): Promise<DegreeRequirement>;
+  createDegreeRequirement(requirement: InsertDegreeRequirement, authContext: AuthContext): Promise<DegreeRequirement>;
   
   // Student Enrollments
   getStudentEnrollments(studentId: string): Promise<StudentEnrollment[]>;
-  createStudentEnrollment(enrollment: InsertStudentEnrollment, authContext?: AuthContext): Promise<StudentEnrollment>;
+  createStudentEnrollment(enrollment: InsertStudentEnrollment, authContext: AuthContext): Promise<StudentEnrollment>;
   updateStudentEnrollment(id: string, enrollment: Partial<InsertStudentEnrollment>): Promise<StudentEnrollment | undefined>;
   
   // Progress calculation
-  calculateStudentProgress(studentId: string): Promise<StudentProgress | undefined>;
+  calculateStudentProgress(studentId: string, authContext: AuthContext): Promise<StudentProgress | undefined>;
   
   // What-If Analysis
   listPrograms(): Promise<AvailableProgram[]>;
@@ -1470,7 +1470,7 @@ export class MemStorage implements IStorage {
       userId: session.userId,
       lastActivity: session.lastActivity || null,
       ipAddress: session.ipAddress || null,
-      userAgent: session.userAgent || null,
+      deviceInfo: session.userAgent || null,
       sessionToken: session.sessionToken,
       expiresAt: session.expiresAt,
       refreshToken: session.refreshToken || null,
@@ -1535,7 +1535,7 @@ export class MemStorage implements IStorage {
   // FERPA Compliance Methods
   async getStudentEducationalRecords(studentId: string): Promise<{
     transcripts: StudentEnrollment[];
-    degreeProgress: StudentProgress | undefined;
+    degreeProgress: StudentProgress;
     achievements: StudentAchievement[];
     militaryCredits: StudentMilitaryCredit[];
     worksheetAnalyses: WorksheetAnalysis[];
@@ -1565,21 +1565,19 @@ export class MemStorage implements IStorage {
       id,
       tenantId: accessLog.tenantId,
       studentId: accessLog.studentId,
-      sessionId: accessLog.sessionId,
-      accessDate: accessLog.accessDate,
+      sessionId: accessLog.sessionId || null,
       recordsAccessed: accessLog.recordsAccessed,
       accessMethod: accessLog.accessMethod,
       ipAddress: accessLog.ipAddress,
-      userAgent: accessLog.userAgent,
+      userAgent: accessLog.userAgent || null,
       accessReason: accessLog.accessReason || null,
-      ferpaAuthorized: accessLog.ferpaAuthorized ?? true,
-      consentOnFile: accessLog.consentOnFile ?? true,
-      requestedBy: accessLog.requestedBy || null,
-      approvedBy: accessLog.approvedBy || null,
-      durationAccessed: accessLog.durationAccessed || null,
-      recordsDownloaded: accessLog.recordsDownloaded ?? false,
-      complianceNotes: accessLog.complianceNotes || null,
-      auditTrail: accessLog.auditTrail || null
+      pagesViewed: accessLog.pagesViewed || null,
+      sessionDuration: accessLog.sessionDuration || null,
+      downloadedFiles: accessLog.downloadedFiles || null,
+      complianceFlags: accessLog.complianceFlags || null,
+      thirdPartyAccess: accessLog.thirdPartyAccess || null,
+      thirdPartyDetails: accessLog.thirdPartyDetails || null,
+      accessDate: new Date()
     };
     this.studentRecordAccessHistory.set(id, logEntry);
     return logEntry;
@@ -1668,17 +1666,17 @@ export class MemStorage implements IStorage {
   }
 
   // Students - SECURITY: Now with proper tenant filtering
-  async getStudent(id: string, authContext?: AuthContext): Promise<Student | undefined> {
+  async getStudent(id: string, authContext: AuthContext): Promise<Student | undefined> {
     const student = this.students.get(id);
-    // SECURITY: Only return student if they belong to the authenticated user's tenant (skip in demo mode)
-    if (student && (!authContext || student.tenantId === authContext.tenantId)) {
+    // SECURITY: Only return student if they belong to the authenticated user's tenant
+    if (student && student.tenantId === authContext.tenantId) {
       return student;
     }
     return undefined;
   }
 
-  async getAllStudents(tenantId: string): Promise<Student[]> {
-    return Array.from(this.students.values()).filter(student => student.tenantId === tenantId);
+  async getAllStudents(authContext: AuthContext): Promise<Student[]> {
+    return Array.from(this.students.values()).filter(student => student.tenantId === authContext.tenantId);
   }
 
   async getStudentByStudentId(studentId: string, authContext: AuthContext): Promise<Student | undefined> {
@@ -1729,10 +1727,10 @@ export class MemStorage implements IStorage {
   }
 
   // Courses - SECURITY: Now with proper tenant filtering
-  async getCourse(id: string, authContext?: AuthContext): Promise<Course | undefined> {
+  async getCourse(id: string, authContext: AuthContext): Promise<Course | undefined> {
     const course = this.courses.get(id);
-    // SECURITY: Only return course if it belongs to the authenticated user's tenant (skip in demo mode)
-    if (course && (!authContext || course.tenantId === authContext.tenantId)) {
+    // SECURITY: Only return course if it belongs to the authenticated user's tenant
+    if (course && course.tenantId === authContext.tenantId) {
       return course;
     }
     return undefined;
@@ -1777,10 +1775,6 @@ export class MemStorage implements IStorage {
       specialRequirements: insertCourse.specialRequirements || null,
       creditValue: (insertCourse.creditValue || insertCourse.creditHours || 3).toString(),
       tags: insertCourse.tags || null,
-      workloadCategory: insertCourse.workloadCategory || "standard",
-      difficultyRating: insertCourse.difficultyRating || null,
-      averageRating: insertCourse.averageRating || null,
-      reviewCount: insertCourse.reviewCount || 0,
       lastReviewed: insertCourse.lastReviewed || null,
       creditSystem: insertCourse.creditSystem || "credit_hours",
       isActive: insertCourse.isActive ?? true,
@@ -1852,13 +1846,11 @@ export class MemStorage implements IStorage {
   }
 
   // Enhanced Course Queries
-  async searchCourses(filters: CourseSearchFilters): Promise<CourseSearchResult> {
+  async searchCourses(filters: CourseSearchFilters, authContext: AuthContext): Promise<CourseSearchResult> {
     let courses = Array.from(this.courses.values());
     
-    // CRITICAL: Filter by tenantId first for security
-    if (filters.tenantId) {
-      courses = courses.filter(course => course.tenantId === filters.tenantId);
-    }
+    // SECURITY: CRITICAL tenant filtering restored - prevent cross-tenant data exposure
+    courses = courses.filter(course => course.tenantId === authContext.tenantId);
     
     // Apply filters
     if (filters.query) {
@@ -1981,12 +1973,12 @@ export class MemStorage implements IStorage {
     };
   }
 
-  async autocompleteCourses(query: string, limit: number = 10, tenantId?: string): Promise<CourseAutocompleteResult> {
+  async autocompleteCourses(query: string, authContext: AuthContext, limit: number = 10): Promise<CourseAutocompleteResult> {
     const searchQuery = query.toLowerCase();
     const matchingCourses = Array.from(this.courses.values())
       .filter(course => {
-        // CRITICAL: Filter by tenantId first for security
-        if (tenantId && course.tenantId !== tenantId) {
+        // SECURITY: Filter by authenticated user's tenant
+        if (course.tenantId !== authContext.tenantId) {
           return false;
         }
         return course.courseCode.toLowerCase().includes(searchQuery) ||
@@ -2048,23 +2040,25 @@ export class MemStorage implements IStorage {
     };
   }
 
-  async getCoursesByTags(tags: string[]): Promise<Course[]> {
+  async getCoursesByTags(tags: string[], authContext: AuthContext): Promise<Course[]> {
     return Array.from(this.courses.values()).filter(course => 
-      course.tags?.some(tag => tags.includes(tag))
+      course.tenantId === authContext.tenantId && course.tags?.some(tag => tags.includes(tag))
     );
   }
 
-  async getCoursesByDifficulty(difficultyLevel: string): Promise<Course[]> {
+  async getCoursesByDifficulty(difficultyLevel: string, authContext: AuthContext): Promise<Course[]> {
     return Array.from(this.courses.values()).filter(course => 
-      course.difficultyLevel === difficultyLevel
+      course.tenantId === authContext.tenantId && course.difficultyLevel === difficultyLevel
     );
   }
 
-  async getCoursesByInstructor(instructorId: string): Promise<Course[]> {
+  async getCoursesByInstructor(instructorId: string, authContext: AuthContext): Promise<Course[]> {
     const instructorSections = Array.from(this.courseSections.values())
       .filter(section => section.instructorId === instructorId);
     const courseIds = new Set(instructorSections.map(section => section.courseId));
-    return Array.from(this.courses.values()).filter(course => courseIds.has(course.id));
+    return Array.from(this.courses.values()).filter(course => 
+      course.tenantId === authContext.tenantId && courseIds.has(course.id)
+    );
   }
 
   async getCourseAnalytics(courseId: string, authContext: AuthContext): Promise<CourseAnalytics | undefined> {
@@ -2251,7 +2245,7 @@ export class MemStorage implements IStorage {
   }
 
   // Progress calculation
-  async calculateStudentProgress(studentId: string, authContext?: AuthContext): Promise<StudentProgress | undefined> {
+  async calculateStudentProgress(studentId: string, authContext: AuthContext): Promise<StudentProgress | undefined> {
     // Debug logging for development
     if (process.env.NODE_ENV === 'development') {
       console.log('calculateStudentProgress debug:', {
@@ -2265,7 +2259,7 @@ export class MemStorage implements IStorage {
     // Try to get student by UUID first, then by studentId
     let student = this.students.get(studentId);
     if (!student) {
-      student = await this.getStudentByStudentId(studentId);
+      student = await this.getStudentByStudentId(studentId, authContext?.tenantId || 'mock-university-tenant');
       if (process.env.NODE_ENV === 'development') {
         console.log('calculateStudentProgress fallback lookup:', {
           foundViaStudentId: !!student,
@@ -6064,7 +6058,8 @@ export class MemStorage implements IStorage {
     const creditOverlaps = await this.analyzeCreditOverlaps(
       currentEnrollments, 
       currentRequirements, 
-      targetRequirements
+      targetRequirements,
+      authContext
     );
 
     // Calculate remaining requirements
@@ -6128,7 +6123,8 @@ export class MemStorage implements IStorage {
   private async analyzeCreditOverlaps(
     enrollments: StudentEnrollment[],
     currentRequirements: DegreeRequirement[],
-    targetRequirements: DegreeRequirement[]
+    targetRequirements: DegreeRequirement[],
+    authContext: AuthContext
   ): Promise<CreditOverlap[]> {
     const overlaps: CreditOverlap[] = [];
 
