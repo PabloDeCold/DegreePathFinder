@@ -508,20 +508,20 @@ export interface IStorage {
   createPrerequisiteEdge(edge: InsertPrerequisiteEdge): Promise<PrerequisiteEdge>;
   updatePrerequisiteEdge(id: string, edge: Partial<InsertPrerequisiteEdge>): Promise<PrerequisiteEdge | undefined>;
   deletePrerequisiteEdge(id: string): Promise<boolean>;
-  validatePrerequisites(studentId: string, courseId: string): Promise<{
+  validatePrerequisites(studentId: string, courseId: string, authContext: AuthContext): Promise<{
     hasAllPrerequisites: boolean;
     missingPrerequisites: Course[];
     warningPrerequisites: Course[];
   }>;
   
   // Degree Requirements
-  getDegreeRequirements(degreeLevel: string, major: string, concentration?: string): Promise<DegreeRequirement[]>;
+  getDegreeRequirements(degreeLevel: string, major: string, authContext: AuthContext, concentration?: string): Promise<DegreeRequirement[]>;
   createDegreeRequirement(requirement: InsertDegreeRequirement, authContext: AuthContext): Promise<DegreeRequirement>;
   
   // Student Enrollments
-  getStudentEnrollments(studentId: string): Promise<StudentEnrollment[]>;
+  getStudentEnrollments(studentId: string, authContext: AuthContext): Promise<StudentEnrollment[]>;
   createStudentEnrollment(enrollment: InsertStudentEnrollment, authContext: AuthContext): Promise<StudentEnrollment>;
-  updateStudentEnrollment(id: string, enrollment: Partial<InsertStudentEnrollment>): Promise<StudentEnrollment | undefined>;
+  updateStudentEnrollment(id: string, enrollment: Partial<InsertStudentEnrollment>, authContext: AuthContext): Promise<StudentEnrollment | undefined>;
   
   // Progress calculation
   calculateStudentProgress(studentId: string, authContext: AuthContext): Promise<StudentProgress | undefined>;
@@ -2157,9 +2157,10 @@ export class MemStorage implements IStorage {
   }
 
   // Degree Requirements
-  async getDegreeRequirements(degreeLevel: string, major: string, concentration?: string): Promise<DegreeRequirement[]> {
+  async getDegreeRequirements(degreeLevel: string, major: string, authContext: AuthContext, concentration?: string): Promise<DegreeRequirement[]> {
     return Array.from(this.degreeRequirements.values()).filter(
-      (req) => req.degreeLevel === degreeLevel && 
+      (req) => req.tenantId === authContext.tenantId &&
+               req.degreeLevel === degreeLevel && 
                req.major === major && 
                (!concentration || req.concentration === concentration)
     );
@@ -2196,9 +2197,9 @@ export class MemStorage implements IStorage {
   }
 
   // Student Enrollments
-  async getStudentEnrollments(studentId: string): Promise<StudentEnrollment[]> {
+  async getStudentEnrollments(studentId: string, authContext: AuthContext): Promise<StudentEnrollment[]> {
     return Array.from(this.studentEnrollments.values()).filter(
-      (enrollment) => enrollment.studentId === studentId,
+      (enrollment) => enrollment && enrollment.studentId === studentId && enrollment.tenantId === authContext.tenantId
     );
   }
 
@@ -2231,14 +2232,19 @@ export class MemStorage implements IStorage {
     return enrollment;
   }
 
-  async updateStudentEnrollment(id: string, updateData: Partial<InsertStudentEnrollment>): Promise<StudentEnrollment | undefined> {
+  async updateStudentEnrollment(id: string, updateData: Partial<InsertStudentEnrollment>, authContext: AuthContext): Promise<StudentEnrollment | undefined> {
     const enrollment = this.studentEnrollments.get(id);
-    if (!enrollment) return undefined;
+    // SECURITY: Only allow updates to enrollments in the authenticated user's tenant
+    if (!enrollment || enrollment.tenantId !== authContext.tenantId) return undefined;
+    
+    // SECURITY: Strip immutable fields to prevent tenant hijacking
+    const { tenantId: _, studentId: __, ...safeUpdateData } = updateData;
     
     const updated = { 
       ...enrollment, 
-      ...updateData,
-      originalCreditValue: updateData.originalCreditValue ? updateData.originalCreditValue.toString() : enrollment.originalCreditValue
+      ...safeUpdateData,
+      originalCreditValue: safeUpdateData.originalCreditValue ? safeUpdateData.originalCreditValue.toString() : enrollment.originalCreditValue,
+      updatedAt: new Date()
     };
     this.studentEnrollments.set(id, updated);
     return updated;
