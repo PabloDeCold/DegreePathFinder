@@ -107,8 +107,8 @@ export class DataSecurityService {
       const tag = Buffer.from(encryptedData.slice(-this.TAG_LENGTH * 2), 'hex');
       const encrypted = encryptedData.slice(this.IV_LENGTH * 2, -this.TAG_LENGTH * 2);
       
-      // Create decipher
-      const decipher = createDecipheriv(this.ENCRYPTION_ALGORITHM, Buffer.from(this.ENCRYPTION_KEY, 'hex'), iv);
+      // Create decipher with explicit auth tag length for GCM security
+      const decipher = createDecipheriv(this.ENCRYPTION_ALGORITHM, Buffer.from(this.ENCRYPTION_KEY, 'hex'), iv, { authTagLength: this.TAG_LENGTH });
       decipher.setAuthTag(tag);
       
       // Decrypt the data
