@@ -321,12 +321,12 @@ export interface IStorage {
   // Enhanced Course Queries
   searchCourses(filters: CourseSearchFilters): Promise<CourseSearchResult>;
   autocompleteCourses(query: string, limit?: number, tenantId?: string): Promise<CourseAutocompleteResult>;
-  getCourseDetails(courseId: string): Promise<EnhancedCourseDetails | undefined>;
+  getCourseDetails(courseId: string, authContext?: AuthContext): Promise<EnhancedCourseDetails | undefined>;
   getCoursesByTags(tags: string[]): Promise<Course[]>;
   getCoursesByDifficulty(difficultyLevel: string): Promise<Course[]>;
   getCoursesByInstructor(instructorId: string): Promise<Course[]>;
-  getCourseAnalytics(courseId: string): Promise<CourseAnalytics | undefined>;
-  getPrerequisiteGraph(courseId: string): Promise<PrerequisiteGraph>;
+  getCourseAnalytics(courseId: string, authContext?: AuthContext): Promise<CourseAnalytics | undefined>;
+  getPrerequisiteGraph(courseId: string, authContext?: AuthContext): Promise<PrerequisiteGraph>;
   
   // =============================================================================
   // ADVANCED COURSE CATALOG STORAGE METHODS - NEW ENTITIES
@@ -516,11 +516,11 @@ export interface IStorage {
   
   // Degree Requirements
   getDegreeRequirements(degreeLevel: string, major: string, concentration?: string): Promise<DegreeRequirement[]>;
-  createDegreeRequirement(requirement: InsertDegreeRequirement): Promise<DegreeRequirement>;
+  createDegreeRequirement(requirement: InsertDegreeRequirement, authContext?: AuthContext): Promise<DegreeRequirement>;
   
   // Student Enrollments
   getStudentEnrollments(studentId: string): Promise<StudentEnrollment[]>;
-  createStudentEnrollment(enrollment: InsertStudentEnrollment): Promise<StudentEnrollment>;
+  createStudentEnrollment(enrollment: InsertStudentEnrollment, authContext?: AuthContext): Promise<StudentEnrollment>;
   updateStudentEnrollment(id: string, enrollment: Partial<InsertStudentEnrollment>): Promise<StudentEnrollment | undefined>;
   
   // Progress calculation
