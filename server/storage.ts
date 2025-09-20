@@ -11910,6 +11910,49 @@ export class MemStorage implements IStorage {
       workloadWarnings: []
     };
   }
+
+  // SECURITY: Tenant-scoped prerequisite validation
+  async validatePrerequisites(studentId: string, courseId: string, authContext: AuthContext): Promise<{
+    hasAllPrerequisites: boolean;
+    missingPrerequisites: Course[];
+    warningPrerequisites: Course[];
+  }> {
+    // SECURITY: Get course with tenant filtering
+    const course = await this.getCourse(courseId, authContext);
+    if (!course) {
+      throw new Error(`Course not found or not accessible: ${courseId}`);
+    }
+
+    // SECURITY: Get student enrollments with tenant filtering
+    const enrollments = await this.getStudentEnrollments(studentId, authContext);
+    const completedCourses = enrollments
+      .filter(e => e.status === 'completed')
+      .map(e => e.courseId);
+
+    const missingPrerequisites: Course[] = [];
+    const warningPrerequisites: Course[] = [];
+
+    // Check each prerequisite with tenant security
+    if (course.prerequisites && course.prerequisites.length > 0) {
+      for (const prereqCode of course.prerequisites) {
+        // SECURITY: Find prerequisite course with tenant filtering
+        const prereqCourse = Array.from(this.courses.values())
+          .find(c => c.tenantId === authContext.tenantId && c.courseCode === prereqCode);
+        
+        if (prereqCourse) {
+          if (!completedCourses.includes(prereqCourse.id)) {
+            missingPrerequisites.push(prereqCourse);
+          }
+        }
+      }
+    }
+
+    return {
+      hasAllPrerequisites: missingPrerequisites.length === 0,
+      missingPrerequisites,
+      warningPrerequisites
+    };
+  }
 }
 
 export const storage = new MemStorage();
